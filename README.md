@@ -1,0 +1,31 @@
+# Claude projects
+
+This repo is home for my Claude projects. Each project gets its own folder. The repo comes with a set of tools that Claude Code turns on automatically.
+
+## What's set up
+
+| File | What it does |
+|---|---|
+| `.claude/settings.json` | Registers the plugin marketplaces and enables their plugins. Claude Code installs them when you open this repo and trust the folder. That includes cloud sessions on claude.ai/code. |
+| `.mcp.json` | Adds the Voicebox MCP server. It only works on your computer while the Voicebox app is running. |
+| `CLAUDE.md` | Tells Claude when to use each tool. |
+| `install-local.sh` | Installs the same plugins at user scope on your own computer, so you get them in every project. |
+
+## Tools
+
+| Tool | Type | Use |
+|---|---|---|
+| [context-mode](https://github.com/mksglu/context-mode) | plugin (hooks + MCP) | Keeps large tool outputs out of the context window |
+| [humanizer](https://github.com/blader/humanizer) | plugin (skill) | Removes AI-writing patterns from prose |
+| [web-agent-testers](https://github.com/pierridotite/web-agent-testers) | plugin | Persona testers that browse your site and generate Playwright tests |
+| [floorplan](https://github.com/haydenschmitty/floorplan) | plugin (skill) | Plain-English interactive map of a codebase |
+| [openaeo](https://github.com/wespreadjam/openaeo) | plugin (skill) | Audits how visible a product is in AI answer engines |
+| [briefproof](https://github.com/dmitribogatenkov/briefproof) | plugin (skills + hooks) | Brief → spec → tickets → blind check against the brief |
+| [hyperframes](https://github.com/heygen-com/hyperframes) | plugin (skills + CLI) | HTML/animation → MP4 video |
+| [ego-lite](https://github.com/citrolabs/ego-lite) | plugin, **off** | Agent browser with your logged-in sessions. Needs the desktop app |
+| [Voicebox](https://github.com/jamiepine/voicebox) | MCP server | TTS, voice cloning, transcription (local app) |
+| [ComfyUI](https://github.com/Comfy-Org/ComfyUI) | local app + API | Image/video generation |
+| [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | local app + API | Music generation |
+| [Handy](https://github.com/cjpais/Handy) | desktop app | Speech-to-text dictation for you |
+
+To turn a plugin off, set it to `false` in `.claude/settings.json`. context-mode and briefproof install hooks that run on every session. Turn those two off first if a session behaves strangely.

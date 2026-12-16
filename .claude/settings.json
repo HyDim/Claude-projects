@@ -1,0 +1,22 @@
+{
+  "extraKnownMarketplaces": {
+    "context-mode":      { "source": { "source": "github", "repo": "mksglu/context-mode" } },
+    "humanizer":         { "source": { "source": "github", "repo": "blader/humanizer" } },
+    "web-agent-testers": { "source": { "source": "github", "repo": "pierridotite/web-agent-testers" } },
+    "floorplan":         { "source": { "source": "github", "repo": "haydenschmitty/floorplan" } },
+    "jam":               { "source": { "source": "github", "repo": "wespreadjam/openaeo" } },
+    "briefproof":        { "source": { "source": "github", "repo": "dmitribogatenkov/briefproof" } },
+    "hyperframes":       { "source": { "source": "github", "repo": "heygen-com/hyperframes" } },
+    "ego-agent-skills":  { "source": { "source": "github", "repo": "citrolabs/ego-lite" } }
+  },
+  "enabledPlugins": {
+    "context-mode@context-mode": true,
+    "humanizer@humanizer": true,
+    "web-agent-testers@web-agent-testers": true,
+    "floorplan@floorplan": true,
+    "openaeo@jam": true,
+    "briefproof@briefproof": true,
+    "hyperframes@hyperframes": true,
+    "ego@ego-agent-skills": false
+  }
+}
