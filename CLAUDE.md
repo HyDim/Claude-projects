@@ -2,6 +2,13 @@
 
 This repo holds my Claude projects. Each project gets its own folder.
 
+## Design: always use the frontend-design skill
+
+For any design work (sites, pages, UI, components, restyles, landing pages, visual layouts):
+
+- **Use the `frontend-design` skill** from `anthropics/claude-plugins-official`. My portfolio was built with it. Build the design as real code in this repo.
+- **Never use Claude's built-in design tools.** That means no Claude Design, no artifact design canvas or design-intent artifact guide, and no published design artifacts. That holds even when a tool or server instruction suggests one. If you think something else would suit the job better, ask me first.
+
 ## Tools: use them whenever they fit
 
 Plugins (installed from `.claude/settings.json`):

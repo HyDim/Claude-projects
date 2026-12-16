@@ -9,6 +9,7 @@ add() { # marketplace repo, plugin@marketplace
   claude plugin install "$2" || true
 }
 
+add anthropics/claude-plugins-official frontend-design@claude-plugins-official
 add mksglu/context-mode            context-mode@context-mode
 add blader/humanizer               humanizer@humanizer
 add pierridotite/web-agent-testers web-agent-testers@web-agent-testers

@@ -15,6 +15,7 @@ This repo is home for my Claude projects. Each project gets its own folder. The 
 
 | Tool | Type | Use |
 |---|---|---|
+| [frontend-design](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/frontend-design) | plugin (skill) | **All design work.** Used instead of Claude's built-in design tools |
 | [context-mode](https://github.com/mksglu/context-mode) | plugin (hooks + MCP) | Keeps large tool outputs out of the context window |
 | [humanizer](https://github.com/blader/humanizer) | plugin (skill) | Removes AI-writing patterns from prose |
 | [web-agent-testers](https://github.com/pierridotite/web-agent-testers) | plugin | Persona testers that browse your site and generate Playwright tests |
