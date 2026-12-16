@@ -8,7 +8,8 @@ This repo is home for my Claude projects. Each project gets its own folder. The 
 |---|---|
 | `.claude/settings.json` | Registers the plugin marketplaces and enables their plugins. Claude Code installs them when you open this repo and trust the folder. That includes cloud sessions on claude.ai/code. |
 | `.mcp.json` | Adds the Voicebox MCP server. It only works on your computer while the Voicebox app is running. |
-| `CLAUDE.md` | Tells Claude when to use each tool. |
+| `CLAUDE.md` | How Claude should work here (agent loop, design rule) and when to use each tool. |
+| `WORKFLOW.md` | The full working process, taken from Anthropic's published guidance, with sources. |
 | `install-local.sh` | Installs the same plugins at user scope on your own computer, so you get them in every project. |
 
 ## Tools

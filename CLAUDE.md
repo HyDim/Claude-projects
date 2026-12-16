@@ -2,6 +2,18 @@
 
 This repo holds my Claude projects. Each project gets its own folder.
 
+## How to work (full version with sources: WORKFLOW.md)
+
+Follow Anthropic's agent loop on every task: **gather context → plan → act → verify → repeat.**
+
+- **Gather context** with search and on-demand reads. Send a subagent for broad exploration.
+- **Plan** anything beyond a small fix before coding: files to change and what "done" means.
+- **Verify before saying done**, and show the evidence: tests, build, lint first. For UI, a Playwright screenshot check. A fresh reviewer subagent (`/code-review`) last.
+- **Use the simplest pattern that works:** prompt chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer, or a full agent. Add complexity only when it helps.
+- **Multi-session work:** keep a `NOTES.md` in the project folder with the plan, decisions and to-dos. Read it first next time.
+- **After two failed fixes** on the same problem, stop, re-gather context and re-plan.
+- **When I correct a recurring mistake,** add a one-line rule here so it isn't repeated.
+
 ## Design: always use the frontend-design skill
 
 For any design work (sites, pages, UI, components, restyles, landing pages, visual layouts):
