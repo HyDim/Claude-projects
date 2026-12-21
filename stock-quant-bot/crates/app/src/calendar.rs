@@ -5,9 +5,24 @@
 //! observed on Friday and Sunday holidays on Monday (except New Year's Day on a Saturday,
 //! which is not observed). Early closes at 13:00 on July 3, the day after Thanksgiving and
 //! Christmas Eve when those are trading days. Unscheduled closures are listed explicitly.
+//!
+//! The `m_*` functions at the end extend this to every [`Market`] for the live runner:
+//! - **eu** (Xetra, Europe/Berlin): sessions 09:00-17:30 on weekdays except New Year's Day,
+//!   Good Friday, Easter Monday, May 1, Dec 24, 25, 26 and 31. EU strategies read US signals
+//!   (SPY) known before the next Xetra open, so a Xetra bar d is *settled* 20 minutes after the
+//!   last NYSE close before the next Xetra session (normally the same day's 16:00 New York
+//!   close, 22:20 CET; on Dec 23, 2026 it is the Dec 24 half-day close), exactly what the
+//!   backtest's look-ahead-free alignment shows row d. Orders fill at the next Xetra open.
+//! - **crypto** (UTC): one bar per calendar day, 00:00-24:00 UTC; bar d is settled at 00:05 UTC
+//!   on d+1 and its orders fill at the open of bar d+1 (00:00 UTC; the runner books them at
+//!   that bar's open, a few minutes before the signal is computed - a deliberate
+//!   approximation, as the daily open is the only intraday price in the data).
+//! - **us**: the NYSE functions above (settled = close + 20 minutes).
 use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, TimeZone, Utc, Weekday};
 use chrono_tz::America::New_York;
+use chrono_tz::Europe::Berlin;
 use chrono_tz::Tz;
+use qbot_core::market::Market;
 
 /// One-off closures (national days of mourning etc.).
 const SPECIAL_CLOSURES: &[(i32, u32, u32)] = &[(2012, 10, 29), (2012, 10, 30), (2018, 12, 5), (2025, 1, 9)];
@@ -132,6 +147,109 @@ pub fn last_completed_session(now: DateTime<Tz>) -> NaiveDate {
     if is_trading_day(d) && now >= close_dt(d) { d } else { prev_trading_day(d) }
 }
 
+// ---- Xetra ---------------------------------------------------------------------------
+pub fn xetra_holidays(y: i32) -> Vec<NaiveDate> {
+    let ymd = |m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+    let e = easter(y);
+    vec![ymd(1, 1), e - Duration::days(2), e + Duration::days(1), ymd(5, 1), ymd(12, 24), ymd(12, 25), ymd(12, 26), ymd(12, 31)]
+}
+
+pub fn xetra_is_trading_day(d: NaiveDate) -> bool {
+    !matches!(d.weekday(), Weekday::Sat | Weekday::Sun) && !xetra_holidays(d.year()).contains(&d)
+}
+
+fn at_berlin(d: NaiveDate, h: u32, m: u32) -> DateTime<Tz> {
+    Berlin.from_local_datetime(&d.and_time(NaiveTime::from_hms_opt(h, m, 0).unwrap())).earliest().expect("valid Berlin time")
+}
+
+// ---- any market -----------------------------------------------------------------------
+/// The market's local time zone (used for display and for "today").
+pub fn tz(m: Market) -> Tz {
+    match m { Market::Us => New_York, Market::Eu => Berlin, Market::Crypto => chrono_tz::UTC }
+}
+
+/// The market's calendar date at `now`.
+pub fn m_today(m: Market, now: DateTime<Utc>) -> NaiveDate { now.with_timezone(&tz(m)).date_naive() }
+
+pub fn m_is_session(m: Market, d: NaiveDate) -> bool {
+    match m { Market::Us => is_trading_day(d), Market::Eu => xetra_is_trading_day(d), Market::Crypto => true }
+}
+
+pub fn m_next_session(m: Market, d: NaiveDate) -> NaiveDate {
+    let mut x = d + Duration::days(1);
+    while !m_is_session(m, x) { x += Duration::days(1); }
+    x
+}
+
+pub fn m_prev_session(m: Market, d: NaiveDate) -> NaiveDate {
+    let mut x = d - Duration::days(1);
+    while !m_is_session(m, x) { x -= Duration::days(1); }
+    x
+}
+
+/// Opening time of session `d` (orders queued from the previous bar fill here).
+pub fn m_open(m: Market, d: NaiveDate) -> DateTime<Utc> {
+    match m {
+        Market::Us => open_dt(d).with_timezone(&Utc),
+        Market::Eu => at_berlin(d, 9, 0).with_timezone(&Utc),
+        Market::Crypto => Utc.from_utc_datetime(&d.and_time(NaiveTime::MIN)),
+    }
+}
+
+/// Closing time of session `d`.
+pub fn m_close(m: Market, d: NaiveDate) -> DateTime<Utc> {
+    match m {
+        Market::Us => close_dt(d).with_timezone(&Utc),
+        Market::Eu => at_berlin(d, 17, 30).with_timezone(&Utc),
+        Market::Crypto => m_open(m, d + Duration::days(1)),
+    }
+}
+
+/// When bar `d` is final for signals (see the module doc).
+pub fn m_settled_at(m: Market, d: NaiveDate) -> DateTime<Utc> {
+    match m {
+        Market::Us => (close_dt(d) + Duration::minutes(20)).with_timezone(&Utc),
+        Market::Eu => {
+            let us_close = eu_signal_day(d).map(|u| close_dt(u).with_timezone(&Utc)).unwrap_or(DateTime::<Utc>::MIN_UTC);
+            m_close(m, d).max(us_close) + Duration::minutes(20)
+        }
+        Market::Crypto => m_close(m, d) + Duration::minutes(5),
+    }
+}
+
+/// The NYSE session whose close an EU signal at Xetra session `d` reads last: the latest US
+/// trading day u with d <= u < the next Xetra session (None if the US is closed throughout).
+pub fn eu_signal_day(d: NaiveDate) -> Option<NaiveDate> {
+    let next = m_next_session(Market::Eu, d);
+    let mut u = next - Duration::days(1);
+    while u >= d {
+        if is_trading_day(u) { return Some(u); }
+        u -= Duration::days(1);
+    }
+    None
+}
+
+/// The latest session whose bar is settled at `now`.
+pub fn m_last_settled(m: Market, now: DateTime<Utc>) -> NaiveDate {
+    let mut d = m_today(m, now) + Duration::days(1);
+    while !(m_is_session(m, d) && m_settled_at(m, d) <= now) { d -= Duration::days(1); }
+    d
+}
+
+pub fn m_is_open(m: Market, now: DateTime<Utc>) -> bool {
+    let d = m_today(m, now);
+    m_is_session(m, d) && now >= m_open(m, d) && now < m_close(m, d)
+}
+
+/// Next open strictly after `now`.
+pub fn m_next_open(m: Market, now: DateTime<Utc>) -> DateTime<Utc> {
+    let mut d = m_today(m, now);
+    loop {
+        if m_is_session(m, d) && m_open(m, d) > now { return m_open(m, d); }
+        d += Duration::days(1);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +281,49 @@ mod tests {
         let sun = at_ny(d(2026, 12, 20), NaiveTime::from_hms_opt(12, 0, 0).unwrap());
         assert_eq!(last_completed_session(sun), d(2026, 12, 18));
         assert!(!is_open(sun));
+    }
+    #[test]
+    fn other_markets() {
+        let t = |y, mo, dd, h, mi| Utc.with_ymd_and_hms(y, mo, dd, h, mi, 0).unwrap();
+        // Xetra: Christmas week 2026 (Thu 24, Fri 25 closed; Mon 28 open; Thu 31 closed)
+        assert!(!xetra_is_trading_day(d(2026, 12, 24)) && !xetra_is_trading_day(d(2026, 12, 25)));
+        assert!(xetra_is_trading_day(d(2026, 12, 28)) && !xetra_is_trading_day(d(2026, 12, 31)));
+        assert!(!xetra_is_trading_day(d(2026, 4, 6))); // Easter Monday
+        assert_eq!(m_next_session(Market::Eu, d(2026, 12, 23)), d(2026, 12, 28));
+        // the Xetra bar of Mon 21 Dec settles after the US close (22:00 CET), not at 17:30
+        assert_eq!(m_last_settled(Market::Eu, t(2026, 12, 21, 18, 0)), d(2026, 12, 18));
+        assert_eq!(m_last_settled(Market::Eu, t(2026, 12, 21, 21, 21)), d(2026, 12, 21));
+        // Dec 23: the next Xetra session is Dec 28, so the signal waits for the US Dec 24 close
+        assert_eq!(eu_signal_day(d(2026, 12, 23)), Some(d(2026, 12, 24)));
+        assert_eq!(m_last_settled(Market::Eu, t(2026, 12, 23, 23, 0)), d(2026, 12, 22));
+        assert_eq!(m_last_settled(Market::Eu, t(2026, 12, 24, 18, 21)), d(2026, 12, 23));
+        // Easter 2026: Xetra closed Fri 3 and Mon 6, NYSE only Fri 3 -> the Apr 2 bar waits for Apr 6
+        assert_eq!(eu_signal_day(d(2026, 4, 2)), Some(d(2026, 4, 6)));
+        assert!(m_is_open(Market::Eu, t(2026, 12, 21, 8, 30)) && !m_is_open(Market::Eu, t(2026, 12, 21, 16, 31)));
+        assert_eq!(m_next_open(Market::Eu, t(2026, 12, 23, 17, 0)), t(2026, 12, 28, 8, 0));
+        // crypto: every day; yesterday's bar settles at 00:05 UTC
+        assert_eq!(m_last_settled(Market::Crypto, t(2026, 12, 21, 0, 4)), d(2026, 12, 19));
+        assert_eq!(m_last_settled(Market::Crypto, t(2026, 12, 21, 0, 6)), d(2026, 12, 20));
+        assert_eq!(m_next_open(Market::Crypto, t(2026, 12, 21, 0, 6)), t(2026, 12, 22, 0, 0));
+        assert!(m_is_open(Market::Crypto, t(2026, 12, 26, 12, 0)));
+        // US through the generic functions equals the NYSE ones
+        let now = t(2026, 12, 21, 21, 30);
+        assert_eq!(m_last_settled(Market::Us, now), last_completed_session(now.with_timezone(&New_York)));
+        assert_eq!(m_next_open(Market::Us, now), next_open(now.with_timezone(&New_York)).with_timezone(&Utc));
+    }
+    #[test]
+    fn xetra_matches_history() {
+        // the calendar must match the traded XEON.DE bars from 2022 on (Whit Monday and Oct 3
+        // are sessions; Yahoo has no Xetra bars on those days before 2022, and one zero-volume
+        // quote on 2015-12-25, so earlier years aren't compared)
+        let path = std::path::Path::new("../../data/eu/prices/XEON.DE.csv");
+        let Ok(bars) = qbot_core::data::yahoo::read_csv(path) else { return };
+        let days: std::collections::BTreeSet<NaiveDate> = bars.iter().map(|b| b.date).filter(|x| (2022..=2025).contains(&x.year())).collect();
+        let mut x = d(2022, 1, 1);
+        while x <= d(2025, 12, 31) {
+            assert_eq!(xetra_is_trading_day(x), days.contains(&x), "{x}");
+            x += Duration::days(1);
+        }
     }
     #[test]
     fn matches_spy_history() {

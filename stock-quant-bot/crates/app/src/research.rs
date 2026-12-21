@@ -129,19 +129,20 @@ pub fn run() -> Result<()> {
     // ---- 3. statistical confidence -----------------------------------------------------
     println!("[3/9] Statistical confidence...");
     let r = &rets[0];
+    let ppy = ctx.panel.periods_per_year;
     let ex = excess(r, rf);
     let psr = v::psr(&ex, 0.0);
     let dsr = v::dsr(&ex, &daily_sharpes);
     let spy_daily_sr = v::sharpe_daily(&spy_r, Some(rf));
     let psr_vs_spy = v::psr(&ex, spy_daily_sr);
-    let mintrl = v::min_trl(&ex, 0.0, 0.05) / 252.0;
+    let mintrl = v::min_trl(&ex, 0.0, 0.05) / ppy;
     let block = v::optimal_block_length(r).max(5.0);
-    let (s_lo, s_hi) = v::bootstrap_ci(r, &v::stat_sharpe_annual, 2000, 0.05, Some(block), 7);
-    let (c_lo, c_hi) = v::bootstrap_ci(r, &v::stat_cagr, 2000, 0.05, Some(block), 7);
+    let (s_lo, s_hi) = v::bootstrap_ci(r, &|x| v::stat_sharpe_annual_ppy(x, ppy), 2000, 0.05, Some(block), 7);
+    let (c_lo, c_hi) = v::bootstrap_ci(r, &|x| v::stat_cagr_ppy(x, ppy), 2000, 0.05, Some(block), 7);
     let (d_lo, d_hi) = v::bootstrap_ci(r, &v::stat_max_drawdown, 2000, 0.05, Some(block.max(20.0)), 7);
-    let mc1 = v::monte_carlo_drawdowns(r, 2000, Some(252), None, 11);
-    let others: Vec<f64> = daily_sharpes[1..].iter().map(|s| s * 252f64.sqrt()).collect();
-    let hl = v::harvey_liu_haircut_with_trials(m_main.sharpe, r.len(), &others, HaircutMethod::Bhy);
+    let mc1 = v::monte_carlo_drawdowns(r, 2000, Some(ppy as usize), None, 11);
+    let others: Vec<f64> = daily_sharpes[1..].iter().map(|s| s * ppy.sqrt()).collect();
+    let hl = v::harvey_liu_haircut_with_trials_ppy(m_main.sharpe, r.len(), &others, HaircutMethod::Bhy, ppy);
     let live = v::expected_live(m_main.sharpe);
     let ex_vs_spy: Vec<Vec<f64>> = rets.iter().map(|x| x.iter().zip(&spy_r).map(|(a, b)| a - b).collect()).collect();
     let (white_p, spa_p) = v::reality_check(&ex_vs_spy, 2000, None, 5);
@@ -202,10 +203,10 @@ pub fn run() -> Result<()> {
         wf_rows.push(vec![json!(y), json!(trials[best].0.clone()), pct(yr(best)), pct(yr(0)),
                           pct(test.iter().fold(1.0, |acc, &i| acc * (1.0 + spy_r[i])) - 1.0)]);
     }
-    let wf_sr = v::stat_sharpe_annual(&chain);
-    let def_sr = v::stat_sharpe_annual(&def_chain);
-    wf_rows.push(vec![json!("Whole period"), json!("(chained picks)"), json!(format!("CAGR {:.1}%, Sharpe {:.2}", v::stat_cagr(&chain) * 100.0, wf_sr)),
-                      json!(format!("CAGR {:.1}%, Sharpe {:.2}", v::stat_cagr(&def_chain) * 100.0, def_sr)), Value::Null]);
+    let wf_sr = v::stat_sharpe_annual_ppy(&chain, ppy);
+    let def_sr = v::stat_sharpe_annual_ppy(&def_chain, ppy);
+    wf_rows.push(vec![json!("Whole period"), json!("(chained picks)"), json!(format!("CAGR {:.1}%, Sharpe {:.2}", v::stat_cagr_ppy(&chain, ppy) * 100.0, wf_sr)),
+                      json!(format!("CAGR {:.1}%, Sharpe {:.2}", v::stat_cagr_ppy(&def_chain, ppy) * 100.0, def_sr)), Value::Null]);
     tables.push(table("Walk-forward: pick the best configuration on the past 3 years, hold it for the next", &["Year", "Picked", "Picked config's return", "Default's return", "SPY"], wf_rows));
     tables.push(table("Overfitting checks", &["Check", "Value", "What it means"], vec![
         vec![json!("Probability of backtest overfitting (CSCV, 16 blocks)"), n2(pbo.pbo), json!("Share of in-sample/out-of-sample splits where the in-sample winner lands in the bottom half out of sample. Under 0.2 is reassuring; 0.5 is a coin flip.")],
@@ -253,7 +254,7 @@ pub fn run() -> Result<()> {
     println!("[6/9] Taxes...");
     let taxed = with(&base, |r| r.taxes.enabled = true);
     let raw_t = report::simulate(&ctx, &taxed, &mut cache)?;
-    let yrs = (end - start) as f64 / 252.0;
+    let yrs = (end - start) as f64 / ctx.panel.periods_per_year;
     let liq_cagr = |res: &BacktestResult| -> f64 {
         let fe = res.days.last().unwrap().equity - res.end.deferred_tax_estimate;
         (fe / base.capital).powf(1.0 / yrs) - 1.0
@@ -308,8 +309,8 @@ pub fn run() -> Result<()> {
             let idx: Vec<usize> = (0..p.t()).filter(|&i| (a..=b).contains(&p.dates[i].year()) && ew.ffill_at(i.saturating_sub(1)).is_some()
                 && rsp[i].is_finite() && p.tr.get(i, p.col("RSP").unwrap()).is_finite()).collect();
             if idx.len() < 200 { continue; }
-            let c1 = v::stat_cagr(&idx.iter().map(|&i| ew_r[i]).collect::<Vec<_>>());
-            let c2 = v::stat_cagr(&idx.iter().map(|&i| rsp[i]).collect::<Vec<_>>());
+            let c1 = v::stat_cagr_ppy(&idx.iter().map(|&i| ew_r[i]).collect::<Vec<_>>(), ppy);
+            let c2 = v::stat_cagr_ppy(&idx.iter().map(|&i| rsp[i]).collect::<Vec<_>>(), ppy);
             let cov = p.coverage[idx[0]];
             if (a, b) == (2010, last_year) { bias_main = c1 - c2; }
             rows.push(vec![json!(format!("{a}-{b}")), pct(cov), pct(c1), pct(c2), pct(c1 - c2)]);

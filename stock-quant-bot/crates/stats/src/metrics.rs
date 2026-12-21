@@ -2,7 +2,8 @@
 //!
 //! Definitions follow `research/03-validation-sizing-risk.md`, section C4.
 //! Conventions:
-//! * daily data, 252 periods per year ([`PERIODS_PER_YEAR`]);
+//! * daily data, 252 periods per year ([`PERIODS_PER_YEAR`]) unless a `*_ppy` variant is
+//!   given the market's own count (365 for 7-day crypto bars);
 //! * returns are simple returns `r_t = V_t / V_{t−1} − 1`;
 //! * drawdowns are **non-positive fractions** (−0.25 = 25 % below the peak);
 //! * every function skips non-finite values and returns `f64::NAN` when a
@@ -158,6 +159,11 @@ impl Default for PerfMetrics {
 /// first positive finite value and the last finite value, `n` periods apart.
 /// Returns −1 if the curve ends at or below zero.
 pub fn cagr(equity: &[f64]) -> f64 {
+    cagr_ppy(equity, PERIODS_PER_YEAR)
+}
+
+/// [`cagr`] with `ppy` periods per year (`(V_end / V_start)^{ppy/n} − 1`).
+pub fn cagr_ppy(equity: &[f64], ppy: f64) -> f64 {
     let i0 = equity.iter().position(|v| v.is_finite() && *v > 0.0);
     let i1 = equity.iter().rposition(|v| v.is_finite());
     match (i0, i1) {
@@ -167,7 +173,7 @@ pub fn cagr(equity: &[f64]) -> f64 {
                 return -1.0;
             }
             let n = (i1 - i0) as f64;
-            (v1 / v0).powf(PERIODS_PER_YEAR / n) - 1.0
+            (v1 / v0).powf(ppy / n) - 1.0
         }
         _ => f64::NAN,
     }
@@ -203,6 +209,8 @@ pub fn cagr(equity: &[f64]) -> f64 {
 /// * `best_year` / `worst_year` from [`annual_returns`].
 ///
 /// `years` in the denominators is `n_returns / 252`.
+///
+/// This is [`perf_metrics_ppy`] with 252 periods per year (US/EU sessions).
 pub fn perf_metrics(
     equity: &[f64],
     rf: Option<&[f64]>,
@@ -211,6 +219,20 @@ pub fn perf_metrics(
     costs: Option<&[f64]>,
     years: Option<&[i32]>,
 ) -> PerfMetrics {
+    perf_metrics_ppy(equity, rf, benchmark_equity, traded, costs, years, PERIODS_PER_YEAR)
+}
+
+/// [`perf_metrics`] with `ppy` periods per year: every 252 in the formulas above becomes
+/// `ppy` (e.g. 365 for daily crypto bars, which trade every calendar day).
+pub fn perf_metrics_ppy(
+    equity: &[f64],
+    rf: Option<&[f64]>,
+    benchmark_equity: Option<&[f64]>,
+    traded: Option<&[f64]>,
+    costs: Option<&[f64]>,
+    years: Option<&[i32]>,
+    ppy: f64,
+) -> PerfMetrics {
     let mut m = PerfMetrics::default();
     if equity.is_empty() {
         return m;
@@ -218,7 +240,7 @@ pub fn perf_metrics(
     let r = returns_from_equity(equity);
     let n_ret = r.len();
     let n_years = if n_ret > 0 {
-        n_ret as f64 / PERIODS_PER_YEAR
+        n_ret as f64 / ppy
     } else {
         f64::NAN
     };
@@ -235,12 +257,12 @@ pub fn perf_metrics(
         .find(|v| v.is_finite() && *v > 0.0)
         .unwrap_or(f64::NAN);
     m.total_return = m.final_equity / first - 1.0;
-    m.cagr = cagr(equity);
-    m.vol = std_dev(&r) * PERIODS_PER_YEAR.sqrt();
+    m.cagr = cagr_ppy(equity, ppy);
+    m.vol = std_dev(&r) * ppy.sqrt();
 
     let x = excess(&r, rf);
-    m.sharpe = crate::validation::sharpe_annual(&x, None);
-    m.sortino = sortino(&x);
+    m.sharpe = crate::validation::sharpe_annual_ppy(&x, None, ppy);
+    m.sortino = sortino_ppy(&x, ppy);
 
     let dd = drawdown_series(equity);
     let mdd = finite(&dd).fold(f64::NAN, f64::min);
@@ -290,7 +312,7 @@ pub fn perf_metrics(
         let xb = excess(&rb, rf);
         let (a, beta, ta, _) = newey_west_ols(&x, &xb, None);
         m.beta = beta;
-        m.alpha_annual = a * PERIODS_PER_YEAR;
+        m.alpha_annual = a * ppy;
         m.alpha_t = ta;
     }
 
@@ -312,6 +334,11 @@ pub fn perf_metrics(
 /// over **all** finite days (Sortino & van der Meer 1991). `NaN` if there is
 /// no downside or fewer than two observations.
 pub fn sortino(excess_returns: &[f64]) -> f64 {
+    sortino_ppy(excess_returns, PERIODS_PER_YEAR)
+}
+
+/// [`sortino`] with `ppy` periods per year.
+pub fn sortino_ppy(excess_returns: &[f64], ppy: f64) -> f64 {
     let (mut s, mut d2, mut n) = (0.0, 0.0, 0usize);
     for v in finite(excess_returns) {
         s += v;
@@ -323,8 +350,8 @@ pub fn sortino(excess_returns: &[f64]) -> f64 {
         return f64::NAN;
     }
     let nf = n as f64;
-    let dd = (d2 / nf).sqrt() * PERIODS_PER_YEAR.sqrt();
-    (s / nf) * PERIODS_PER_YEAR / dd
+    let dd = (d2 / nf).sqrt() * ppy.sqrt();
+    (s / nf) * ppy / dd
 }
 
 /// Default Newey–West lag `L = floor(4·(T/100)^{2/9})` (Newey & West 1994
@@ -437,13 +464,18 @@ pub fn newey_west_ols(y: &[f64], x: &[f64], lag: Option<usize>) -> (f64, f64, f6
 
 /// Annualised information ratio `mean(r − r_B)/std(r − r_B)·√252`.
 pub fn information_ratio(returns: &[f64], benchmark_returns: &[f64]) -> f64 {
+    information_ratio_ppy(returns, benchmark_returns, PERIODS_PER_YEAR)
+}
+
+/// [`information_ratio`] with `ppy` periods per year.
+pub fn information_ratio_ppy(returns: &[f64], benchmark_returns: &[f64], ppy: f64) -> f64 {
     let b = align_end(benchmark_returns, returns.len());
     let d: Vec<f64> = returns.iter().zip(b).map(|(a, b)| a - b).collect();
     let s = util::std_dev(&d);
     if !(s > 0.0) {
         return f64::NAN;
     }
-    util::mean(&d) / s * PERIODS_PER_YEAR.sqrt()
+    util::mean(&d) / s * ppy.sqrt()
 }
 
 #[cfg(test)]
@@ -608,5 +640,32 @@ mod tests {
         assert_eq!(m.max_drawdown, 0.0);
         assert!(m.beta.is_nan());
         assert!(information_ratio(&empty, &empty).is_nan());
+    }
+
+    #[test]
+    fn annualisation_365_vs_252() {
+        // one calendar year of a 7-day market: 365 daily returns compounding to +20%
+        let g = 1.20f64.powf(1.0 / 365.0);
+        let mut eq = vec![100.0];
+        for k in 0..365 {
+            let wiggle = if k % 2 == 0 { 1.004 } else { 1.0 / 1.004 };
+            eq.push(eq.last().unwrap() * g * wiggle);
+        }
+        let m365 = perf_metrics_ppy(&eq, None, None, None, None, None, 365.0);
+        let m252 = perf_metrics(&eq, None, None, None, None, None);
+        assert!(close(m365.cagr, eq[365] / 100.0 - 1.0, 1e-12), "one year at 365/yr: {}", m365.cagr);
+        // the same 365 bars read as 252/yr are 1.45 years, so the CAGR is lower
+        assert!(close(m252.cagr, (eq[365] / 100.0).powf(252.0 / 365.0) - 1.0, 1e-12));
+        // vol and Sharpe scale with sqrt(ppy); alpha-like rates with ppy
+        assert!(close(m365.vol / m252.vol, (365.0f64 / 252.0).sqrt(), 1e-12));
+        assert!(close(m365.sharpe / m252.sharpe, (365.0f64 / 252.0).sqrt(), 1e-12));
+        assert!(close(m365.sortino / m252.sortino, (365.0f64 / 252.0).sqrt(), 1e-12));
+        // the 252 wrappers are exactly the _ppy versions at 252
+        let m = perf_metrics_ppy(&eq, None, None, None, None, None, PERIODS_PER_YEAR);
+        assert_eq!(m.sharpe.to_bits(), m252.sharpe.to_bits());
+        assert_eq!(m.cagr.to_bits(), m252.cagr.to_bits());
+        let r: Vec<f64> = eq.windows(2).map(|w| w[1] / w[0] - 1.0).collect();
+        assert!(close(crate::validation::stat_cagr_ppy(&r, 365.0), eq[365] / 100.0 - 1.0, 1e-12));
+        assert_eq!(crate::validation::stat_cagr(&r).to_bits(), crate::validation::stat_cagr_ppy(&r, 252.0).to_bits());
     }
 }

@@ -1,8 +1,18 @@
-//! `qbot download`: prices (Yahoo), S&P 500 point-in-time membership, risk-free rate.
-use anyhow::Result;
-use chrono::NaiveDate;
-use qbot_core::data::{data_dir, edgar, panel::available, rf, universe, yahoo};
-use std::collections::BTreeSet;
+//! `qbot download [--market us|eu|crypto]`.
+//!
+//! us:     prices (Yahoo), S&P 500 point-in-time membership, risk-free rate (unchanged).
+//! eu:     Xetra UCITS ETFs from Yahoo's chart API with period1/period2 (`range=max` silently
+//!         returns monthly bars for these), run through the bad-print/split filter
+//!         (`yahoo::clean_bad_prints`), into `data/eu/prices/`; SPY's US history and EURUSD=X
+//!         into `data/eu/signals/` (the leverage rule's signal is SPY's US close).
+//! crypto: Coinbase Exchange EUR daily candles into `data/crypto/prices/`, cross-checked against
+//!         Binance's public data mirror (warns when closes differ by more than 2%).
+use anyhow::{anyhow, Result};
+use chrono::{Duration, NaiveDate};
+use qbot_core::data::{crypto, data_dir, edgar, panel::available, rf, universe, yahoo};
+use qbot_core::market::Market;
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const SP500_URL: &str = "https://raw.githubusercontent.com/fja05680/sp500/master/S%26P%20500%20Historical%20Components%20%26%20Changes%20(Updated).csv";
@@ -34,6 +44,146 @@ pub fn run(refresh: bool, etfs_only: bool) -> Result<()> {
     Ok(())
 }
 
+/// `qbot download --market m`.
+pub fn run_market(m: Market, refresh: bool, etfs_only: bool) -> Result<()> {
+    match m {
+        Market::Us => run(refresh, etfs_only),
+        Market::Eu => eu(refresh, true).map(|_| ()),
+        Market::Crypto => crypto_download(refresh, true).map(|_| ()),
+    }
+}
+
+fn ymd((y, m, d): (i32, u32, u32)) -> NaiveDate { NaiveDate::from_ymd_opt(y, m, d).unwrap() }
+
+/// Xetra UCITS ETFs + signal series. Returns (ok, failed).
+pub fn eu(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
+    let root = data_dir();
+    let dir = Market::Eu.dir(&root);
+    std::fs::create_dir_all(dir.join("prices"))?;
+    std::fs::create_dir_all(dir.join("signals"))?;
+    let cl = yahoo::client();
+    let mut status = BTreeMap::new();
+    let (mut ok, mut failed) = (0, 0);
+    let jobs = Market::Eu.instruments().iter().map(|i| (i, "prices", true))
+        .chain(Market::Eu.signal_series().iter().map(|i| (i, "signals", false)));
+    for (inst, sub, clean) in jobs {
+        let path = dir.join(sub).join(format!("{}.csv", inst.ticker));
+        if path.exists() && !refresh {
+            if verbose { println!("  {:<9} kept (use --refresh to re-download)", inst.ticker); }
+            ok += 1;
+            continue;
+        }
+        match yahoo::fetch_history(&cl, inst.ticker, ymd(inst.since)) {
+            Ok(Some(mut bars)) => {
+                let log = if clean { yahoo::clean_bad_prints(&mut bars) } else { Default::default() };
+                yahoo::write_csv(&path, &bars)?;
+                ok += 1;
+                let first = bars.first().map(|b| b.date.to_string()).unwrap_or_default();
+                let last = bars.last().map(|b| b.date.to_string()).unwrap_or_default();
+                if verbose {
+                    println!("  {:<9} {} bars {first}..{last}{}", inst.ticker, bars.len(), if log.is_clean() { String::new() } else {
+                        format!("; cleaned:{} {} bad prints dropped{}, {} splits adjusted{}, {} unexplained jumps kept{}",
+                            log.trimmed.map(|(n, d)| format!(" first {n} bars dropped (unreliable early quotes; history starts {d}),")).unwrap_or_default(),
+                            log.dropped.len(), sample(&log.dropped.iter().map(|d| d.to_string()).collect::<Vec<_>>()),
+                            log.splits.len(), sample(&log.splits.iter().map(|(d, r)| format!("{d} x{r}")).collect::<Vec<_>>()),
+                            log.unexplained.len(), sample(&log.unexplained.iter().map(|(d, r)| format!("{d} x{r:.3}")).collect::<Vec<_>>()))
+                    });
+                }
+                status.insert(inst.ticker, json!({"bars": bars.len(), "first": first, "last": last,
+                    "dropped_bad_prints": log.dropped.iter().map(|d| d.to_string()).collect::<Vec<_>>(),
+                    "trimmed_start": log.trimmed.map(|(n, d)| json!({"bars": n, "history_starts": d.to_string()})),
+                    "splits_adjusted": log.splits.iter().map(|(d, r)| json!([d.to_string(), r])).collect::<Vec<_>>(),
+                    "unexplained_jumps": log.unexplained.iter().map(|(d, r)| json!([d.to_string(), r])).collect::<Vec<_>>()}));
+            }
+            Ok(None) => { failed += 1; if verbose { println!("  {:<9} not on Yahoo", inst.ticker); } }
+            Err(e) => { failed += 1; if verbose { println!("  {:<9} failed: {e}", inst.ticker); } }
+        }
+    }
+    if !status.is_empty() {
+        std::fs::write(dir.join("download_status.json"), serde_json::to_string_pretty(&status)?)?;
+    }
+    Ok((ok, failed))
+}
+
+fn sample(v: &[String]) -> String {
+    if v.is_empty() { return String::new(); }
+    let head: Vec<&str> = v.iter().take(4).map(|s| s.as_str()).collect();
+    format!(" ({}{})", head.join(", "), if v.len() > 4 { ", ..." } else { "" })
+}
+
+/// Coinbase EUR candles (+ Binance cross-check). An existing file is extended from its last
+/// month unless `refresh`. Returns (ok, failed).
+pub fn crypto_download(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
+    let root = data_dir();
+    let dir = Market::Crypto.dir(&root).join("prices");
+    std::fs::create_dir_all(&dir)?;
+    let cl = crypto::client();
+    let mut status = BTreeMap::new();
+    let (mut ok, mut failed) = (0, 0);
+    for inst in Market::Crypto.instruments() {
+        let path = dir.join(format!("{}.csv", inst.ticker));
+        let old = if refresh { Vec::new() } else { yahoo::read_csv(&path).unwrap_or_default() };
+        let since = match old.last() { Some(b) => b.date - Duration::days(30), None => ymd(inst.since) };
+        let fresh = match crypto::coinbase_daily(&cl, inst.ticker, since) {
+            Ok(b) => b,
+            Err(e) => { failed += 1; if verbose { println!("  {:<8} failed: {e:#}", inst.ticker); } continue; }
+        };
+        // merge: new bars replace old ones on the same date
+        let mut all: BTreeMap<NaiveDate, yahoo::Bar> = old.into_iter().map(|b| (b.date, b)).collect();
+        for b in fresh { all.insert(b.date, b); }
+        let bars: Vec<yahoo::Bar> = all.into_values().collect();
+        let gaps = bars.windows(2).filter(|w| w[1].date - w[0].date != Duration::days(1)).count();
+        yahoo::write_csv(&path, &bars)?;
+        ok += 1;
+        let (first, last) = (bars[0].date, bars[bars.len() - 1].date);
+        // the live refresh only checks the recent months; a full download checks all of 2020+
+        let check_from = if verbose { first.max(ymd((2019, 12, 1))) } else { last - Duration::days(60) };
+        let check = crypto::binance_closes(&cl, &crypto::binance_symbol(inst.ticker), check_from)
+            .map(|o| crypto::cross_check(&bars, &o));
+        match &check {
+            Ok(c) if c.over_2pct > 0 => tracing::warn!("{}: {} closes differ from Binance by more than 2% (max {:.2}% on {:?})",
+                                                       inst.ticker, c.over_2pct, c.max_diff * 100.0, c.max_diff_date),
+            _ => {}
+        }
+        if verbose {
+            println!("  {:<8} {} daily bars {first}..{last} ({} gaps)", inst.ticker, bars.len(), gaps);
+            match &check {
+                Ok(c) if c.common_days > 0 => {
+                    println!("           vs Binance {}: {} common days, median |diff| {:.3}%, max {:.2}% on {}, {} days > 2%",
+                        crypto::binance_symbol(inst.ticker), c.common_days, c.median_diff * 100.0, c.max_diff * 100.0,
+                        c.max_diff_date.map(|d| d.to_string()).unwrap_or_default(), c.over_2pct);
+                    if c.over_2pct > 0 { println!("           WARNING: {} closes differ from Binance by more than 2%", c.over_2pct); }
+                }
+                Ok(_) => println!("           no Binance overlap to cross-check"),
+                Err(e) => println!("           Binance cross-check unavailable: {e:#}"),
+            }
+        }
+        status.insert(inst.ticker, json!({"bars": bars.len(), "first": first.to_string(), "last": last.to_string(), "gaps": gaps,
+                                          "binance_check": check.ok()}));
+    }
+    if !status.is_empty() {
+        std::fs::write(Market::Crypto.dir(&root).join("download_status.json"), serde_json::to_string_pretty(&status)?)?;
+    }
+    if ok == 0 { return Err(anyhow!("no crypto data could be downloaded")); }
+    Ok((ok, failed))
+}
+
+/// True if market `m` has its calendar instrument's price file on disk.
+pub fn has_data(m: Market) -> bool {
+    m.dir(&data_dir()).join("prices").join(format!("{}.csv", m.calendar_ticker())).exists()
+}
+
+/// Refresh one market for the live runner, which refreshes each market on its own calendar
+/// (US after the NYSE close, EU after the US close that follows Xetra's, crypto at 00:05 UTC).
+/// Returns (ok, failed).
+pub fn refresh_market(m: Market) -> Result<(usize, usize)> {
+    match m {
+        Market::Us => refresh_us(),
+        Market::Eu => eu(true, false),
+        Market::Crypto => crypto_download(false, false),
+    }
+}
+
 fn membership(dir: &Path) -> Result<universe::Membership> {
     let body = yahoo::client().get(SP500_URL).send()?.error_for_status()?.bytes()?;
     let path = dir.join("raw").join("sp500_history.csv");
@@ -44,9 +194,9 @@ fn membership(dir: &Path) -> Result<universe::Membership> {
     universe::Membership::load(&path)
 }
 
-/// Daily refresh for the live runner: risk-free rate, membership, and fresh history for every
+/// US part of the live refresh: risk-free rate, membership, and fresh history for every
 /// ticker we already have plus the ETFs and today's index members. Returns (ok, failed).
-pub fn refresh_for_live() -> Result<(usize, usize)> {
+pub fn refresh_us() -> Result<(usize, usize)> {
     let dir = data_dir();
     std::fs::create_dir_all(dir.join("raw"))?;
     if let Err(e) = rf::download(&dir) { tracing::warn!("risk-free download failed: {e}"); }

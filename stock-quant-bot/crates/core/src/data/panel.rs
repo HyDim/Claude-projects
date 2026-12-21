@@ -4,14 +4,45 @@
 //!   `close`/`open`          split-adjusted (signals on price levels, e.g. 52-week high)
 //!   `tr`                    total-return index (returns and momentum signals)
 //!   `raw_open`/`raw_close`  as-traded prices (share counts, per-share fees)
+//!
+//! A panel belongs to one [`Market`]: its dates are that market's sessions (NYSE days, Xetra
+//! days, or every UTC calendar day for crypto) and `periods_per_year` is what every
+//! annualisation must use. EU panels also carry *signal series* from another exchange (SPY's US
+//! close) with a look-ahead-free alignment, see [`Panel::visible`].
 
 use super::{rf, universe, yahoo};
+use crate::market::Market;
 use crate::mat::Mat;
 use anyhow::{anyhow, Result};
 use chrono::NaiveDate;
 use rayon::prelude::*;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
+use std::sync::Arc;
+
+/// A daily series from another exchange that strategies read but don't trade (e.g. SPY's US
+/// close as the signal for Xetra-traded funds). Its dates are its own exchange's sessions.
+#[derive(Clone, Debug, Default)]
+pub struct SignalSeries {
+    pub ticker: String,
+    pub dates: Vec<NaiveDate>,
+    /// Split-adjusted close.
+    pub close: Vec<f64>,
+    /// Split- and dividend-adjusted close (total return).
+    pub adjclose: Vec<f64>,
+}
+
+impl SignalSeries {
+    pub fn from_bars(ticker: &str, bars: &[yahoo::Bar]) -> Self {
+        let bars: Vec<&yahoo::Bar> = bars.iter().filter(|b| b.close.is_finite() && b.close > 0.0).collect();
+        SignalSeries {
+            ticker: ticker.to_string(),
+            dates: bars.iter().map(|b| b.date).collect(),
+            close: bars.iter().map(|b| b.close).collect(),
+            adjclose: bars.iter().map(|b| if b.adjclose.is_finite() { b.adjclose } else { b.close }).collect(),
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Panel {
@@ -39,6 +70,14 @@ pub struct Panel {
     pub next_session: Option<NaiveDate>,
     /// Point-in-time company fundamentals from SEC EDGAR (empty until `qbot download --fundamentals`).
     pub fund: std::sync::Arc<super::fundamentals::Fundamentals>,
+    /// The market these dates and prices belong to.
+    pub market: Market,
+    /// Bars per year for annualising (252 US/EU, 365 crypto).
+    pub periods_per_year: f64,
+    /// Per column: quoted in another currency than the account (pays the FX fee).
+    pub foreign_ccy: Vec<bool>,
+    /// Non-traded series from other exchanges, by ticker (EU: SPY, EURUSD=X).
+    pub signals: Arc<BTreeMap<String, SignalSeries>>,
 }
 
 impl Panel {
@@ -65,6 +104,35 @@ impl Panel {
     pub fn first_on_or_after(&self, d: NaiveDate) -> usize {
         self.dates.partition_point(|x| *x < d)
     }
+
+    /// The session after row `i`: the next row, or `next_session` after the last row (live).
+    /// `None` at the end of a backtest sample.
+    pub fn session_after(&self, i: usize) -> Option<NaiveDate> {
+        if i + 1 < self.t() { Some(self.dates[i + 1]) } else { self.next_session }
+    }
+
+    /// Index of the last bar of signal series `s` that a target decided at panel row `i` may use.
+    ///
+    /// Alignment rule (no look-ahead): a bar dated t closes after this market's session on t
+    /// (US close 22:00 CET vs Xetra 17:30 CET) and before the next session opens, and a target
+    /// decided at row i trades at the open of the session after row i. So row i sees every bar
+    /// with t < (session after row i): the US close of the same day, and of any US session that
+    /// falls on a Xetra holiday before the next Xetra open. At the last row of a backtest (no
+    /// known next session) it sees bars with t <= dates[i]. `None` before the series starts.
+    pub fn visible(&self, s: &SignalSeries, i: usize) -> Option<usize> {
+        let k = match self.session_after(i) {
+            Some(next) => s.dates.partition_point(|d| *d < next),
+            None => s.dates.partition_point(|d| *d <= self.dates[i]),
+        };
+        k.checked_sub(1)
+    }
+
+    /// [`Self::visible`] for every row.
+    pub fn visible_all(&self, s: &SignalSeries) -> Vec<Option<usize>> {
+        (0..self.t()).map(|i| self.visible(s, i)).collect()
+    }
+
+    pub fn signal(&self, ticker: &str) -> Option<&SignalSeries> { self.signals.get(ticker) }
 }
 
 struct Loaded {
@@ -145,8 +213,63 @@ pub fn load_panel(dir: &Path, tickers: &[String], start: Option<NaiveDate>, end:
     Ok(Panel {
         eligible: vec![vec![false; t]; n],
         coverage: vec![f64::NAN; t],
+        foreign_ccy: vec![false; n],
         dates, tickers, index, open, close, tr, raw_open, raw_close, raw_div, split: split_m, volume: vol, rf, is_etf, next_session: None, fund: Default::default(),
+        market: Market::Us, periods_per_year: Market::Us.periods_per_year(), signals: Default::default(),
     })
+}
+
+impl Panel {
+    /// A synthetic panel for tests and examples: `px` (rows = `dates`) is every price field,
+    /// volume is 1e7 a day, no splits or dividends, rf = 0, columns are not index members.
+    pub fn from_prices(market: Market, dates: Vec<NaiveDate>, tickers: Vec<String>, px: Mat) -> Panel {
+        let (t, n) = (dates.len(), tickers.len());
+        assert_eq!((px.rows, px.cols), (t, n), "price matrix must be dates x tickers");
+        let volume = px.map(|p| if p.is_finite() { 1e7 } else { f64::NAN });
+        Panel {
+            index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(),
+            open: px.clone(), close: px.clone(), tr: px.clone(), raw_open: px.clone(), raw_close: px,
+            raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t],
+            eligible: vec![vec![false; t]; n], is_etf: vec![market == Market::Eu; n], coverage: vec![f64::NAN; t],
+            foreign_ccy: tickers.iter().map(|s| market.quote_currency(s) != market.currency()).collect(),
+            next_session: None, fund: Default::default(), market, periods_per_year: market.periods_per_year(),
+            signals: Default::default(), dates, tickers,
+        }
+    }
+}
+
+/// Load the panel of any market from the data root (`data/` or `$QBOT_DATA`).
+///
+/// US: [`load_full_panel`] (ETFs + point-in-time S&P 500). EU and crypto: the market's
+/// instruments that have a price file, on the calendar instrument's dates, with cash earning
+/// 0 (no rf file in their folders) and, for EU, the signal series from `eu/signals/` (SPY falls
+/// back to the US `prices/SPY.csv`).
+pub fn load_market_panel(root: &Path, market: Market, start: Option<NaiveDate>, end: Option<NaiveDate>) -> Result<Panel> {
+    if market == Market::Us { return load_full_panel(root, start, end); }
+    let dir = market.dir(root);
+    let avail = available(&dir);
+    let names: Vec<String> = market.instruments().iter().map(|i| i.ticker.to_string()).filter(|t| avail.contains(t)).collect();
+    let cal = market.calendar_ticker();
+    if !avail.contains(cal) {
+        return Err(anyhow!("no {} data - run `qbot download --market {}` first", market.id(), market.id()));
+    }
+    let mut p = load_panel(&dir, &names, start, end, cal)?;
+    p.market = market;
+    p.periods_per_year = market.periods_per_year();
+    p.is_etf = vec![market == Market::Eu; p.n()];
+    p.foreign_ccy = p.tickers.iter().map(|t| market.quote_currency(t) != market.currency()).collect();
+    let mut sig = BTreeMap::new();
+    for s in market.signal_series() {
+        let own = dir.join("signals").join(format!("{}.csv", s.ticker));
+        let us = root.join("prices").join(format!("{}.csv", s.ticker));
+        let bars = yahoo::read_csv(&own).or_else(|_| yahoo::read_csv(&us));
+        if let Ok(bars) = bars {
+            // later bars may be on disk; `Panel::visible` decides what each row can see
+            sig.insert(s.ticker.to_string(), SignalSeries::from_bars(s.ticker, &bars));
+        }
+    }
+    p.signals = Arc::new(sig);
+    Ok(p)
 }
 
 /// All tickers with a price file on disk.
@@ -188,4 +311,85 @@ pub fn load_full_panel(dir: &Path, start: Option<NaiveDate>, end: Option<NaiveDa
     }
     p.fund = std::sync::Arc::new(super::fundamentals::Fundamentals::load(dir, &p.tickers, &p.is_etf));
     Ok(p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::{Datelike, Weekday};
+
+    fn d(y: i32, m: u32, dd: u32) -> NaiveDate { NaiveDate::from_ymd_opt(y, m, dd).unwrap() }
+
+    fn days(from: NaiveDate, to: NaiveDate, keep: impl Fn(NaiveDate) -> bool) -> Vec<NaiveDate> {
+        let mut out = Vec::new();
+        let mut x = from;
+        while x <= to { if keep(x) { out.push(x); } x = x.succ_opt().unwrap(); }
+        out
+    }
+    fn weekday(x: NaiveDate) -> bool { !matches!(x.weekday(), Weekday::Sat | Weekday::Sun) }
+
+    /// Xetra and NYSE around Christmas 2024 / New Year 2025: Xetra is shut on Dec 24, 25, 26, 31
+    /// and Jan 1; NYSE on Dec 25 and Jan 1 only.
+    fn xetra_and_us() -> (Panel, SignalSeries) {
+        let xetra_off = [d(2024, 12, 24), d(2024, 12, 25), d(2024, 12, 26), d(2024, 12, 31), d(2025, 1, 1)];
+        let us_off = [d(2024, 12, 25), d(2025, 1, 1)];
+        let xd = days(d(2024, 12, 16), d(2025, 1, 10), |x| weekday(x) && !xetra_off.contains(&x));
+        let ud = days(d(2024, 12, 16), d(2025, 1, 10), |x| weekday(x) && !us_off.contains(&x));
+        let px = Mat::new(xd.len(), 1, 100.0);
+        let p = Panel::from_prices(Market::Eu, xd, vec!["SXR8.DE".into()], px);
+        let close: Vec<f64> = (0..ud.len()).map(|k| 500.0 + k as f64).collect();
+        let s = SignalSeries { ticker: "SPY".into(), dates: ud, adjclose: close.clone(), close };
+        (p, s)
+    }
+
+    #[test]
+    fn us_signal_alignment_has_no_look_ahead() {
+        let (mut p, s) = xetra_and_us();
+        let row = |x: NaiveDate| p.date_index(x).unwrap();
+        let seen = |p: &Panel, x: NaiveDate| s.dates[p.visible(&s, p.date_index(x).unwrap()).unwrap()];
+        // Monday Dec 23: the next Xetra open is Friday Dec 27, so the US closes of Dec 23, 24
+        // and 26 (all before that open) are known; Dec 27's US close is not.
+        assert_eq!(seen(&p, d(2024, 12, 23)), d(2024, 12, 26));
+        // Friday Dec 27 trades Monday Dec 30 with Friday's US close
+        assert_eq!(seen(&p, d(2024, 12, 27)), d(2024, 12, 27));
+        // Monday Dec 30: next Xetra open is Jan 2, after the US Dec 31 close (NYSE open, Xetra shut)
+        assert_eq!(seen(&p, d(2024, 12, 30)), d(2024, 12, 31));
+        // an ordinary day: same-day US close (22:00 CET, after Xetra's 17:30 close)
+        assert_eq!(seen(&p, d(2025, 1, 7)), d(2025, 1, 7));
+        // the general property: every row sees only bars dated before the session it trades
+        // in, and the latest of them
+        for i in 0..p.t() - 1 {
+            let k = p.visible(&s, i).unwrap();
+            assert!(s.dates[k] < p.dates[i + 1], "row {} sees {}", p.dates[i], s.dates[k]);
+            assert!(k + 1 == s.dates.len() || s.dates[k + 1] >= p.dates[i + 1]);
+        }
+        // before the series starts there is nothing to see
+        let late = SignalSeries { ticker: "SPY".into(), dates: vec![d(2025, 1, 6)], close: vec![1.0], adjclose: vec![1.0] };
+        assert_eq!(p.visible(&late, row(d(2024, 12, 16))), None);
+        // last row: in a backtest it sees bars up to its own date; live, up to the next session
+        let last = p.t() - 1;
+        assert_eq!(p.dates[last], d(2025, 1, 10));
+        let mut s2 = s.clone();
+        s2.dates.push(d(2025, 1, 13)); s2.close.push(1.0); s2.adjclose.push(1.0);
+        assert_eq!(s2.dates[p.visible(&s2, last).unwrap()], d(2025, 1, 10));
+        p.next_session = Some(d(2025, 1, 13));
+        assert_eq!(s2.dates[p.visible(&s2, last).unwrap()], d(2025, 1, 10), "Monday's US close comes after Monday's Xetra open");
+        assert_eq!(p.visible_all(&s2).len(), p.t());
+    }
+
+    #[test]
+    fn seven_day_calendar_panel() {
+        let dates = days(d(2024, 1, 1), d(2024, 12, 31), |_| true);
+        assert_eq!(dates.len(), 366);
+        let px = Mat::new(dates.len(), 2, 1.0);
+        let p = Panel::from_prices(Market::Crypto, dates, vec!["BTC-EUR".into(), "ETH-EUR".into()], px);
+        assert_eq!(p.periods_per_year, 365.0);
+        assert!(p.foreign_ccy.iter().all(|f| !f), "EUR pairs in an EUR account");
+        // weekends are sessions: month ends fall on Saturdays and Sundays too
+        let me = crate::strategies::common::period_ends(&p, crate::strategies::common::Freq::Month);
+        assert_eq!(me.len(), 12);
+        assert_eq!(p.dates[me[2]], d(2024, 3, 31));
+        assert_eq!(p.dates[me[2]].weekday(), Weekday::Sun);
+        assert_eq!(p.session_after(me[2]), Some(d(2024, 4, 1)));
+    }
 }

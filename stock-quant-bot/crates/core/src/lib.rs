@@ -2,6 +2,7 @@
 pub mod costs;
 pub mod data;
 pub mod engine;
+pub mod market;
 pub mod mat;
 pub mod strategies;
 pub mod tax;

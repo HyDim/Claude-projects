@@ -12,6 +12,20 @@
 //!
 //! The account holds real share counts at as-traded prices, so starting capital matters:
 //! whole-share rounding, per-order minimum commissions and fixed fees bite small accounts.
+//!
+//! Markets: daily interest and fees accrue over `panel.periods_per_year` bars (252 for NYSE
+//! and Xetra sessions, 365 for 7-day crypto bars). Trades in an instrument quoted in another
+//! currency than the account pay the preset's FX fee.
+//!
+//! Contributions (`monthly_contribution`): cash is paid in at the open of the first session
+//! of each calendar month after the start day, before that day's orders fill, and recorded in
+//! `DayRow::contribution`. Performance must not count deposits as gains, so
+//! [`BacktestResult::returns`] is time-weighted, `r_i = E_i / (E_{i-1} + F_i) - 1` (the flow
+//! F_i arrives at the start of day i and earns that day's return), and
+//! [`BacktestResult::nav`] chains those returns into a unit-value series starting at the
+//! first day's equity. CAGR, Sharpe, drawdowns etc. are computed from `nav()`, never from raw
+//! equity; final equity, total contributed and the money-weighted return are reported
+//! separately. With no contributions `nav()` is exactly `equity()`.
 
 use crate::costs::CostModel;
 use crate::data::panel::Panel;
@@ -61,6 +75,12 @@ pub struct BacktestConfig {
     /// month or year.
     #[serde(skip)]
     pub settle_at_end: bool,
+    /// Cash paid in at the open of the first session of every month after the start.
+    pub monthly_contribution: f64,
+    /// Fraction of each fill charged the maker commission (0 = every order is a taker order,
+    /// the conservative default for market and next-open orders). A strategy that works
+    /// resting limit orders can set it, e.g. research/07's post-only-then-cross execution.
+    pub maker_fraction: f64,
 }
 
 impl Default for BacktestConfig {
@@ -69,6 +89,7 @@ impl Default for BacktestConfig {
             initial_capital: 100_000.0, costs: crate::costs::preset("alpaca").unwrap(), tax: TaxModel::default(),
             execution: Execution::Open, rebalance_band: 0.005, rebalance_band_rel: 0.25, cash_buffer: 0.005,
             max_leverage: 1.0, allow_short: false, cash_like_col: None, settle_at_end: true,
+            monthly_contribution: 0.0, maker_fraction: 0.0,
         }
     }
 }
@@ -87,24 +108,26 @@ pub struct CostTotals {
     pub taxes: f64,
     pub dividends: f64,
     pub cash_interest: f64,
+    /// Currency conversion fees (EUR account trading non-EUR lines).
+    pub fx_fee: f64,
 }
 
 impl CostTotals {
     /// Everything paid away (taxes included).
     pub fn total_costs(&self) -> f64 {
         self.commission + self.sec_fee + self.finra_taf + self.spread + self.impact + self.margin_interest
-            + self.borrow_fee + self.fixed_fees + self.dividend_withholding + self.taxes
+            + self.borrow_fee + self.fixed_fees + self.dividend_withholding + self.taxes + self.fx_fee
     }
     /// Trading costs only (fees + spread + impact).
     pub fn trading_costs(&self) -> f64 {
-        self.commission + self.sec_fee + self.finra_taf + self.spread + self.impact
+        self.commission + self.sec_fee + self.finra_taf + self.spread + self.impact + self.fx_fee
     }
     fn add(&mut self, o: &CostTotals) {
         self.commission += o.commission; self.sec_fee += o.sec_fee; self.finra_taf += o.finra_taf;
         self.spread += o.spread; self.impact += o.impact; self.margin_interest += o.margin_interest;
         self.borrow_fee += o.borrow_fee; self.fixed_fees += o.fixed_fees;
         self.dividend_withholding += o.dividend_withholding; self.taxes += o.taxes;
-        self.dividends += o.dividends; self.cash_interest += o.cash_interest;
+        self.dividends += o.dividends; self.cash_interest += o.cash_interest; self.fx_fee += o.fx_fee;
     }
 }
 
@@ -119,6 +142,8 @@ pub struct DayRow {
     pub cash_like: f64,
     pub traded: f64,
     pub costs: CostTotals,
+    /// Cash paid in at today's open (monthly contributions).
+    pub contribution: f64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -158,14 +183,55 @@ pub struct BacktestResult {
     pub end: EndState,
     /// Per-day value held in each panel column (only computed if requested).
     pub holdings: Option<Vec<Vec<(usize, f64)>>>,
+    /// Bars per year of the panel this ran on (for annualising its statistics).
+    pub periods_per_year: f64,
 }
 
 impl BacktestResult {
     pub fn equity(&self) -> Vec<f64> { self.days.iter().map(|d| d.equity).collect() }
     pub fn dates(&self) -> Vec<NaiveDate> { self.days.iter().map(|d| d.date).collect() }
+    /// Time-weighted daily returns `E_i / (E_{i-1} + F_i) - 1` (F = contribution paid in at
+    /// the open of day i; with no contributions this is plain `E_i / E_{i-1} - 1`).
     pub fn returns(&self) -> Vec<f64> {
         let e = self.equity();
-        (0..e.len()).map(|i| if i == 0 || e[i - 1] <= 0.0 { 0.0 } else { e[i] / e[i - 1] - 1.0 }).collect()
+        (0..e.len()).map(|i| {
+            let base = if i == 0 { 0.0 } else { e[i - 1] + self.days[i].contribution };
+            if i == 0 || base <= 0.0 { 0.0 } else { e[i] / base - 1.0 }
+        }).collect()
+    }
+    /// Cash paid in after the start (excludes the initial capital).
+    pub fn contributions(&self) -> f64 { self.days.iter().map(|d| d.contribution).sum() }
+    /// Unit-value (NAV) series for performance statistics: equity itself when nothing was paid
+    /// in, else the time-weighted returns chained from the first day's equity.
+    pub fn nav(&self) -> Vec<f64> {
+        if self.days.iter().all(|d| d.contribution == 0.0) { return self.equity(); }
+        let r = self.returns();
+        let mut out = Vec::with_capacity(r.len());
+        for (i, x) in r.iter().enumerate() {
+            out.push(if i == 0 { self.days[0].equity } else { out[i - 1] * (1.0 + x) });
+        }
+        out
+    }
+    /// Annualised money-weighted return (IRR) of the initial capital plus contributions against
+    /// the final equity, with `ppy` bars per year. NaN if it can't be bracketed.
+    pub fn money_weighted_return(&self, initial: f64, ppy: f64) -> f64 {
+        let n = self.days.len();
+        if n < 2 { return f64::NAN; }
+        let end = self.days[n - 1].equity;
+        // flows at bar k (years = k / ppy); the initial capital sits at bar 0
+        let npv = |rate: f64| -> f64 {
+            let g = (1.0 + rate).ln() / ppy;
+            let mut v = -initial;
+            for (k, d) in self.days.iter().enumerate() { if d.contribution != 0.0 { v -= d.contribution * (-g * k as f64).exp(); } }
+            v + end * (-g * (n - 1) as f64).exp()
+        };
+        let (mut lo, mut hi) = (-0.99, 10.0);
+        if npv(lo).signum() == npv(hi).signum() { return f64::NAN; }
+        for _ in 0..200 {
+            let mid = 0.5 * (lo + hi);
+            if npv(mid).signum() == npv(lo).signum() { lo = mid } else { hi = mid }
+        }
+        0.5 * (lo + hi)
     }
 }
 
@@ -196,6 +262,7 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
                     start: usize, end: usize, record_holdings: bool) -> BacktestResult {
     let cm = &cfg.costs;
     let n = panel.n();
+    let ppy = panel.periods_per_year;
     let end = end.min(panel.t() - 1);
     let mut shares = vec![0.0f64; n];
     let mut cash = cfg.initial_capital;
@@ -217,6 +284,12 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         let d = panel.dates[i];
         let mut day = CostTotals::default();
         let mut traded = 0.0;
+        // ---- 0. contribution at the open of the first session of a new month -------------
+        let mut contribution = 0.0;
+        if cfg.monthly_contribution > 0.0 && i > start && panel.dates[i - 1].month() != d.month() {
+            contribution = cfg.monthly_contribution;
+            cash += contribution;
+        }
 
         // ---- 1. corporate actions at the open ----------------------------------------
         for c in 0..n {
@@ -309,7 +382,7 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
             for c in 0..n {
                 if !ok[c] || delta[c] == 0.0 { continue; }
                 let target_val = cur_val[c] + delta[c];
-                let mut new_sh = if cm.fractional_shares { (target_val / px_today[c] * 1e6).round() / 1e6 }
+                let mut new_sh = if cm.fractional_shares { cm.round_qty(target_val / px_today[c]) }
                                  else { (target_val / px_today[c]).trunc() };
                 if exiting[c] { new_sh = 0.0; }
                 let q = new_sh - shares[c];
@@ -333,19 +406,19 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
             let v = shares[c] * last_px[c];
             if v > 0.0 { long_val += v } else { short_val -= v }
         }
-        let rf_ann = panel.rf[i] * 252.0;
+        let rf_ann = panel.rf[i] * ppy;
         if cash > 0.0 {
             let bal = (cash - cm.cash_interest_min_balance).max(0.0);
-            let ci = bal * (rf_ann - cm.cash_rate_spread).max(0.0) / 252.0;
+            let ci = bal * (rf_ann - cm.cash_rate_spread).max(0.0) / ppy;
             cash += ci;
             day.cash_interest += ci;
         } else if cash < 0.0 {
-            let mi = -cash * (rf_ann + cm.margin_rate_spread) / 252.0;
+            let mi = -cash * (rf_ann + cm.margin_rate_spread) / ppy;
             cash -= mi;
             day.margin_interest += mi;
         }
         if short_val > 0.0 {
-            let bf = short_val * cm.borrow_fee_annual / 252.0;
+            let bf = short_val * cm.borrow_fee_annual / ppy;
             cash -= bf;
             day.borrow_fee += bf;
         }
@@ -364,7 +437,7 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         let equity = cash + long_val - short_val;
         let cash_like = cfg.cash_like_col.map_or(0.0, |c| if last_px[c].is_finite() { shares[c] * last_px[c] } else { 0.0 });
         totals.add(&day);
-        days.push(DayRow { date: d, equity, cash, long_value: long_val, short_value: short_val, cash_like, traded, costs: day });
+        days.push(DayRow { date: d, equity, cash, long_value: long_val, short_value: short_val, cash_like, traded, costs: day, contribution });
         if record_holdings {
             holdings.push((0..n).filter(|c| shares[*c] != 0.0).map(|c| (c, shares[c] * last_px[c])).collect());
         }
@@ -375,7 +448,7 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         if equity <= 0.0 {
             for k in (i + 1)..=end {
                 days.push(DayRow { date: panel.dates[k], equity: 0.0, cash: 0.0, long_value: 0.0, short_value: 0.0,
-                                   cash_like: 0.0, traded: 0.0, costs: CostTotals::default() });
+                                   cash_like: 0.0, traded: 0.0, costs: CostTotals::default(), contribution: 0.0 });
             }
             break;
         }
@@ -391,7 +464,7 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         wash_sale_disallowed: ledger.wash_disallowed,
         loss_carryforward: ledger.carry,
     };
-    BacktestResult { days, trades, totals, positions, end: end_state, holdings: record_holdings.then_some(holdings) }
+    BacktestResult { days, trades, totals, positions, end: end_state, holdings: record_holdings.then_some(holdings), periods_per_year: ppy }
 }
 
 /// Fill orders: sells first (raise cash), then buys scaled to available buying power.
@@ -405,7 +478,7 @@ fn execute(dq: &[f64], px: &[f64], liq: &Liquidity, i: usize, cm: &CostModel, cf
         if idxs.is_empty() { continue; }
         let mut q: Vec<f64> = idxs.iter().map(|&c| {
             let adv = liq.adv.get(i, c);
-            let cap = if adv.is_finite() { cm.max_participation * adv / px[c] } else { f64::INFINITY };
+            let cap = cm.participation_cap(adv, px[c]).unwrap_or(f64::INFINITY);
             let x = dq[c].signum() * dq[c].abs().min(cap);
             if cm.fractional_shares { x } else { x.trunc() }
         }).collect();
@@ -413,13 +486,19 @@ fn execute(dq: &[f64], px: &[f64], liq: &Liquidity, i: usize, cm: &CostModel, cf
             let bp = cash + equity.max(0.0) * (cfg.max_leverage - 1.0).max(0.0);
             let need: f64 = idxs.iter().zip(&q).map(|(&c, &qq)| {
                 let notional = qq * px[c];
-                let slip = cm.spread_frac(liq.adv.get(i, c), auction) + cm.impact_frac(notional, liq.adv.get(i, c), liq.dvol.get(i, c));
-                notional * (1.0 + slip) + cm.commission.cost(qq, notional)
+                let slip = cm.spread_frac_for(&panel.tickers[c], liq.adv.get(i, c), auction) + cm.impact_frac(notional, liq.adv.get(i, c), liq.dvol.get(i, c));
+                notional * (1.0 + slip) + cm.commission.cost_mixed(qq, notional, cfg.maker_fraction) + cm.fx_fee(notional, panel.foreign_ccy[c])
             }).sum();
             if bp <= 0.0 { continue; }
             if need > bp {
                 let s = bp / need * 0.999;
-                for x in q.iter_mut() { *x *= s; if !cm.fractional_shares { *x = x.floor(); } }
+                for x in q.iter_mut() {
+                    *x *= s;
+                    if !cm.fractional_shares { *x = x.floor(); }
+                    // crypto venues reject quantities beyond their precision (the US presets keep
+                    // their historical unrounded scaling so past results don't move)
+                    else if cm.qty_decimals > 6 { *x = cm.floor_qty(*x); }
+                }
             }
         }
         for (k, &c) in idxs.iter().enumerate() {
@@ -427,25 +506,27 @@ fn execute(dq: &[f64], px: &[f64], liq: &Liquidity, i: usize, cm: &CostModel, cf
             if qq == 0.0 { continue; }
             let notional = qq * px[c];
             let adv = liq.adv.get(i, c);
-            let spread_f = cm.spread_frac(adv, auction);
+            let spread_f = cm.spread_frac_for(&panel.tickers[c], adv, auction);
             let impact_f = cm.impact_frac(notional, adv, liq.dvol.get(i, c));
             let slip = spread_f + impact_f;
             let fill = px[c] * (1.0 + qq.signum() * slip);
-            let comm = cm.commission.cost(qq, notional);
+            let comm = cm.commission.cost_mixed(qq, notional, cfg.maker_fraction);
             let (sec, taf) = cm.regulatory(qq, notional);
-            cash -= qq * fill + comm + sec + taf;
+            let fx = cm.fx_fee(notional, panel.foreign_ccy[c]);
+            cash -= qq * fill + comm + sec + taf + fx;
             day.commission += comm;
             day.sec_fee += sec;
             day.finra_taf += taf;
+            day.fx_fee += fx;
             day.spread += notional.abs() * spread_f;
             day.impact += notional.abs() * impact_f;
             *traded += notional.abs();
-            let fee_ps = (comm + sec + taf) / qq.abs();
+            let fee_ps = (comm + sec + taf + fx) / qq.abs();
             if qq > 0.0 { ledger.buy(c, qq, fill + fee_ps, d) } else { ledger.sell(c, -qq, fill - fee_ps, d) }
             shares[c] += qq;
             if shares[c].abs() < 1e-9 { shares[c] = 0.0; }
             trades.push(Trade { date: d, ticker: panel.tickers[c].clone(), shares: qq, price: fill, notional: qq * fill,
-                                commission: comm, fees: sec + taf, slippage: notional.abs() * slip,
+                                commission: comm, fees: sec + taf + fx, slippage: notional.abs() * slip,
                                 reason: if qq > 0.0 { "buy" } else { "sell" } });
         }
     }
@@ -487,6 +568,7 @@ mod tests {
             dates: dates(t), index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(), tickers,
             open: m.clone(), close: m.clone(), tr: m.clone(), raw_open: m.clone(), raw_close: m,
             raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t], next_session: None, fund: Default::default(),
+            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(),
             eligible: vec![vec![true; t]; n], is_etf: vec![false; n], coverage: vec![1.0; t],
         }
     }
@@ -848,5 +930,108 @@ mod tests {
         let t = p.t();
         p.next_session = Some(p.dates[t - 1] + chrono::Duration::days(1));
         assert!(*period_ends(&p, Freq::Week).last().unwrap() < t - 1);
+    }
+
+    // ---- markets -----------------------------------------------------------------------
+
+    fn crypto_panel(px: Vec<f64>) -> Panel {
+        let t = px.len();
+        let mut d = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+        let mut dates = Vec::new();
+        for _ in 0..t { dates.push(d); d = d.succ_opt().unwrap(); }
+        let mut m = Mat::nan(t, 1);
+        m.col_mut(0).copy_from_slice(&px);
+        Panel::from_prices(crate::market::Market::Crypto, dates, vec!["BTC-EUR".into()], m)
+    }
+
+    #[test]
+    fn contributions_do_not_inflate_returns() {
+        // flat price: deposits are the only thing that changes equity
+        let p = flat_panel(1, 50.0);
+        let mut c = cfg("zero_cost", 10_000.0);
+        c.monthly_contribution = 100.0;
+        let mut rows: Vec<(usize, Vec<f64>)> = vec![(9, vec![1.0])];
+        for t in crate::strategies::common::period_ends(&p, crate::strategies::common::Freq::Month) { if t > 9 { rows.push((t, vec![1.0])); } }
+        let r = run(&p, &targets(1, &rows), &c, 10);
+        let months = (11..p.t()).filter(|&i| p.dates[i].month() != p.dates[i - 1].month()).count();
+        assert!(months >= 4);
+        assert!(close(r.contributions(), 100.0 * months as f64, 1e-12));
+        assert!(close(r.days.last().unwrap().equity, 10_000.0 + r.contributions(), 1e-9));
+        // paid in at the open of the month's first session and invested the same day
+        let first = (11..p.t()).find(|&i| p.dates[i].month() != p.dates[i - 1].month()).unwrap();
+        assert_eq!(r.days[first - 10].contribution, 100.0);
+        assert!(r.days[first - 10].cash < 1.0, "deployed by the month-end target");
+        // time-weighted: no return at all
+        assert!(r.returns().iter().all(|x| x.abs() < 1e-12));
+        let nav = r.nav();
+        assert!(close(*nav.last().unwrap(), nav[0], 1e-12));
+        // rising price: NAV tracks the price, equity grows faster because of the deposits
+        let px = path(T, 100.0, 0.0);
+        let p = panel(std::slice::from_ref(&px));
+        let r = run(&p, &targets(1, &rows), &c, 10);
+        let nav = r.nav();
+        let price_ret = px[T - 1] / px[10] - 1.0;
+        let nav_ret = nav[nav.len() - 1] / nav[0] - 1.0;
+        assert!((nav_ret - price_ret).abs() < 1e-3, "nav {nav_ret} vs price {price_ret}");
+        let eq = r.equity();
+        assert!(eq[eq.len() - 1] / eq[0] - 1.0 > price_ret + 0.03, "raw equity is inflated by deposits");
+        // money-weighted return is finite and sensible
+        assert!(r.money_weighted_return(10_000.0, 252.0).is_finite());
+        // without contributions nav() is exactly equity()
+        let r0 = run(&p, &targets(1, &rows), &cfg("zero_cost", 10_000.0), 10);
+        assert_eq!(r0.nav(), r0.equity());
+    }
+
+    #[test]
+    fn crypto_fills_fees_and_365_day_accrual() {
+        let p = crypto_panel(vec![30_000.0; 60]);
+        let mut c = cfg("bitvavo", 1_000.0);
+        let r = run(&p, &targets(1, &[(9, vec![1.0])]), &c, 10);
+        let tr = &r.trades[0];
+        // fractional to 8 decimals (scaled down so price + fees fit the cash); taker 0.25% + 2 bp slippage
+        assert!(((tr.shares * 1e8).round() - tr.shares * 1e8).abs() < 1e-6, "8 decimals: {}", tr.shares);
+        assert!(tr.shares * 30_000.0 * (1.0 + 0.0027) <= 1_000.0 && tr.shares * 30_000.0 > 990.0);
+        assert!(r.days[0].cash >= 0.0);
+        assert!(close(tr.commission, 0.0025 * tr.shares * 30_000.0, 1e-12));
+        assert!(close(tr.slippage, 2e-4 * tr.shares * 30_000.0, 1e-12));
+        assert_eq!(tr.fees, 0.0, "no SEC/FINRA/CAT fees on crypto");
+        // a maker fill pays 0.15%
+        c.maker_fraction = 1.0;
+        let r = run(&p, &targets(1, &[(9, vec![1.0])]), &c, 10);
+        assert!(close(r.trades[0].commission, 0.0015 * r.trades[0].shares * 30_000.0, 1e-12));
+        // EUR 5 minimum order: a EUR 3 rebalance is skipped
+        let c = BacktestConfig { rebalance_band: 0.0, rebalance_band_rel: 0.0, ..cfg("bitvavo", 1_000.0) };
+        let r = run(&p, &targets(1, &[(9, vec![0.5]), (20, vec![0.503])]), &c, 10);
+        assert_eq!(r.trades.len(), 1);
+        // margin interest accrues over 365 bars a year on a 7-day panel
+        let c = BacktestConfig { max_leverage: 2.0, ..cfg("bitvavo", 1_000.0) };
+        let r = run(&p, &targets(1, &[(9, vec![1.5])]), &c, 10);
+        let day = &r.days[5];
+        let prev_cash = r.days[4].cash;
+        assert!(prev_cash < 0.0);
+        assert!(close(day.costs.margin_interest, -prev_cash * c.costs.margin_rate_spread / 365.0, 1e-9));
+    }
+
+    #[test]
+    fn fx_fee_only_on_foreign_lines() {
+        let mut p = flat_panel(2, 50.0);
+        p.foreign_ccy = vec![false, true];
+        let c = cfg("trading212_eur", 10_000.0);
+        let r = run(&p, &targets(2, &[(9, vec![0.5, 0.5])]), &c, 10);
+        assert_eq!(r.trades.len(), 2);
+        let fx = r.totals.fx_fee;
+        let foreign = r.trades.iter().find(|t| t.ticker == "T1").unwrap();
+        assert!(close(fx, foreign.shares * 50.0 * 15e-4, 1e-12), "15 bp on the foreign line only: {fx}");
+        assert_eq!(r.trades.iter().find(|t| t.ticker == "T0").unwrap().fees, 0.0);
+        assert!(close(foreign.fees, fx, 1e-12));
+        assert!(r.totals.total_costs() >= fx);
+    }
+
+    #[test]
+    fn zero_band_trades_every_change() {
+        let p = flat_panel(1, 50.0);
+        let c = BacktestConfig { rebalance_band: 0.0, rebalance_band_rel: 0.0, ..cfg("zero_cost", 10_000.0) };
+        let r = run(&p, &targets(1, &[(9, vec![1.0]), (20, vec![0.99]), (30, vec![1.0])]), &c, 10);
+        assert_eq!(r.trades.len(), 3, "a 1% change trades with a zero band");
     }
 }

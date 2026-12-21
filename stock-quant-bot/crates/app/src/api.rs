@@ -8,7 +8,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use qbot_core::costs;
+use qbot_core::market::Market;
 use qbot_core::strategies::portfolio::{all_sleeves, OVERLAYS};
+use qbot_core::strategies::registry;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -110,7 +112,30 @@ async fn meta(State(st): State<AppState>) -> ApiResult {
         "data": {"first_date": p.dates[0].to_string(), "last_date": p.dates[p.t() - 1].to_string(),
                  "n_stocks": p.n() - n_etfs, "n_etfs": n_etfs},
         "defaults": BacktestRequest::default(),
+        "markets": blocking(move || Ok(markets_meta(&st.live))).await?,
     })))
+}
+
+/// One entry per market for `/api/meta` (the top-level fields above stay the US ones).
+/// `data` is null until the market's prices are downloaded.
+fn markets_meta(live: &crate::live::Live) -> Vec<Value> {
+    Market::ALL.iter().map(|&m| {
+        let data = live.engine_for(m).ok().map(|e| {
+            let p = &e.ctx.panel;
+            json!({"first_date": p.dates[0].to_string(), "last_date": p.dates[p.t() - 1].to_string(), "n_instruments": p.n()})
+        });
+        json!({
+            "id": m.id(), "name": m.name(), "currency": m.currency(), "currency_symbol": m.currency_symbol(),
+            "benchmark": m.benchmark(), "periods_per_year": m.periods_per_year(), "cash_proxy": m.cash_proxy(),
+            "default_broker": m.default_cost_preset(),
+            "brokers": costs::presets_for(m).iter().map(|c| json!({"id": c.id, "name": c.name})).collect::<Vec<_>>(),
+            "strategies": registry::for_market(m).iter().map(|s| json!({
+                "id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
+            "sleeve_portfolio": m == Market::Us,
+            "defaults": BacktestRequest::for_market(m),
+            "data": data,
+        })
+    }).collect()
 }
 
 async fn status(State(st): State<AppState>) -> ApiResult {
@@ -118,10 +143,20 @@ async fn status(State(st): State<AppState>) -> ApiResult {
     Ok(Json(blocking(move || live.status()).await?))
 }
 
+/// Check a request (after [`BacktestRequest::normalize`]). Sleeves only matter for the US
+/// sleeve portfolio; a registry strategy ignores them.
 fn validate(req: &BacktestRequest) -> std::result::Result<(), ApiError> {
-    if !(req.capital.is_finite() && (100.0..=1e10).contains(&req.capital)) { return Err(bad("starting sum must be between $100 and $10,000,000,000")); }
+    let sym = req.market.currency_symbol();
+    if !(req.capital.is_finite() && (100.0..=1e10).contains(&req.capital)) { return Err(bad(format!("starting sum must be between {sym}100 and {sym}10,000,000,000"))); }
     if costs::preset(&req.broker).is_none() { return Err(bad(format!("unknown broker preset '{}'", req.broker))); }
     if let Some(e) = req.end { if e <= req.start { return Err(bad("the end date must be after the start date")); } }
+    req.check_market().map_err(bad)?;
+    if let Some(c) = &req.capitals {
+        if c.is_empty() || c.len() > 12 || c.iter().any(|x| !(x.is_finite() && (100.0..=1e10).contains(x))) {
+            return Err(bad(format!("give 1 to 12 starting sums, each between {sym}100 and {sym}10,000,000,000")));
+        }
+    }
+    if req.strategy.is_some() { return Ok(()); }
     if !req.sleeves.values().any(|v| *v) { return Err(bad("turn on at least one strategy sleeve")); }
     let known = all_sleeves();
     for (k, on) in &req.sleeves {
@@ -129,17 +164,14 @@ fn validate(req: &BacktestRequest) -> std::result::Result<(), ApiError> {
             if let Err(e) = qbot_core::strategies::signals::parse(k) { return Err(bad(format!("sleeve '{k}': {e}"))); }
         }
     }
-    if let Some(c) = &req.capitals {
-        if c.is_empty() || c.len() > 12 || c.iter().any(|x| !(x.is_finite() && (100.0..=1e10).contains(x))) {
-            return Err(bad("give 1 to 12 starting sums, each between $100 and $10,000,000,000"));
-        }
-    }
     Ok(())
 }
 
 /// Refuse sleeves built from company filings when none are loaded: such a sleeve has no
 /// targets, and the run would fail later with a misleading "not enough history".
-fn check_fundamentals(st: &AppState, sleeves: &std::collections::BTreeMap<String, bool>) -> std::result::Result<(), ApiError> {
+fn check_fundamentals(st: &AppState, req: &BacktestRequest) -> std::result::Result<(), ApiError> {
+    if req.market != Market::Us || req.strategy.is_some() { return Ok(()); }
+    let sleeves = &req.sleeves;
     if !st.live.engine().ctx.panel.fund.is_empty() { return Ok(()); }
     for (k, on) in sleeves {
         if *on && qbot_core::strategies::signals::needs_fundamentals(k) {
@@ -161,8 +193,16 @@ fn spawn_job(st: &AppState, work: Work) -> String {
         jobs.insert(id.clone(), Job { kind, created: Utc::now(), progress: progress.clone(), stage: stage.clone(), outcome: None });
     }
     let (jobs, live, jid) = (st.jobs.clone(), st.live.clone(), id.clone());
+    let market = match &work { Work::Backtest(r) | Work::Sweep(r) => r.market, Work::Lab { .. } => Market::Us };
     tokio::task::spawn_blocking(move || {
-        let eng = live.engine();
+        *lock(&stage) = "Loading data".into();
+        let eng = match live.engine_for(market) {
+            Ok(e) => e,
+            Err(e) => {
+                if let Some(j) = lock(&jobs).get_mut(&jid) { j.outcome = Some(Err(format!("{e:#}"))); }
+                return;
+            }
+        };
         *lock(&stage) = "Waiting for other runs to finish".into();
         let mut cache = lock(&eng.cache);
         *lock(&stage) = match kind { Kind::Sweep => "Running each starting sum", Kind::Lab => "Testing the signal", Kind::Backtest => "Simulating" }.into();
@@ -184,15 +224,19 @@ fn spawn_job(st: &AppState, work: Work) -> String {
     id
 }
 
-async fn start_backtest(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
+/// `market` is optional (default us). Outside the US a request that kept the US default
+/// broker gets the market's, and a missing `strategy` the market's default.
+async fn start_backtest(State(st): State<AppState>, Json(mut req): Json<BacktestRequest>) -> ApiResult {
+    req.normalize();
     validate(&req)?;
-    check_fundamentals(&st, &req.sleeves)?;
+    check_fundamentals(&st, &req)?;
     Ok(Json(json!({"job_id": spawn_job(&st, Work::Backtest(req))})))
 }
 
-async fn start_sweep(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
+async fn start_sweep(State(st): State<AppState>, Json(mut req): Json<BacktestRequest>) -> ApiResult {
+    req.normalize();
     validate(&req)?;
-    check_fundamentals(&st, &req.sleeves)?;
+    check_fundamentals(&st, &req)?;
     Ok(Json(json!({"job_id": spawn_job(&st, Work::Sweep(req))})))
 }
 
@@ -228,7 +272,7 @@ struct NewSession {
 }
 
 async fn paper_create(State(st): State<AppState>, Json(body): Json<NewSession>) -> ApiResult {
-    if let Some(c) = &body.config { check_fundamentals(&st, &c.sleeves)?; }
+    if let Some(c) = &body.config { check_fundamentals(&st, c)?; }
     let live = st.live.clone();
     let v = blocking(move || {
         let broker = body.broker.unwrap_or_else(|| "alpaca".into());

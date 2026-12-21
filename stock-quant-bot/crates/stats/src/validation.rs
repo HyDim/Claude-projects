@@ -58,7 +58,12 @@ pub fn sharpe_daily(returns: &[f64], rf: Option<&[f64]>) -> f64 {
 
 /// Annualised Sharpe ratio `sharpe_daily · √252` (research file C4).
 pub fn sharpe_annual(returns: &[f64], rf: Option<&[f64]>) -> f64 {
-    sharpe_daily(returns, rf) * PERIODS_PER_YEAR.sqrt()
+    sharpe_annual_ppy(returns, rf, PERIODS_PER_YEAR)
+}
+
+/// Annualised Sharpe ratio `sharpe_daily · √ppy` for `ppy` periods per year.
+pub fn sharpe_annual_ppy(returns: &[f64], rf: Option<&[f64]>, ppy: f64) -> f64 {
+    sharpe_daily(returns, rf) * ppy.sqrt()
 }
 
 /// Standard error of the per-period Sharpe ratio under non-normal iid
@@ -394,9 +399,19 @@ pub fn stat_sharpe_annual(r: &[f64]) -> f64 {
     sharpe_annual(r, None)
 }
 
+/// [`stat_sharpe_annual`] with `ppy` periods per year (wrap it in a closure for the bootstrap).
+pub fn stat_sharpe_annual_ppy(r: &[f64], ppy: f64) -> f64 {
+    sharpe_annual_ppy(r, None, ppy)
+}
+
 /// Bootstrap statistic: CAGR `Π(1+r)^{252/n} − 1` of a daily return slice
 /// (computed in logs; −1 if wealth is wiped out).
 pub fn stat_cagr(r: &[f64]) -> f64 {
+    stat_cagr_ppy(r, PERIODS_PER_YEAR)
+}
+
+/// [`stat_cagr`] with `ppy` periods per year.
+pub fn stat_cagr_ppy(r: &[f64], ppy: f64) -> f64 {
     let (mut lg, mut n) = (0.0, 0usize);
     for v in finite(r) {
         if 1.0 + v <= 0.0 {
@@ -408,7 +423,7 @@ pub fn stat_cagr(r: &[f64]) -> f64 {
     if n == 0 {
         return f64::NAN;
     }
-    (lg * PERIODS_PER_YEAR / n as f64).exp_m1()
+    (lg * ppy / n as f64).exp_m1()
 }
 
 /// Bootstrap statistic: total compounded return `Π(1+r) − 1`.
@@ -894,13 +909,13 @@ fn adjust_p(p: &[f64], idx: usize, method: HaircutMethod) -> f64 {
     }
 }
 
-fn haircut_from_parts(sr_annual: f64, n_obs: usize, p_all: &[f64], method: HaircutMethod) -> Haircut {
+fn haircut_from_parts(sr_annual: f64, n_obs: usize, p_all: &[f64], method: HaircutMethod, ppy: f64) -> Haircut {
     let tf = n_obs as f64;
     let df = tf - 1.0;
     let p_adj = adjust_p(p_all, 0, method).clamp(p_all[0], 1.0);
     let t_adj = t_two_sided_inv(p_adj, df);
     let hsr_daily = sr_annual.signum() * t_adj / tf.sqrt();
-    let mut hsr = hsr_daily * PERIODS_PER_YEAR.sqrt();
+    let mut hsr = hsr_daily * ppy.sqrt();
     if !hsr.is_finite() || hsr.abs() > sr_annual.abs() {
         hsr = sr_annual;
     }
@@ -912,9 +927,9 @@ fn haircut_from_parts(sr_annual: f64, n_obs: usize, p_all: &[f64], method: Hairc
     }
 }
 
-fn single_test_p(sr_annual: f64, n_obs: usize) -> f64 {
+fn single_test_p(sr_annual: f64, n_obs: usize, ppy: f64) -> f64 {
     let tf = n_obs as f64;
-    let sr_d = sr_annual / PERIODS_PER_YEAR.sqrt();
+    let sr_d = sr_annual / ppy.sqrt();
     t_two_sided_p(sr_d * tf.sqrt(), tf - 1.0)
 }
 
@@ -942,19 +957,30 @@ pub fn harvey_liu_haircut(
     n_trials: usize,
     method: HaircutMethod,
 ) -> Haircut {
+    harvey_liu_haircut_ppy(sr_annual, n_obs_days, n_trials, method, PERIODS_PER_YEAR)
+}
+
+/// [`harvey_liu_haircut`] for a Sharpe ratio annualised with `ppy` periods per year.
+pub fn harvey_liu_haircut_ppy(
+    sr_annual: f64,
+    n_obs_days: usize,
+    n_trials: usize,
+    method: HaircutMethod,
+    ppy: f64,
+) -> Haircut {
     if n_obs_days < 3 || !sr_annual.is_finite() {
         return Haircut::nan();
     }
     let m = n_trials.max(1);
     let mut p_all = Vec::with_capacity(m);
-    p_all.push(single_test_p(sr_annual, n_obs_days));
+    p_all.push(single_test_p(sr_annual, n_obs_days, ppy));
     match method {
         HaircutMethod::Holm | HaircutMethod::Bhy => {
             p_all.extend((1..m).map(|j| j as f64 / m as f64));
         }
         _ => p_all.resize(m, 1.0),
     }
-    haircut_from_parts(sr_annual, n_obs_days, &p_all, method)
+    haircut_from_parts(sr_annual, n_obs_days, &p_all, method, ppy)
 }
 
 /// Harvey–Liu (2015) haircut using the **logged** annualised Sharpe ratios
@@ -967,12 +993,23 @@ pub fn harvey_liu_haircut_with_trials(
     other_trial_sr_annual: &[f64],
     method: HaircutMethod,
 ) -> Haircut {
+    harvey_liu_haircut_with_trials_ppy(sr_annual, n_obs_days, other_trial_sr_annual, method, PERIODS_PER_YEAR)
+}
+
+/// [`harvey_liu_haircut_with_trials`] for Sharpe ratios annualised with `ppy` periods per year.
+pub fn harvey_liu_haircut_with_trials_ppy(
+    sr_annual: f64,
+    n_obs_days: usize,
+    other_trial_sr_annual: &[f64],
+    method: HaircutMethod,
+    ppy: f64,
+) -> Haircut {
     if n_obs_days < 3 || !sr_annual.is_finite() {
         return Haircut::nan();
     }
-    let mut p_all = vec![single_test_p(sr_annual, n_obs_days)];
-    p_all.extend(finite(other_trial_sr_annual).map(|s| single_test_p(s, n_obs_days)));
-    haircut_from_parts(sr_annual, n_obs_days, &p_all, method)
+    let mut p_all = vec![single_test_p(sr_annual, n_obs_days, ppy)];
+    p_all.extend(finite(other_trial_sr_annual).map(|s| single_test_p(s, n_obs_days, ppy)));
+    haircut_from_parts(sr_annual, n_obs_days, &p_all, method, ppy)
 }
 
 // ---------------------------------------------------------------------------

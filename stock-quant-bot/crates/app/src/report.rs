@@ -1,10 +1,19 @@
 //! Turn a backtest request into the full result the dashboard shows (API contract in NOTES.md).
+//!
+//! Markets: a request carries `market` (us by default). US requests without `strategy` run the
+//! sleeve portfolio exactly as before; any other request runs a strategy from
+//! `strategies::registry` on that market's panel, against the market's benchmark (SPY,
+//! SXR8.DE, BTC-EUR) bought on day one with the same costs. Statistics are annualised with the
+//! panel's periods per year. With `monthly_contribution`, CAGR/Sharpe/drawdowns come from the
+//! time-weighted unit-value series (`BacktestResult::nav`); `final_equity` is the real account
+//! value and `contributions` / `money_weighted_return` are reported next to them.
 use anyhow::{anyhow, Result};
 use chrono::{Datelike, NaiveDate};
 use qbot_core::costs;
-use qbot_core::data::{data_dir, panel::{load_full_panel, Panel}};
+use qbot_core::data::{data_dir, panel::{load_market_panel, Panel}};
 use qbot_core::engine::{liquidity, run_backtest, BacktestConfig, BacktestResult, Execution, Liquidity, Targets};
-use qbot_core::strategies::{benchmarks, portfolio::{self, SleeveCache, StrategyConfig}};
+use qbot_core::market::Market;
+use qbot_core::strategies::{benchmarks, common::paper_returns, portfolio::{self, SleeveCache, StrategyConfig}, registry};
 use qbot_core::tax::TaxModel;
 use qbot_stats::{metrics, validation};
 use serde::{Deserialize, Serialize};
@@ -38,6 +47,25 @@ pub struct BacktestRequest {
     pub overlays: BTreeMap<String, bool>,
     pub max_leverage: f64,
     pub capitals: Option<Vec<f64>>,
+    /// us (default), eu or crypto.
+    pub market: Market,
+    /// Strategy id from `strategies::registry`. None: the US sleeve portfolio, or the market's
+    /// default strategy elsewhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strategy: Option<String>,
+    /// Free-form strategy parameters (variants count as new trials).
+    #[serde(skip_serializing_if = "Value::is_null")]
+    pub params: Value,
+    /// Cash paid in on the first session of each month (account currency).
+    pub monthly_contribution: f64,
+    /// Overrides of the engine's no-trade band (absolute, relative to the target weight).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rebalance_band: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rebalance_band_rel: Option<f64>,
+    /// Fraction of fills charged the maker fee (default: the strategy's, else 0 = all taker).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maker_fraction: Option<f64>,
 }
 
 impl Default for BacktestRequest {
@@ -47,11 +75,54 @@ impl Default for BacktestRequest {
             capital: 10_000.0, start: NaiveDate::from_ymd_opt(2010, 1, 1).unwrap(), end: None, broker: "alpaca".into(),
             execution: Execution::Open, taxes: Taxes::default(), monthly_fixed: 0.0, dividend_withholding: 0.0,
             sleeves: s.sleeves, overlays: s.overlays, max_leverage: 1.0, capitals: None,
+            market: Market::Us, strategy: None, params: Value::Null, monthly_contribution: 0.0,
+            rebalance_band: None, rebalance_band_rel: None, maker_fraction: None,
         }
     }
 }
 
 impl BacktestRequest {
+    /// Defaults for a market: its default cost preset and strategy, data from its start.
+    pub fn for_market(m: Market) -> Self {
+        let mut r = BacktestRequest { market: m, ..Default::default() };
+        if m != Market::Us {
+            r.broker = m.default_cost_preset().into();
+            r.strategy = registry::default_for(m).map(String::from);
+            r.capital = 1_000.0;
+            r.start = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
+        }
+        r
+    }
+    /// Fill in market defaults: a non-US request that kept the US default broker ("alpaca")
+    /// gets the market's default preset, and a missing strategy the market's default.
+    pub fn normalize(&mut self) {
+        if self.market != Market::Us {
+            if self.broker == "alpaca" { self.broker = self.market.default_cost_preset().into(); }
+            if self.strategy.is_none() { self.strategy = registry::default_for(self.market).map(String::from); }
+        }
+    }
+    /// The registry strategy this request runs (None = US sleeve portfolio).
+    pub fn strategy_def(&self) -> Result<Option<&'static registry::StrategyDef>> {
+        match &self.strategy {
+            Some(id) => registry::resolve(id, self.market).map(Some),
+            None if self.market == Market::Us => Ok(None),
+            None => Err(anyhow!("name a strategy for the {} market", self.market)),
+        }
+    }
+    /// Check the market, broker and strategy fit together.
+    pub fn check_market(&self) -> Result<()> {
+        let cm = costs::preset(&self.broker).ok_or_else(|| anyhow!("unknown broker preset '{}'", self.broker))?;
+        if !cm.supports(self.market) {
+            return Err(anyhow!("broker preset '{}' is not for the {} market (use one of: {})", self.broker, self.market,
+                costs::presets_for(self.market).iter().map(|c| c.id.clone()).collect::<Vec<_>>().join(", ")));
+        }
+        self.strategy_def()?;
+        if !(self.monthly_contribution.is_finite() && self.monthly_contribution >= 0.0) { return Err(anyhow!("the monthly contribution can't be negative")); }
+        for (name, x) in [("rebalance_band", self.rebalance_band), ("rebalance_band_rel", self.rebalance_band_rel), ("maker_fraction", self.maker_fraction)] {
+            if let Some(v) = x { if !(v.is_finite() && (0.0..=1.0).contains(&v)) { return Err(anyhow!("{name} must be between 0 and 1")); } }
+        }
+        Ok(())
+    }
     pub fn strategy(&self) -> StrategyConfig {
         let mut s = StrategyConfig::default();
         for (k, v) in &self.sleeves { s.sleeves.insert(k.clone(), *v); }
@@ -65,19 +136,35 @@ impl BacktestRequest {
         let mut cm = costs::preset(&self.broker).ok_or_else(|| anyhow!("unknown broker preset '{}'", self.broker))?;
         cm.monthly_fixed = self.monthly_fixed.max(0.0);
         cm.dividend_withholding = self.dividend_withholding.clamp(0.0, 1.0);
-        Ok(BacktestConfig {
+        let mut cfg = BacktestConfig {
             initial_capital: self.capital.max(1.0), costs: cm,
             tax: TaxModel { enabled: self.taxes.enabled, short_term_rate: self.taxes.short_term_rate,
                             long_term_rate: self.taxes.long_term_rate, dividend_rate: self.taxes.dividend_rate, ..TaxModel::default() },
             execution: self.execution, max_leverage: self.max_leverage.clamp(0.0, 2.0), ..BacktestConfig::default()
-        })
+        };
+        // engine settings: the strategy's spec, then explicit request overrides
+        if let Ok(Some(def)) = self.strategy_def() {
+            let h = def.hints;
+            if let Some(x) = h.rebalance_band { cfg.rebalance_band = x; }
+            if let Some(x) = h.rebalance_band_rel { cfg.rebalance_band_rel = x; }
+            if let Some(x) = h.cash_buffer { cfg.cash_buffer = x; }
+            if let Some(x) = h.maker_fraction { cfg.maker_fraction = x; }
+        }
+        if let Some(x) = self.rebalance_band { cfg.rebalance_band = x.max(0.0); }
+        if let Some(x) = self.rebalance_band_rel { cfg.rebalance_band_rel = x.max(0.0); }
+        if let Some(x) = self.maker_fraction { cfg.maker_fraction = x.clamp(0.0, 1.0); }
+        cfg.monthly_contribution = self.monthly_contribution.max(0.0);
+        // taxes: the US model only (switch it off for other markets until a local one exists)
+        Ok(cfg)
     }
 }
 
-/// Loaded once per process: the full panel and liquidity inputs.
+/// Loaded once per process and market: the panel and liquidity inputs.
 pub struct Context {
+    pub market: Market,
     pub panel: Panel,
     pub liq: Liquidity,
+    /// The market benchmark held from day one, re-issued monthly (SPY / SXR8.DE / BTC-EUR).
     pub spy_targets: Targets,
 }
 
@@ -85,17 +172,21 @@ impl Context {
     pub fn load() -> Result<Self> { Self::load_until(None) }
     /// Load prices up to `end` (inclusive): the live runner passes the last completed session
     /// so a partial intraday bar never enters the panel.
-    pub fn load_until(end: Option<NaiveDate>) -> Result<Self> {
-        let panel = load_full_panel(&data_dir(), NaiveDate::from_ymd_opt(2003, 1, 1), end)?;
+    pub fn load_until(end: Option<NaiveDate>) -> Result<Self> { Self::load_market(Market::Us, end) }
+    pub fn load_market(market: Market, end: Option<NaiveDate>) -> Result<Self> {
+        let start = (market == Market::Us).then(|| NaiveDate::from_ymd_opt(2003, 1, 1).unwrap());
+        let panel = load_market_panel(&data_dir(), market, start, end)?;
         let liq = liquidity(&panel);
-        let spy_targets = benchmarks::spy(&panel);
-        Ok(Context { panel, liq, spy_targets })
+        let spy_targets = if market == Market::Us { benchmarks::spy(&panel) } else { registry::hold_fixed(&panel, &[(market.benchmark(), 1.0)])? };
+        Ok(Context { market, panel, liq, spy_targets })
     }
 }
 
 #[derive(Serialize)]
 pub struct Output {
     pub request: BacktestRequest,
+    /// {id, currency, benchmark, periods_per_year}
+    pub market: Value,
     pub metrics: Value,
     pub benchmark_metrics: Value,
     pub series: Value,
@@ -110,6 +201,7 @@ pub struct Output {
 pub struct Raw {
     pub result: BacktestResult,
     pub bench: BacktestResult,
+    /// The sleeve bundle (US portfolio) or a one-sleeve bundle for a registry strategy.
     pub bundle: portfolio::Bundle,
     pub start: usize,
     pub end: usize,
@@ -123,11 +215,12 @@ pub fn simulate(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache) -
 /// Like [`simulate`], with a hook to adjust the engine config (used by the cost stress tests).
 pub fn simulate_with(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, adjust: &dyn Fn(&mut BacktestConfig)) -> Result<Raw> {
     let p = &ctx.panel;
+    if req.market != ctx.market { return Err(anyhow!("this request is for the {} market but the {} data is loaded", req.market, ctx.market)); }
+    req.check_market()?;
     let mut cfg = req.engine_config()?;
-    cfg.cash_like_col = p.col(qbot_core::data::universe::CASH_PROXY);
+    cfg.cash_like_col = ctx.market.cash_proxy().and_then(|t| p.col(t));
     adjust(&mut cfg);
-    let strat = req.strategy();
-    let mut bundle = portfolio::build_targets(p, &strat, req.capital, cache)?;
+    let mut bundle = bundle_for(p, req, req.capital, cache)?;
     let earliest = bundle.first_index + 1;
     let start = p.first_on_or_after(req.start).max(earliest);
     let end = req.end.map(|e| p.dates.partition_point(|d| *d <= e).saturating_sub(1)).unwrap_or(p.t() - 1);
@@ -145,15 +238,44 @@ pub fn simulate_with(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCac
     Ok(Raw { result, bench, bundle, start, end })
 }
 
+/// The targets a request trades: the US sleeve portfolio, or its registry strategy.
+pub fn bundle_for(p: &Panel, req: &BacktestRequest, capital: f64, cache: &mut SleeveCache) -> Result<portfolio::Bundle> {
+    match req.strategy_def()? {
+        None => portfolio::build_targets(p, &req.strategy(), capital, cache),
+        Some(def) => strategy_bundle(p, def, &BacktestRequest { capital, ..req.clone() }),
+    }
+}
+
+/// Targets of a registry strategy wrapped as a one-sleeve bundle (frictionless paper returns
+/// for the sleeve table).
+pub fn strategy_bundle(p: &Panel, def: &registry::StrategyDef, req: &BacktestRequest) -> Result<portfolio::Bundle> {
+    let targets = (def.build)(p, &registry::StrategyCtx { capital: req.capital, params: req.params.clone() })?;
+    let first_index = *targets.rows.keys().next().ok_or_else(|| anyhow!("strategy '{}' produced no targets on this data", def.id))?;
+    let rets = paper_returns(p, &p.returns(), &targets);
+    let alloc = (0..p.t()).map(|i| (i, vec![if i >= first_index { 1.0 } else { 0.0 }])).collect();
+    Ok(portfolio::Bundle { targets, sleeve_ids: vec![def.id.to_string()], alloc, sleeve_returns: vec![rets], first_index })
+}
+
 fn years(dates: &[NaiveDate]) -> Vec<i32> { dates.iter().map(|d| d.year()).collect() }
 
+/// Performance statistics of a run, annualised with its market's periods per year. With
+/// contributions the return statistics use the time-weighted NAV, while final equity,
+/// turnover and cost drag use the real account value.
 pub fn perf(res: &BacktestResult, rf: &[f64], bench: Option<&BacktestResult>) -> metrics::PerfMetrics {
-    let eq = res.equity();
+    let eq = res.nav();
     let traded: Vec<f64> = res.days.iter().map(|d| d.traded).collect();
     let costs: Vec<f64> = res.days.iter().map(|d| d.costs.trading_costs() + d.costs.margin_interest + d.costs.borrow_fee + d.costs.fixed_fees).collect();
     let yrs = years(&res.dates());
-    let beq = bench.map(|b| b.equity());
-    metrics::perf_metrics(&eq, Some(rf), beq.as_deref(), Some(&traded), Some(&costs), Some(&yrs))
+    let beq = bench.map(|b| b.nav());
+    let ppy = res.periods_per_year;
+    let mut m = metrics::perf_metrics_ppy(&eq, Some(rf), beq.as_deref(), Some(&traded), Some(&costs), Some(&yrs), ppy);
+    if res.contributions() > 0.0 {
+        let real = metrics::perf_metrics_ppy(&res.equity(), Some(rf), None, Some(&traded), Some(&costs), None, ppy);
+        m.final_equity = real.final_equity;
+        m.turnover_annual = real.turnover_annual;
+        m.cost_drag_annual = real.cost_drag_annual;
+    }
+    m
 }
 
 pub fn metrics_json(m: &metrics::PerfMetrics) -> Value {
@@ -169,9 +291,11 @@ pub fn metrics_json(m: &metrics::PerfMetrics) -> Value {
 /// JSON-safe float (NaN/inf -> null).
 pub fn f(x: f64) -> Value { if x.is_finite() { json!(x) } else { Value::Null } }
 
-/// Number of strategy variants evaluated in the research run (for the deflated Sharpe ratio).
-pub fn trial_sharpes() -> Vec<f64> {
-    let path = std::path::Path::new("reports").join("trials.json");
+/// Logged daily Sharpe ratios of the variants tried in a market: US `reports/trials.json`,
+/// others `reports/<market>/trials.json` (written by their research runs, if any).
+pub fn trial_sharpes_for(m: Market) -> Vec<f64> {
+    let path = if m == Market::Us { std::path::Path::new("reports").join("trials.json") }
+               else { std::path::Path::new("reports").join(m.id()).join("trials.json") };
     std::fs::read_to_string(path).ok()
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
         .and_then(|v| v["daily_sharpes"].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()))
@@ -183,6 +307,7 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     let raw = simulate(ctx, req, cache)?;
     progress(0.6);
     let p = &ctx.panel;
+    let ppy = p.periods_per_year;
     let rf = &p.rf[raw.start..=raw.end];
     let m = perf(&raw.result, rf, Some(&raw.bench));
     let bm = perf(&raw.bench, rf, None);
@@ -190,14 +315,14 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     let r = &rets[1..];
     let mut mj = metrics_json(&m);
     // statistical confidence
-    let trials = trial_sharpes();
+    let trials = trial_sharpes_for(ctx.market);
     let excess: Vec<f64> = r.iter().zip(&rf[1..]).map(|(a, b)| a - b).collect();
     let psr = validation::psr(&excess, 0.0);
     let dsr = validation::dsr(&excess, &trials);
     let block = validation::optimal_block_length(r).max(5.0);
     let ci = |stat: &dyn Fn(&[f64]) -> f64| validation::bootstrap_ci(r, stat, 1000, 0.05, Some(block), 7);
-    let (s_lo, s_hi) = ci(&validation::stat_sharpe_annual);
-    let (c_lo, c_hi) = ci(&validation::stat_cagr);
+    let (s_lo, s_hi) = ci(&|x| validation::stat_sharpe_annual_ppy(x, ppy));
+    let (c_lo, c_hi) = ci(&|x| validation::stat_cagr_ppy(x, ppy));
     let (d_lo, d_hi) = validation::bootstrap_ci(r, &validation::stat_max_drawdown, 1000, 0.05, Some(block.max(20.0)), 7);
     let live = validation::expected_live(m.sharpe);
     let obj = mj.as_object_mut().unwrap();
@@ -210,12 +335,17 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     obj.insert("expected_live_sharpe".into(), json!({"realistic": f(live.realistic), "pessimistic": f(live.pessimistic)}));
     let exposure: Vec<f64> = raw.result.days.iter().map(|d| if d.equity > 0.0 { (d.long_value - d.cash_like - d.short_value.min(0.0)) / d.equity } else { 0.0 }).collect();
     obj.insert("exposure".into(), f(exposure.iter().sum::<f64>() / exposure.len().max(1) as f64));
+    if raw.result.contributions() > 0.0 {
+        obj.insert("contributions".into(), f(raw.result.contributions()));
+        obj.insert("money_weighted_return".into(), f(raw.result.money_weighted_return(req.capital, ppy)));
+        obj.insert("returns_basis".into(), json!("time-weighted (unit value); final_equity includes contributions"));
+    }
     progress(0.85);
 
-    // series (downsampled to <= 1500 points)
+    // series (downsampled to <= 1500 points); drawdowns from the time-weighted NAV
     let eq = raw.result.equity();
     let beq = raw.bench.equity();
-    let dd = metrics::drawdown_series(&eq);
+    let dd = metrics::drawdown_series(&raw.result.nav());
     let dates = raw.result.dates();
     let step = (eq.len() / 1500).max(1);
     let idx: Vec<usize> = (0..eq.len()).step_by(step).chain(std::iter::once(eq.len() - 1)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
@@ -227,8 +357,8 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
         "exposure": idx.iter().map(|&i| (exposure[i] * 1e3).round() / 1e3).collect::<Vec<_>>(),
     });
     let yrs = years(&dates);
-    let ya = metrics::annual_returns(&yrs, &eq);
-    let yb: BTreeMap<i32, f64> = metrics::annual_returns(&yrs, &beq).into_iter().collect();
+    let ya = metrics::annual_returns(&yrs, &raw.result.nav());
+    let yb: BTreeMap<i32, f64> = metrics::annual_returns(&yrs, &raw.bench.nav()).into_iter().collect();
     let annual = ya.iter().map(|(y, v)| json!({"year": y, "strategy": f(*v), "benchmark": f(*yb.get(y).unwrap_or(&f64::NAN))})).collect();
 
     let t = &raw.result.totals;
@@ -237,7 +367,7 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
         "commission": t.commission, "sec_fee": t.sec_fee, "finra_taf": t.finra_taf, "spread": t.spread, "impact": t.impact,
         "margin_interest": t.margin_interest, "borrow_fee": t.borrow_fee, "fixed_fees": t.fixed_fees,
         "dividend_withholding": t.dividend_withholding, "taxes": t.taxes, "dividends": t.dividends, "cash_interest": t.cash_interest,
-        "total_costs": total, "costs_pct_of_capital": total / req.capital,
+        "fx_fee": t.fx_fee, "total_costs": total, "costs_pct_of_capital": total / req.capital,
         "unrealized_gain": raw.result.end.unrealized_gain, "deferred_tax_estimate": raw.result.end.deferred_tax_estimate,
         "wash_sale_disallowed": raw.result.end.wash_sale_disallowed,
         "benchmark_total_costs": raw.bench.totals.total_costs(),
@@ -249,8 +379,9 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
         let sr = &raw.bundle.sleeve_returns[j][raw.start..=raw.end];
         let mut e = vec![1.0];
         for x in sr { e.push(e.last().unwrap() * (1.0 + x)); }
-        let pm = metrics::perf_metrics(&e, None, None, None, None, None);
-        json!({"id": id, "name": portfolio::sleeve_name(id), "weight_avg": f(shares.iter().sum::<f64>() / shares.len().max(1) as f64),
+        let pm = metrics::perf_metrics_ppy(&e, None, None, None, None, None, ppy);
+        let name = registry::get(id).map_or_else(|| portfolio::sleeve_name(id), |d| d.name.to_string());
+        json!({"id": id, "name": name, "weight_avg": f(shares.iter().sum::<f64>() / shares.len().max(1) as f64),
                "cagr": f(pm.cagr), "sharpe": f(pm.sharpe), "max_drawdown": f(pm.max_drawdown)})
     }).collect();
     let last_eq = *eq.last().unwrap_or(&0.0);
@@ -267,9 +398,14 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     if cov.is_finite() && cov < 0.9 {
         notes.push(format!("Only {:.0}% of the S&P 500 members on {} have price data (delisted companies are missing), so stock-sleeve results are biased upward; see REPORT.md for the measured size of this bias.", cov * 100.0, p.dates[raw.start]));
     }
-    if raw.result.days.len() < 252 * 3 { notes.push("Less than three years of data: treat every statistic as very noisy.".into()); }
+    if (raw.result.days.len() as f64) < ppy * 3.0 { notes.push("Less than three years of data: treat every statistic as very noisy.".into()); }
+    if ctx.market != Market::Us && req.taxes.enabled {
+        notes.push("Taxes use the US model (FIFO lots, wash sales, short/long-term rates); for an EU account treat them as illustrative only.".into());
+    }
     progress(1.0);
-    Ok(Output { request: req.clone(), metrics: mj, benchmark_metrics: metrics_json(&bm), series, annual, costs, sleeves, positions, trades, notes })
+    let market = json!({"id": ctx.market.id(), "currency": ctx.market.currency(), "benchmark": ctx.market.benchmark(),
+                        "periods_per_year": ppy});
+    Ok(Output { request: req.clone(), market, metrics: mj, benchmark_metrics: metrics_json(&bm), series, annual, costs, sleeves, positions, trades, notes })
 }
 
 fn round2(x: f64) -> f64 { (x * 100.0).round() / 100.0 }
@@ -293,7 +429,7 @@ pub fn capital_sweep(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCac
             Some(rr) => {
                 let d: Vec<f64> = rets.iter().zip(rr).map(|(a, b)| a - b).collect();
                 let (_, sd, _) = qbot_core::mat::mean_std(&d);
-                sd * 252f64.sqrt()
+                sd * ctx.panel.periods_per_year.sqrt()
             }
         };
         let tc = raw.result.totals.total_costs();

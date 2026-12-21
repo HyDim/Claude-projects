@@ -328,7 +328,7 @@ The probability that it truly beats SPY after costs is {:.2} ({:.2} after deflat
             "months": n_m, "spread_annual": ls_m * 12.0, "spread_t": ls_t, "top_vs_universe_annual": tmu_m * 12.0, "top_vs_universe_t": tmu_t,
             "ic_mean": ic_mean, "ic_t": ic_t, "alpha_annual": alpha_m * 12.0, "alpha_t": alpha_t, "beta": beta_top, "turnover_monthly": mean(&turnover), "coverage": mean(&cover),
             "alone": report::metrics_json(&m_alone), "default": report::metrics_json(&m_def), "default_plus": report::metrics_json(&m_plus),
-            "ir_vs_spy_annual": ir_daily * 252f64.sqrt(), "dsr_vs_spy": dsr.dsr, "psr_vs_spy": psr, "n_trials": dsr.n_trials,
+            "ir_vs_spy_annual": ir_daily * p.periods_per_year.sqrt(), "dsr_vs_spy": dsr.dsr, "psr_vs_spy": psr, "n_trials": dsr.n_trials,
         },
         "chart": {
             "dates": dates.iter().map(|d| d.to_string()).collect::<Vec<_>>(),
@@ -471,6 +471,7 @@ mod tests {
             dates: weekdays(t), index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(), tickers,
             open: m.clone(), close: m.clone(), tr: m.clone(), raw_open: m.clone(), raw_close: m,
             raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t], next_session: None, fund: Default::default(),
+            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(),
             eligible: vec![vec![true; t]; n], is_etf: vec![false; n], coverage: vec![1.0; t],
         }
     }

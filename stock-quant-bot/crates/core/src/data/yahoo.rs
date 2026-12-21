@@ -38,9 +38,16 @@ pub fn client() -> reqwest::blocking::Client {
         .expect("http client")
 }
 
-/// Index-style tickers (BRK.B) -> Yahoo symbols (BRK-B).
+/// Yahoo exchange suffixes (Xetra, Milan, Paris, London, ...): kept as they are.
+const EXCHANGE_SUFFIXES: &[&str] = &["DE", "F", "MI", "PA", "L", "AS", "SW", "MC", "BR", "VI", "IR", "LS", "CO", "ST", "OL", "HE"];
+
+/// Index-style tickers (BRK.B) -> Yahoo symbols (BRK-B); exchange-suffixed tickers (SXR8.DE)
+/// and Yahoo's own symbols (EURUSD=X, ^GSPC) pass through.
 pub fn yahoo_symbol(t: &str) -> String {
-    t.replace('.', "-")
+    match t.rsplit_once('.') {
+        Some((_, suffix)) if EXCHANGE_SUFFIXES.contains(&suffix) => t.to_string(),
+        _ => t.replace('.', "-"),
+    }
 }
 
 #[derive(Deserialize)]
@@ -160,6 +167,98 @@ fn parse(res: ChartResult) -> Option<Vec<Bar>> {
     Some(v)
 }
 
+/// What [`clean_bad_prints`] changed.
+#[derive(Clone, Debug, Default)]
+pub struct CleanLog {
+    /// Bars dropped as bad prints (a jump that reverted within a few sessions).
+    pub dropped: Vec<NaiveDate>,
+    /// Unadjusted splits/consolidations detected and adjusted: (date, ratio new/old price).
+    pub splits: Vec<(NaiveDate, f64)>,
+    /// Bars dropped from the start of the history because the listing's first quotes end in
+    /// an unexplained level shift (stale or mis-scaled early quotes): (count, first kept date).
+    pub trimmed: Option<(usize, NaiveDate)>,
+    /// Jumps that neither reverted nor matched a split ratio (kept, but suspicious).
+    pub unexplained: Vec<(NaiveDate, f64)>,
+}
+
+impl CleanLog {
+    pub fn is_clean(&self) -> bool {
+        self.dropped.is_empty() && self.splits.is_empty() && self.unexplained.is_empty() && self.trimmed.is_none()
+    }
+}
+
+/// Bad-print and split filter for thinly quoted listings (Yahoo's UCITS history; research/05
+/// §4.1a found bad prints in DBPG.DE, prices 300x off in CL2.PA and an unadjusted 20:1
+/// consolidation in 3USL.MI).
+///
+/// Rules, applied to the close from the last good bar:
+/// * **Bad print**: a daily |log return| above 0.25 (a 22% fall or 28% rise; a 2x S&P 500 fund
+///   lost 24% on its worst day) that comes back - within 5 sessions a close is within 10% of
+///   the pre-jump level - is a bad print; the bars in between are dropped. (research/05 used a
+///   0.5 trigger; on the current Yahoo history DBPG.DE's bad prints are zero-volume quotes about
+///   1.45x off, log jumps of 0.27-0.40 that revert the next day, so 0.5 would miss them. The
+///   tight reversion test keeps genuine crash-and-rebound days.) On a zero-volume bar - a quote,
+///   not a trade - the trigger is 0.10 and the price must come back to within a third of the
+///   jump (DBPG.DE has +17-18% zero-volume quotes in 2025-26 that revert the next day).
+/// * **Split/consolidation**: a jump above 0.5 that persists and is within 5% of a whole ratio
+///   (2, 3, 4, 5, 8, 10, 20, 25, 50, 100, 200, 250, 300, 500, 1000, either way) on a day Yahoo
+///   recorded no split is an unadjusted split: earlier bars are rescaled to the new units
+///   (prices x k, volume / k) and the day gets split = 1/k so share counts stay right.
+/// * **Early-listing repair**: any other persistent jump above 0.25 in the first 300 bars, after
+///   a stretch where most days had no volume, means the listing's first quotes are unreliable
+///   (SXR8.DE quoted a stale ~EUR 97 until 2010-11-01, then 73): everything before it is dropped.
+/// * Anything else is kept and reported as unexplained.
+fn lr_abs_small(prev: f64, cur: f64) -> bool { (cur / prev).ln().abs() <= 0.10 }
+
+pub fn clean_bad_prints(bars: &mut Vec<Bar>) -> CleanLog {
+    const SPIKE: f64 = 0.25;
+    const LIMIT: f64 = 0.5;
+    const REVERT_WINDOW: usize = 5;
+    const RATIOS: &[f64] = &[2.0, 3.0, 4.0, 5.0, 8.0, 10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 300.0, 500.0, 1000.0];
+    let mut log = CleanLog::default();
+    let mut i = 1;
+    while i < bars.len() {
+        let prev = bars[i - 1].close;
+        let cur = bars[i].close;
+        if !(prev > 0.0 && cur > 0.0) { i += 1; continue; }
+        if lr_abs_small(prev, cur) { i += 1; continue; }
+        let lr = (cur / prev).ln();
+        let quote_only = !(bars[i].volume > 0.0);
+        if lr.abs() <= if quote_only { 0.10 } else { SPIKE } { i += 1; continue; }
+        // does it come back?
+        let tol = 0.1f64.min(lr.abs() / 3.0);
+        let back = (i + 1..bars.len().min(i + 1 + REVERT_WINDOW)).find(|&j| bars[j].close > 0.0 && (bars[j].close / prev).ln().abs() < tol);
+        if let Some(j) = back {
+            log.dropped.extend(bars[i..j].iter().map(|b| b.date));
+            bars.drain(i..j);
+            continue; // re-check the reverted bar against prev
+        }
+        let k = cur / prev;
+        let nice = RATIOS.iter().flat_map(|r| [*r, 1.0 / *r]).find(|r| (k / r).ln().abs() < 0.05);
+        match nice {
+            Some(r) if lr.abs() > LIMIT && bars[i].split == 1.0 => {
+                for b in bars[..i].iter_mut() {
+                    b.open *= r; b.high *= r; b.low *= r; b.close *= r; b.adjclose *= r;
+                    b.dividend *= r; b.volume /= r; b.split_factor /= r;
+                }
+                bars[i].split = 1.0 / r;
+                log.splits.push((bars[i].date, r));
+            }
+            _ if i < 300 && log.trimmed.is_none() && bars[..i].iter().filter(|b| !(b.volume > 0.0)).count() * 2 >= i => {
+                log.trimmed = Some((i, bars[i].date));
+                log.dropped.retain(|d| *d > bars[i].date);
+                log.splits.clear();
+                bars.drain(..i);
+                i = 1;
+                continue;
+            }
+            _ => log.unexplained.push((bars[i].date, k)),
+        }
+        i += 1;
+    }
+    log
+}
+
 /// Atomic write (temp file + rename) so a crash or a concurrent reader never sees half a file.
 pub fn write_csv(path: &Path, bars: &[Bar]) -> Result<()> {
     let tmp = path.with_extension("csv.part");
@@ -253,4 +352,69 @@ pub fn latest_quotes(cl: &reqwest::blocking::Client, tickers: &[String]) -> BTre
             })
             .collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn bars(closes: &[f64]) -> Vec<Bar> {
+        let d0 = NaiveDate::from_ymd_opt(2012, 1, 2).unwrap();
+        closes.iter().enumerate().map(|(k, c)| Bar {
+            date: d0 + chrono::Duration::days(k as i64), open: *c, high: *c, low: *c, close: *c, adjclose: *c,
+            volume: 1000.0, dividend: 0.0, split: 1.0, split_factor: 1.0,
+        }).collect()
+    }
+    #[test]
+    fn symbols() {
+        assert_eq!(yahoo_symbol("BRK.B"), "BRK-B");
+        assert_eq!(yahoo_symbol("SXR8.DE"), "SXR8.DE");
+        assert_eq!(yahoo_symbol("XS2D.L"), "XS2D.L");
+        assert_eq!(yahoo_symbol("EURUSD=X"), "EURUSD=X");
+    }
+    #[test]
+    fn bad_print_dropped_split_adjusted() {
+        // one-day spike that reverts: dropped
+        let mut b = bars(&[10.0, 10.1, 30.0, 10.2, 10.3]);
+        let log = clean_bad_prints(&mut b);
+        assert_eq!(log.dropped.len(), 1);
+        assert_eq!(b.iter().map(|x| x.close).collect::<Vec<_>>(), vec![10.0, 10.1, 10.2, 10.3]);
+        // a three-day run quoted 300x off: all three dropped
+        let mut b = bars(&[5.0, 1500.0, 1510.0, 1490.0, 5.1, 5.2]);
+        let log = clean_bad_prints(&mut b);
+        assert_eq!(log.dropped.len(), 3);
+        assert_eq!(b.len(), 3);
+        // an unadjusted 20:1 consolidation: history rescaled, split recorded
+        let mut b = bars(&[1.0, 1.02, 20.5, 20.6]);
+        let log = clean_bad_prints(&mut b);
+        assert_eq!(log.splits, vec![(b[2].date, 20.0)]);
+        assert!((b[1].close - 20.4).abs() < 1e-9 && (b[1].split_factor - 0.05).abs() < 1e-12);
+        assert!((b[1].close * b[1].split_factor - 1.02).abs() < 1e-12, "as-traded price unchanged");
+        assert_eq!(b[2].split, 0.05);
+        // a +17% zero-volume quote that reverts is dropped; the same move on volume is kept
+        let mut b = bars(&[20.0, 20.2, 23.9, 20.4, 20.5]);
+        b[2].volume = 0.0;
+        assert_eq!(clean_bad_prints(&mut b).dropped.len(), 1);
+        let mut b = bars(&[20.0, 20.2, 23.9, 20.4, 20.5]);
+        assert!(clean_bad_prints(&mut b).is_clean());
+        // ordinary data untouched, including a crash that rebounds only partly
+        let mut b = bars(&[10.0, 8.5, 9.0, 10.5]);
+        assert!(clean_bad_prints(&mut b).is_clean());
+        let mut b = bars(&[100.0, 76.0, 85.0, 80.0, 84.0, 86.0, 88.0]);
+        let log = clean_bad_prints(&mut b);
+        assert!(log.dropped.is_empty() && log.trimmed.is_none() && b.len() == 7, "a traded crash is kept");
+        // a stale (no volume) early listing that ends in a level shift is trimmed
+        let mut v = vec![97.0; 10];
+        v.extend([73.0, 72.5, 73.1]);
+        let mut b = bars(&v);
+        for x in b.iter_mut().take(10) { x.volume = 0.0; }
+        let log = clean_bad_prints(&mut b);
+        assert_eq!(log.trimmed.map(|t| t.0), Some(10));
+        assert_eq!(b.len(), 3);
+        // ... but late in a history the jump is only reported
+        let mut v: Vec<f64> = (0..400).map(|k| 50.0 + (k % 7) as f64 * 0.1).collect();
+        v.extend([30.0, 30.2]);
+        let mut b = bars(&v);
+        let log = clean_bad_prints(&mut b);
+        assert!(log.trimmed.is_none() && log.unexplained.len() == 1 && b.len() == 402);
+    }
 }
