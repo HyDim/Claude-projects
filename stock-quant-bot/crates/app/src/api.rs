@@ -8,7 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use qbot_core::costs;
-use qbot_core::strategies::portfolio::{OVERLAYS, SLEEVES};
+use qbot_core::strategies::portfolio::{all_sleeves, OVERLAYS};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -20,7 +20,9 @@ use crate::live::{lock, Live};
 use crate::report::{self, BacktestRequest};
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Backtest, Sweep }
+enum Kind { Backtest, Sweep, Lab }
+
+enum Work { Backtest(BacktestRequest), Sweep(BacktestRequest), Lab { spec: String, start: chrono::NaiveDate } }
 
 struct Job {
     kind: Kind,
@@ -71,6 +73,8 @@ pub fn router(live: Arc<Live>) -> Router {
         .route("/api/paper", get(paper_list).post(paper_create))
         .route("/api/paper/{id}", get(paper_detail).delete(paper_delete))
         .route("/api/research", get(research))
+        .route("/api/lab", get(lab_list).post(lab_start))
+        .route("/api/lab/result/{spec}", get(lab_result))
         .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "no such API route".into()) });
     Router::new()
         .merge(api)
@@ -101,7 +105,7 @@ async fn meta(State(st): State<AppState>) -> ApiResult {
     let n_etfs = p.is_etf.iter().filter(|x| **x).count();
     Ok(Json(json!({
         "brokers": costs::presets().iter().map(|c| json!({"id": c.id, "name": c.name})).collect::<Vec<_>>(),
-        "sleeves": SLEEVES.iter().map(|s| json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
+        "sleeves": all_sleeves().iter().map(|s| json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on, "lab": s.lab})).collect::<Vec<_>>(),
         "overlays": OVERLAYS.iter().map(|s| json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
         "data": {"first_date": p.dates[0].to_string(), "last_date": p.dates[p.t() - 1].to_string(),
                  "n_stocks": p.n() - n_etfs, "n_etfs": n_etfs},
@@ -119,6 +123,12 @@ fn validate(req: &BacktestRequest) -> std::result::Result<(), ApiError> {
     if costs::preset(&req.broker).is_none() { return Err(bad(format!("unknown broker preset '{}'", req.broker))); }
     if let Some(e) = req.end { if e <= req.start { return Err(bad("the end date must be after the start date")); } }
     if !req.sleeves.values().any(|v| *v) { return Err(bad("turn on at least one strategy sleeve")); }
+    let known = all_sleeves();
+    for (k, on) in &req.sleeves {
+        if *on && !known.iter().any(|s| &s.id == k) {
+            if let Err(e) = qbot_core::strategies::signals::parse(k) { return Err(bad(format!("sleeve '{k}': {e}"))); }
+        }
+    }
     if let Some(c) = &req.capitals {
         if c.is_empty() || c.len() > 12 || c.iter().any(|x| !(x.is_finite() && (100.0..=1e10).contains(x))) {
             return Err(bad("give 1 to 12 starting sums, each between $100 and $10,000,000,000"));
@@ -127,7 +137,20 @@ fn validate(req: &BacktestRequest) -> std::result::Result<(), ApiError> {
     Ok(())
 }
 
-fn spawn_job(st: &AppState, kind: Kind, req: BacktestRequest) -> String {
+/// Refuse sleeves built from company filings when none are loaded: such a sleeve has no
+/// targets, and the run would fail later with a misleading "not enough history".
+fn check_fundamentals(st: &AppState, sleeves: &std::collections::BTreeMap<String, bool>) -> std::result::Result<(), ApiError> {
+    if !st.live.engine().ctx.panel.fund.is_empty() { return Ok(()); }
+    for (k, on) in sleeves {
+        if *on && qbot_core::strategies::signals::needs_fundamentals(k) {
+            return Err(bad(format!("sleeve '{k}' needs company fundamentals: run `qbot download --fundamentals`, then restart the server")));
+        }
+    }
+    Ok(())
+}
+
+fn spawn_job(st: &AppState, work: Work) -> String {
+    let kind = match &work { Work::Backtest(_) => Kind::Backtest, Work::Sweep(_) => Kind::Sweep, Work::Lab { .. } => Kind::Lab };
     let id = format!("j{:x}", Utc::now().timestamp_nanos_opt().unwrap_or_default());
     let progress = Arc::new(AtomicU64::new(0f64.to_bits()));
     let stage = Arc::new(Mutex::new("Queued".to_string()));
@@ -142,11 +165,13 @@ fn spawn_job(st: &AppState, kind: Kind, req: BacktestRequest) -> String {
         let eng = live.engine();
         *lock(&stage) = "Waiting for other runs to finish".into();
         let mut cache = lock(&eng.cache);
-        *lock(&stage) = if kind == Kind::Sweep { "Running each starting sum".into() } else { "Simulating".into() };
+        *lock(&stage) = match kind { Kind::Sweep => "Running each starting sum", Kind::Lab => "Testing the signal", Kind::Backtest => "Simulating" }.into();
         let prog = |x: f64| progress.store(x.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
-        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
-            Kind::Backtest => report::run(&eng.ctx, &req, &mut cache, &prog).and_then(|o| Ok(serde_json::to_value(o)?)),
-            Kind::Sweep => report::capital_sweep(&eng.ctx, &req, &mut cache, &prog),
+        let lab_prog = |x: f64, s: &str| { prog(x); *lock(&stage) = s.to_string(); };
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &work {
+            Work::Backtest(req) => report::run(&eng.ctx, req, &mut cache, &prog).and_then(|o| Ok(serde_json::to_value(o)?)),
+            Work::Sweep(req) => report::capital_sweep(&eng.ctx, req, &mut cache, &prog),
+            Work::Lab { spec, start } => crate::lab::run(&eng.ctx, spec, &crate::lab::Options { start: *start, ..Default::default() }, &mut cache, &lab_prog),
         }));
         drop(cache);
         let outcome = match out {
@@ -161,12 +186,14 @@ fn spawn_job(st: &AppState, kind: Kind, req: BacktestRequest) -> String {
 
 async fn start_backtest(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
     validate(&req)?;
-    Ok(Json(json!({"job_id": spawn_job(&st, Kind::Backtest, req)})))
+    check_fundamentals(&st, &req.sleeves)?;
+    Ok(Json(json!({"job_id": spawn_job(&st, Work::Backtest(req))})))
 }
 
 async fn start_sweep(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
     validate(&req)?;
-    Ok(Json(json!({"job_id": spawn_job(&st, Kind::Sweep, req)})))
+    check_fundamentals(&st, &req.sleeves)?;
+    Ok(Json(json!({"job_id": spawn_job(&st, Work::Sweep(req))})))
 }
 
 async fn job(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
@@ -175,7 +202,7 @@ async fn job(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
     let progress = f64::from_bits(j.progress.load(Ordering::Relaxed));
     Ok(Json(match &j.outcome {
         None => json!({"status": "running", "progress": progress, "stage": *lock(&j.stage),
-                       "kind": if j.kind == Kind::Sweep { "sweep" } else { "backtest" }}),
+                       "kind": match j.kind { Kind::Sweep => "sweep", Kind::Lab => "lab", Kind::Backtest => "backtest" }}),
         Some(Ok(v)) => json!({"status": "done", "progress": 1.0, "result": **v}),
         Some(Err(e)) => json!({"status": "error", "progress": progress, "error": e}),
     }))
@@ -201,6 +228,7 @@ struct NewSession {
 }
 
 async fn paper_create(State(st): State<AppState>, Json(body): Json<NewSession>) -> ApiResult {
+    if let Some(c) = &body.config { check_fundamentals(&st, &c.sleeves)?; }
     let live = st.live.clone();
     let v = blocking(move || {
         let broker = body.broker.unwrap_or_else(|| "alpaca".into());
@@ -230,5 +258,39 @@ async fn research() -> ApiResult {
     let path = std::path::Path::new("reports").join("research_results.json");
     let s = tokio::fs::read_to_string(&path).await
         .map_err(|_| not_found("research results (run `qbot research` once to create reports/research_results.json)"))?;
+    Ok(Json(serde_json::from_str(&s).map_err(internal)?))
+}
+
+// ---- lab --------------------------------------------------------------------------------
+async fn lab_list(State(st): State<AppState>) -> ApiResult {
+    let eng = st.live.engine();
+    let f = &eng.ctx.panel.fund;
+    Ok(Json(json!({
+        "signals": crate::lab::list(),
+        "tested": crate::lab::tested(),
+        "fundamentals": {"companies": f.coverage(), "loaded": !f.is_empty()},
+    })))
+}
+
+#[derive(Deserialize)]
+struct LabRequest { signal: String, start: Option<chrono::NaiveDate> }
+
+async fn lab_start(State(st): State<AppState>, Json(body): Json<LabRequest>) -> ApiResult {
+    let spec: String = body.signal.split('+').map(str::trim).filter(|x| !x.is_empty()).collect::<Vec<_>>().join("+");
+    qbot_core::strategies::signals::parse(&spec).map_err(bad)?;
+    if spec.split('+').count() > 6 { return Err(bad("combine at most six signals")); }
+    let eng = st.live.engine();
+    if qbot_core::strategies::signals::needs_fundamentals(&spec) && eng.ctx.panel.fund.is_empty() {
+        return Err(bad("this signal needs company fundamentals: run `qbot download --fundamentals`, then restart the server"));
+    }
+    let start = body.start.unwrap_or_else(|| crate::lab::Options::default().start);
+    let (lo, hi) = (eng.ctx.panel.dates[0], *eng.ctx.panel.dates.last().unwrap() - chrono::Duration::days(3 * 365));
+    if start < lo || start > hi { return Err(bad(format!("start must be between {lo} and {hi}"))); }
+    Ok(Json(json!({"job_id": spawn_job(&st, Work::Lab { spec, start })})))
+}
+
+async fn lab_result(Path(spec): Path<String>) -> ApiResult {
+    qbot_core::strategies::signals::parse(&spec).map_err(bad)?;
+    let s = tokio::fs::read_to_string(crate::lab::file_for(&spec)).await.map_err(|_| not_found("lab result"))?;
     Ok(Json(serde_json::from_str(&s).map_err(internal)?))
 }

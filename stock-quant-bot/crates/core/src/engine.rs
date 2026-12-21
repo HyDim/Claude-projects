@@ -486,7 +486,7 @@ mod tests {
         Panel {
             dates: dates(t), index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(), tickers,
             open: m.clone(), close: m.clone(), tr: m.clone(), raw_open: m.clone(), raw_close: m,
-            raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t], next_session: None,
+            raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t], next_session: None, fund: Default::default(),
             eligible: vec![vec![true; t]; n], is_etf: vec![false; n], coverage: vec![1.0; t],
         }
     }

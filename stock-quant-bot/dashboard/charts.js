@@ -261,7 +261,7 @@ export function lineChart(el, opts) {
         const ad = `M${pts[0][0]} ${by}L` + pts.map((p) => p.join(" ")).join("L") + `L${pts[pts.length - 1][0]} ${by}Z`;
         svgEl("path", { d: ad, fill: s.color, "fill-opacity": s.areaOpacity ?? 0.1, stroke: "none" }, svg);
       }
-      svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": s.dash ? "butt" : "round", "stroke-dasharray": s.dash || null }, svg);
     }
     // reference lines: dashed, secondary ink, named with their number
     for (const r of opts.refLines || []) {

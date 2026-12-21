@@ -250,8 +250,7 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
         let mut e = vec![1.0];
         for x in sr { e.push(e.last().unwrap() * (1.0 + x)); }
         let pm = metrics::perf_metrics(&e, None, None, None, None, None);
-        let info = portfolio::SLEEVES.iter().find(|s| s.id == id).unwrap();
-        json!({"id": id, "name": info.name, "weight_avg": f(shares.iter().sum::<f64>() / shares.len().max(1) as f64),
+        json!({"id": id, "name": portfolio::sleeve_name(id), "weight_avg": f(shares.iter().sum::<f64>() / shares.len().max(1) as f64),
                "cagr": f(pm.cagr), "sharpe": f(pm.sharpe), "max_drawdown": f(pm.max_drawdown)})
     }).collect();
     let last_eq = *eq.last().unwrap_or(&0.0);

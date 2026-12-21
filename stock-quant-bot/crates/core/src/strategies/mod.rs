@@ -8,4 +8,5 @@ pub mod common;
 pub mod lowvol;
 pub mod momentum;
 pub mod portfolio;
+pub mod signals;
 pub mod trend;

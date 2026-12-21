@@ -74,7 +74,7 @@ Value, quality and investment factors were rated include-with-caution but need c
 
 ## How it was tested
 
-**Engine checks.** At zero cost, buying SPY and reinvesting dividends grows $1 to $8.99 from 2005 to 2026, against $9.01 for SPY's total return; the gap is the one-day delay in reinvesting dividends. Eighteen unit tests build small synthetic markets to check splits, dividends and withholding, delistings, each regulatory fee, broker minimums, no-trade bands, whole-share rounding, interest on cash, leverage and buying-power limits, the volume cap and fill timing. Writing them turned up one real bug: a missing weight, which should mean "leave this position alone", was read as zero and sold the position. It is fixed; no strategy produced missing weights, so the published numbers were unaffected. Tax lots, wash sales and loss netting have their own tests. The workspace has 64 tests in all.
+**Engine checks.** At zero cost, buying SPY and reinvesting dividends grows $1 to $8.99 from 2005 to 2026, against $9.01 for SPY's total return; the gap is the one-day delay in reinvesting dividends. Eighteen unit tests build small synthetic markets to check splits, dividends and withholding, delistings, each regulatory fee, broker minimums, no-trade bands, whole-share rounding, interest on cash, leverage and buying-power limits, the volume cap and fill timing. Writing them turned up one real bug: a missing weight, which should mean "leave this position alone", was read as zero and sold the position. It is fixed; no strategy produced missing weights, so the published numbers were unaffected. Tax lots, wash sales and loss netting have their own tests. The strategy lab has its own tests: a planted edge must be found, random scores must not show one, a score built from next month's return must be credited only to that month, and a company filing must not count before the day after it was filed. Writing them turned up two measurement bugs in the lab, both fixed before any lab result was published. The workspace has 80 tests in all.
 
 **Same code path for paper and backtest.** A test journals the strategy's targets from October 2026 onward, replays them the way the live runner does, and checks the result against a direct backtest of the same targets. They match to one part in a billion every day.
 
@@ -204,6 +204,12 @@ From 2010 the bias on a stock universe is about 1.7 points a year. The stock sle
 
 The bot reliably loses about half as much in a sell-off. The cost is that it also misses much of the rebound, because the trend and market filters wait for proof before buying back in.
 
+### Strategy lab: testing new ideas
+
+Phase two added a lab for testing stock-picking signals and a point-in-time database of company accounts from SEC EDGAR. Each test ranks the S&P 500 by the signal every month, follows the five fifths, and runs the top fifth through the engine with full costs. Every test is logged, and the chance of beating SPY is deflated for all of them, so trying many ideas doesn't quietly turn luck into a result.
+
+The first ten tests, from 2011, found no reliable return spread for any classic factor in large US stocks: value, profitability, quality, asset growth, momentum or short-term reversal. Low volatility earned significant risk-adjusted alpha (3.5% a year, t = 2.03), which supports the sleeve the bot already holds. A 52-week-high plus return-on-equity combination showed the strongest alpha (3.0%, t = 2.99), but it was the tenth idea tried and its deflated chance of beating SPY is 15%, so it stays out of the default portfolio until paper trading confirms it. The guide has the full table and how to add a signal.
+
 ### What it holds today
 
 After the 18 December 2026 close, a $100,000 account would hold 43% in T-bills (BIL), 28% in US real estate (VNQ) and 29% spread across 162 low-volatility and momentum stocks. That is a defensive position. Real estate is the only asset class with a positive trend on every lookback, gold and emerging markets have fallen about 16% in three months, and SPY sits just below its 200-day average, so the market filter has halved the stock sleeves.
@@ -214,7 +220,7 @@ After the 18 December 2026 close, a $100,000 account would hold 43% in T-bills (
 - **Survivorship.** See above: about 1 point a year of upward bias since 2010.
 - **Fills.** The simulator fills at the official open with modelled costs. Real opening auctions can fill partially or at worse prices, and the live paper sessions inherit the same assumption.
 - **Short history for the stock sleeves.** Before 2010 the stock universe is too incomplete to trust, so the realistic test period is 17 years. That's one full cycle of a long bull market plus three sharp bear markets.
-- **No fundamentals.** Value and quality, two of the better-documented factors, are missing.
+- **Fundamentals are tested, not traded.** Value, quality and the other accounting factors are in the strategy lab, built from SEC filings with each figure dated by when it was filed. None of them earned a reliable edge in large US stocks since 2011, so the default portfolio doesn't use them. See [docs/STRATEGY_LAB.md](docs/STRATEGY_LAB.md).
 - **Intraday marks are estimates.** On a rebalance day, the dashboard prices that morning's trades at the previous close until the day's bar is downloaded.
 
 ## How to reproduce everything

@@ -1,7 +1,7 @@
 //! `qbot download`: prices (Yahoo), S&P 500 point-in-time membership, risk-free rate.
 use anyhow::Result;
 use chrono::NaiveDate;
-use qbot_core::data::{data_dir, panel::available, rf, universe, yahoo};
+use qbot_core::data::{data_dir, edgar, panel::available, rf, universe, yahoo};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -59,5 +59,35 @@ pub fn refresh_for_live() -> Result<(usize, usize)> {
     let tickers: Vec<String> = tickers.into_iter().collect();
     let status = yahoo::download_many(&tickers, &dir.join("prices"), NaiveDate::from_ymd_opt(1999, 1, 1).unwrap(), true);
     let ok = status.iter().filter(|(_, n)| *n > 0).count();
+    // keep fundamentals current if the user downloaded them (files older than a week). A full
+    // re-download takes many minutes, so it runs in the background instead of holding up the
+    // runner; the next engine reload picks the new files up (each is written atomically).
+    static FUND_REFRESH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if dir.join("fundamentals").exists() && !FUND_REFRESH.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        let etfs: BTreeSet<String> = universe::all_etfs().into_iter().collect();
+        let stocks: Vec<String> = available(&dir).into_iter().filter(|t| !etfs.contains(t)).collect();
+        let fdir = dir.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = edgar::download(&fdir, &stocks, 7, &|_, _| {}) { tracing::warn!("fundamentals refresh failed: {e:#}"); }
+            FUND_REFRESH.store(false, std::sync::atomic::Ordering::SeqCst);
+        });
+    }
     Ok((ok, status.len() - ok))
+}
+
+/// `qbot download --fundamentals`: SEC EDGAR facts for every stock that has prices.
+/// Files younger than a week are kept unless `refresh`.
+pub fn fundamentals(refresh: bool) -> Result<()> {
+    let dir = data_dir();
+    let etfs: BTreeSet<String> = universe::all_etfs().into_iter().collect();
+    let tickers: Vec<String> = available(&dir).into_iter().filter(|t| !etfs.contains(t)).collect();
+    if std::env::var("QBOT_SEC_USER_AGENT").map_or(true, |s| s.trim().is_empty()) {
+        println!("Note: QBOT_SEC_USER_AGENT isn't set, so a generic client name is sent. SEC asks for a contact, e.g.\n  export QBOT_SEC_USER_AGENT=\"qbot you@example.com\"");
+    }
+    println!("Fundamentals for {} stocks from SEC EDGAR (8 requests a second)...", tickers.len());
+    let (got, kept, missing) = edgar::download(&dir, &tickers, if refresh { 0 } else { 7 }, &|k, n| {
+        if k % 50 == 0 || k == n { println!("  {k}/{n}"); }
+    })?;
+    println!("Done: {got} downloaded, {kept} already fresh, {missing} not at SEC (mostly companies that no longer file).");
+    Ok(())
 }

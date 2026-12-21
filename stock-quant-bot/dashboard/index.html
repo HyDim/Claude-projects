@@ -42,6 +42,7 @@
       <button role="tab" id="tab-sweep" aria-controls="view-sweep" aria-selected="false" tabindex="-1" data-view="sweep">Starting sums</button>
       <button role="tab" id="tab-paper" aria-controls="view-paper" aria-selected="false" tabindex="-1" data-view="paper">Paper trading</button>
       <button role="tab" id="tab-research" aria-controls="view-research" aria-selected="false" tabindex="-1" data-view="research">Research</button>
+      <button role="tab" id="tab-lab" aria-controls="view-lab" aria-selected="false" tabindex="-1" data-view="lab"><span class="hide-sm">Strategy lab</span><span class="show-sm">Lab</span></button>
     </div>
   </nav>
 </header>
@@ -194,6 +195,36 @@
 <!-- ============================== RESEARCH ============================== -->
 <section role="tabpanel" id="view-research" aria-labelledby="tab-research" class="view" hidden>
   <div class="narrow" id="researchBody"></div>
+</section>
+
+<!-- ============================== LAB ============================== -->
+<section role="tabpanel" id="view-lab" aria-labelledby="tab-lab" class="view split" hidden>
+  <form class="settings" id="labForm" novalidate>
+    <h2 class="settings-title">Test a signal</h2>
+    <p class="hint">Tick one signal to test it alone. Tick several to test their average rank as one combined signal.</p>
+    <div id="labSignals"></div>
+    <fieldset class="field-group">
+      <legend>Test from</legend>
+      <label for="labStart">First month of the test
+        <input type="date" id="labStart" value="2011-01-01">
+      </label>
+      <p class="hint" id="labFund"></p>
+    </fieldset>
+    <p class="lab-spec" id="labSpec" aria-live="polite"></p>
+    <div class="form-actions">
+      <button type="submit" class="btn primary" id="labRun">Test signal</button>
+    </div>
+    <p class="form-error" id="labError" role="alert" hidden></p>
+  </form>
+  <div class="results">
+    <div class="state" id="labState" aria-live="polite"></div>
+    <div id="labBody" hidden></div>
+    <section class="lab-tested" aria-labelledby="labTestedTitle">
+      <h3 id="labTestedTitle">Tested so far</h3>
+      <p class="muted small">Every signal tested in the lab, newest first. The chance of beating SPY is deflated for how many have been tried. Choose a row to open its result.</p>
+      <div id="labTested"></div>
+    </section>
+  </div>
 </section>
 
 </main>

@@ -426,6 +426,33 @@ dialog::backdrop { background: rgba(16, 23, 26, .45); }
 dialog p { margin: .6rem 0 1rem; color: var(--graphite); }
 .toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--sheet); padding: .6rem 1rem; border-radius: var(--radius-control); font-size: var(--t-sm); z-index: 60; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .5); }
 
+/* ---------------- strategy lab ---------------- */
+.check small.cite { margin-top: .15rem; font-style: italic; }
+.check.off { cursor: not-allowed; opacity: .55; }
+.lab-spec { font-size: var(--t-sm); color: var(--graphite); margin-top: .9rem; }
+.lab-spec b { color: var(--ink); }
+.lab-hero .verdict { margin-top: .9rem; }
+.lab-title { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
+.lab-title h2 { font-size: var(--t-2xl); line-height: 1.15; }
+.lab-title p { margin-top: .2rem; }
+.lab-chart { margin-top: 1.5rem; }
+.lab-chart .chart-legend { margin-bottom: .5rem; }
+.lab-key td:first-child { font-weight: 600; }
+.lab-key td.muted { font-size: var(--t-xs); max-width: 34ch; }
+.t-strong { font-weight: 700; color: var(--ink); }
+.lab-meta { padding: 0 clamp(1rem, 2.4vw, 1.75rem) 1.25rem; margin-top: 0; }
+.lab-tested { margin-top: 2rem; }
+.lab-tested h3 { font-size: var(--t-lg); }
+.lab-tested > p { margin: .25rem 0 .75rem; max-width: 68ch; }
+.lab-tested tr.current td { background: var(--blue-wash); }
+.lab-tested .btn.link { text-align: left; font-weight: 600; }
+.lab-tested .btn.link[aria-current="true"] { color: var(--ink); text-decoration: none; }
+/* scrolling tables keep a caption for screen readers; the section heading shows it */
+#labBody .table-wrap.scroll caption, .lab-tested caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.show-sm { display: none; }
+#labState:not(:empty) + #labBody { margin-top: 1rem; }
+details.lab-sleeves { border-top: 1px dashed var(--rule); padding-top: .6rem; }
+
 /* ---------------- responsive ---------------- */
 @media (max-width: 1100px) {
   .two-up { grid-template-columns: 1fr; }
@@ -440,6 +467,7 @@ dialog p { margin: .6rem 0 1rem; color: var(--graphite); }
 @media (max-width: 640px) {
   :root { --t-2xl: 1.5rem; }
   .hide-sm { display: none; }
+  .show-sm { display: inline; }
   .paper-actions .btn { white-space: nowrap; }
   .brand-sub { display: none; }
   .status-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -447,7 +475,7 @@ dialog p { margin: .6rem 0 1rem; color: var(--graphite); }
   .status-cell:nth-child(3n + 2), .status-cell:nth-child(3n) { padding-left: .6rem; border-left: 1px solid var(--rule); }
   .status-cell:nth-last-child(-n + 3) { border-bottom: 0; }
   .status-cell dd { white-space: normal; font-size: var(--t-xs); }
-  [role="tab"] { padding: .7rem .45rem .6rem; font-size: var(--t-sm); }
+  [role="tab"] { padding: .7rem .35rem .6rem; font-size: var(--t-sm); }
   [role="tablist"] { gap: 0; justify-content: space-between; }
   .forest-row { grid-template-columns: 1fr auto; gap: .4rem 1rem; }
   .forest-row .forest-plot { grid-column: 1 / -1; }

@@ -1,4 +1,6 @@
 //! Market data: download (Yahoo, Ken French, S&P 500 membership), storage (CSV) and the aligned panel.
+pub mod edgar;
+pub mod fundamentals;
 pub mod panel;
 pub mod rf;
 pub mod universe;

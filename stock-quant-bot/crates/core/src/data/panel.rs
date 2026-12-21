@@ -37,6 +37,8 @@ pub struct Panel {
     /// live runner from the exchange calendar). `None` in backtests, where the last date ends the
     /// sample and counts as the end of its week, month and year.
     pub next_session: Option<NaiveDate>,
+    /// Point-in-time company fundamentals from SEC EDGAR (empty until `qbot download --fundamentals`).
+    pub fund: std::sync::Arc<super::fundamentals::Fundamentals>,
 }
 
 impl Panel {
@@ -143,7 +145,7 @@ pub fn load_panel(dir: &Path, tickers: &[String], start: Option<NaiveDate>, end:
     Ok(Panel {
         eligible: vec![vec![false; t]; n],
         coverage: vec![f64::NAN; t],
-        dates, tickers, index, open, close, tr, raw_open, raw_close, raw_div, split: split_m, volume: vol, rf, is_etf, next_session: None,
+        dates, tickers, index, open, close, tr, raw_open, raw_close, raw_div, split: split_m, volume: vol, rf, is_etf, next_session: None, fund: Default::default(),
     })
 }
 
@@ -184,5 +186,6 @@ pub fn load_full_panel(dir: &Path, start: Option<NaiveDate>, end: Option<NaiveDa
             }
         }
     }
+    p.fund = std::sync::Arc::new(super::fundamentals::Fundamentals::load(dir, &p.tickers, &p.is_etf));
     Ok(p)
 }

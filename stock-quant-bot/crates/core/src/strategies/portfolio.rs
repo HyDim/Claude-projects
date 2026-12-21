@@ -16,7 +16,7 @@
 //! Targets are issued weekly (last trading day of the week).
 use super::common::{paper_returns, period_ends, Freq};
 use super::momentum::MomentumParams;
-use super::{benchmarks, lowvol, momentum, trend};
+use super::{benchmarks, lowvol, momentum, signals, trend};
 use crate::data::panel::Panel;
 use crate::data::universe::CASH_PROXY;
 use crate::engine::Targets;
@@ -42,6 +42,36 @@ pub const SLEEVES: &[SleeveInfo] = &[
     SleeveInfo { id: "sector", name: "Sector momentum", equity: true, default_on: false,
         description: "Top 3 of 9 sector ETFs by 12-1 month return when it beats T-bills; monthly. Weaker evidence, so off by default." },
 ];
+
+/// A sleeve the portfolio can hold: a built-in one, or a lab signal (or `a+b` combination)
+/// traded as a top-quintile stock sleeve.
+#[derive(Clone, Debug)]
+pub struct Sleeve {
+    pub id: String,
+    pub name: String,
+    pub equity: bool,
+    pub default_on: bool,
+    pub description: String,
+    /// true for sleeves built from lab signals (`signals.rs`)
+    pub lab: bool,
+}
+
+/// Built-in sleeves, then one sleeve per lab signal (all off by default).
+pub fn all_sleeves() -> Vec<Sleeve> {
+    let mut v: Vec<Sleeve> = SLEEVES.iter().map(|s| Sleeve {
+        id: s.id.into(), name: s.name.into(), equity: s.equity, default_on: s.default_on, description: s.description.into(), lab: false,
+    }).collect();
+    v.extend(signals::SIGNALS.iter().map(|s| Sleeve {
+        id: s.id.into(), name: s.name.into(), equity: true, default_on: false, lab: true,
+        description: format!("{} Top 20% of the liquid S&P 500, monthly.", s.description),
+    }));
+    v
+}
+
+/// Display name for a sleeve id (lab combinations are named after their spec).
+pub fn sleeve_name(id: &str) -> String {
+    all_sleeves().into_iter().find(|s| s.id == id).map_or_else(|| format!("Lab: {id}"), |s| s.name)
+}
 
 pub struct OverlayInfo {
     pub id: &'static str,
@@ -88,7 +118,17 @@ impl Default for StrategyConfig {
 impl StrategyConfig {
     pub fn on(&self, id: &str) -> bool { self.sleeves.get(id).copied().unwrap_or(false) }
     pub fn overlay(&self, id: &str) -> bool { self.overlays.get(id).copied().unwrap_or(false) }
-    pub fn active(&self) -> Vec<&'static SleeveInfo> { SLEEVES.iter().filter(|s| self.on(s.id)).collect() }
+    /// Sleeves switched on, in registry order, then any `a+b` signal combinations.
+    pub fn active(&self) -> Vec<Sleeve> {
+        let mut v: Vec<Sleeve> = all_sleeves().into_iter().filter(|s| self.on(&s.id)).collect();
+        for (k, on) in &self.sleeves {
+            if *on && k.contains('+') && signals::parse(k).is_ok() {
+                v.push(Sleeve { id: k.clone(), name: format!("Lab: {k}"), equity: true, default_on: false, lab: true,
+                                description: format!("Combination of {k}, top 20%, monthly.") });
+            }
+        }
+        v
+    }
 }
 
 /// Cache of sleeve targets keyed by (sleeve id, max_names) so sweeps don't recompute.
@@ -108,7 +148,7 @@ pub fn sleeve_targets(p: &Panel, id: &str, max_names: usize, cfg: &StrategyConfi
         "momentum" => momentum::momentum(p, &MomentumParams { max_names, ..Default::default() }),
         "lowvol" => lowvol::lowvol(p, 0.80, 0.70, 0.05, max_names),
         "sector" => benchmarks::sector_momentum(p),
-        _ => Targets::new(p.n()),
+        spec => signals::factor_sleeve(p, spec, max_names),
     }
 }
 
@@ -206,7 +246,7 @@ pub fn build_targets(p: &Panel, cfg: &StrategyConfig, capital: f64, cache: &mut 
     for s in &active {
         let key = (s.id.to_string(), if s.equity { max_names } else { 0 });
         if !cache.map.contains_key(&key) {
-            let t = sleeve_targets(p, s.id, max_names, cfg);
+            let t = sleeve_targets(p, &s.id, max_names, cfg);
             cache.map.insert(key.clone(), t);
         }
         sleeves.push(cache.map[&key].clone());

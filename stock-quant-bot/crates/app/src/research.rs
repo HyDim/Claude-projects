@@ -21,9 +21,9 @@ use crate::report::{self, perf, BacktestRequest, Context};
 /// A named change to the cost model for the stress table.
 type Stress = Box<dyn Fn(&mut BacktestConfig)>;
 
-fn pct(x: f64) -> Value { if x.is_finite() { json!(format!("{:.1}%", x * 100.0)) } else { Value::Null } }
+pub(crate) fn pct(x: f64) -> Value { if x.is_finite() { json!(format!("{:.1}%", x * 100.0)) } else { Value::Null } }
 fn pct2(x: f64) -> Value { if x.is_finite() { json!(format!("{:.2}%", x * 100.0)) } else { Value::Null } }
-fn n2(x: f64) -> Value { if x.is_finite() { json!((x * 100.0).round() / 100.0) } else { Value::Null } }
+pub(crate) fn n2(x: f64) -> Value { if x.is_finite() { json!((x * 100.0).round() / 100.0) } else { Value::Null } }
 fn money(x: f64) -> Value {
     if !x.is_finite() { return Value::Null; }
     let s = format!("{:.0}", x.abs());
@@ -34,7 +34,7 @@ fn money(x: f64) -> Value {
     }
     json!(if x < 0.0 { format!("-{out}") } else { out })
 }
-fn table(title: &str, columns: &[&str], rows: Vec<Vec<Value>>) -> Value { json!({"title": title, "columns": columns, "rows": rows}) }
+pub(crate) fn table(title: &str, columns: &[&str], rows: Vec<Vec<Value>>) -> Value { json!({"title": title, "columns": columns, "rows": rows}) }
 
 fn with(base: &BacktestRequest, f: impl FnOnce(&mut BacktestRequest)) -> BacktestRequest { let mut r = base.clone(); f(&mut r); r }
 
@@ -48,13 +48,13 @@ fn run_targets(ctx: &Context, req: &BacktestRequest, t: &Targets, start: usize, 
     Ok(run_backtest(p, &ctx.liq, &t, &cfg, start, end, false))
 }
 
-const PERF_COLS: &[&str] = &["", "CAGR", "Volatility", "Sharpe", "Max drawdown", "Calmar", "Worst year", "Turnover / yr", "Cost drag / yr"];
-fn perf_row(name: &str, m: &PerfMetrics) -> Vec<Value> {
+pub(crate) const PERF_COLS: &[&str] = &["", "CAGR", "Volatility", "Sharpe", "Max drawdown", "Calmar", "Worst year", "Turnover / yr", "Cost drag / yr"];
+pub(crate) fn perf_row(name: &str, m: &PerfMetrics) -> Vec<Value> {
     vec![json!(name), pct(m.cagr), pct(m.vol), n2(m.sharpe), pct(m.max_drawdown), n2(m.calmar), pct(m.worst_year),
          n2(m.turnover_annual), pct2(m.cost_drag_annual)]
 }
 
-fn excess(r: &[f64], rf: &[f64]) -> Vec<f64> { r.iter().zip(rf).map(|(a, b)| a - b).collect() }
+pub(crate) fn excess(r: &[f64], rf: &[f64]) -> Vec<f64> { r.iter().zip(rf).map(|(a, b)| a - b).collect() }
 
 pub fn run() -> Result<()> {
     let t0 = Instant::now();

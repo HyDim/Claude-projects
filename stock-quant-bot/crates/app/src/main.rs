@@ -9,6 +9,7 @@ mod api;
 mod calendar;
 mod download;
 mod journal;
+mod lab;
 mod live;
 mod report;
 mod research;
@@ -32,6 +33,10 @@ enum Cmd {
         /// Only ETFs (fast)
         #[arg(long)]
         etfs_only: bool,
+        /// Also download company fundamentals from SEC EDGAR (about 20 minutes the first time).
+        /// Set QBOT_SEC_USER_AGENT to "qbot your@email" first: SEC asks for a contact.
+        #[arg(long)]
+        fundamentals: bool,
     },
     /// Backtest the default portfolio
     Backtest {
@@ -47,6 +52,23 @@ enum Cmd {
     },
     /// Run the full validation study and write reports/research_results.json
     Research,
+    /// Test a stock-selection signal: quintiles, information coefficient, costed backtest.
+    /// SIGNAL is an id from `qbot lab --list`, or several joined with + (e.g. value+mom_12_1).
+    /// Show what the bot knew about a stock on a date: fundamentals as filed, market value and
+    /// every signal's score (checks the point-in-time data)
+    Inspect {
+        ticker: String,
+        #[arg(long)]
+        date: Option<String>,
+    },
+    Lab {
+        signal: Option<String>,
+        /// List the available signals
+        #[arg(long)]
+        list: bool,
+        #[arg(long, default_value = "2011-01-01")]
+        start: String,
+    },
     /// Send a paper session's latest targets to an Alpaca account (dry run unless --submit)
     Alpaca {
         /// Paper session id (from the dashboard or /api/paper)
@@ -86,7 +108,21 @@ fn main() -> anyhow::Result<()> {
         .init();
     let cli = Cli::parse();
     match cli.cmd {
-        Cmd::Download { refresh, etfs_only } => download::run(refresh, etfs_only),
+        Cmd::Inspect { ticker, date } => lab::inspect(&ticker, date.as_deref()),
+        Cmd::Lab { signal, list, start } => match (signal, list) {
+            (Some(spec), false) => lab::cli(&spec, start.parse()?),
+            _ => {
+                for s in qbot_core::strategies::signals::SIGNALS {
+                    println!("{:<22} {:<12} {}", s.id, s.kind, s.description);
+                }
+                println!("\nRun one with `qbot lab <id>`, or combine with +, e.g. `qbot lab value+mom_12_1`.");
+                Ok(())
+            }
+        },
+        Cmd::Download { refresh, etfs_only, fundamentals } => {
+            download::run(refresh, etfs_only)?;
+            if fundamentals { download::fundamentals(refresh) } else { Ok(()) }
+        }
         Cmd::Backtest { capital, start, broker, config } => {
             let req = match config {
                 Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)?,

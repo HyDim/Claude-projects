@@ -57,6 +57,8 @@ On Windows the program is `target\release\qbot.exe`.
 
 The bot reads `data/`, `reports/` and `dashboard/` relative to the folder it starts in, so always start it from `stock-quant-bot`, or set `QBOT_DATA` and `QBOT_DASHBOARD` to absolute paths.
 
+If you use the strategy lab's company filings, set `QBOT_SEC_USER_AGENT` (for example `qbot your-name@example.com`) wherever the bot runs, including the systemd unit or Windows task below, and run `qbot download --fundamentals` once. `qbot serve` then refreshes the filings weekly. [docs/STRATEGY_LAB.md](docs/STRATEGY_LAB.md) has the details.
+
 ## 5. Keep it running
 
 `qbot serve` does everything on a schedule: it downloads prices 20 minutes after each close, records each paper session's new targets, and marks sessions to market every five minutes while the market is open. It works in New York time and knows the NYSE holidays and early closes, so you never adjust for daylight saving.

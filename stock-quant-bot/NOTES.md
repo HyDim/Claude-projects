@@ -122,3 +122,19 @@ All JSON. Dates are ISO strings. Money values are floats in USD.
 - Value/quality need fundamentals (EDGAR needs a contact User-Agent; ask the user before sending any address).
 - No IBKR adapter; no UCITS mapping for UK/EU.
 - Survivorship-free data (Norgate/Sharadar) would remove the ~1pp/yr bias.
+
+## Phase 2 (2026-12-21): fundamentals + strategy lab
+Goal (user): make it easy to test and research new strategies; use SEC EDGAR fundamentals.
+- Privacy: the user's email must not be committed (repo is public) or sent by me; the privacy plugin blocks it. The SEC client name comes from `QBOT_SEC_USER_AGENT` (user sets it, e.g. "qbot you@example.com"); unset -> generic "qbot-research/0.1".
+- `core/data/edgar.rs`: download company_tickers.json + per-company companyfacts + submissions (SIC); store compact `data/fundamentals/{T}.json`. <= 8 req/s.
+- `core/data/fundamentals.rs`: point-in-time snapshots per filing date (usable the day after `filed`; first-filed value per period; TTM from discrete quarters incl. YTD differencing; stale after 15 months). Market cap = shares_cover * close_t * raw/close at the cover date (close is split-adjusted only).
+- `core/strategies/signals.rs`: SIGNALS registry (id, name, description, evidence, needs_fundamentals). `a+b` composites = mean of sector-neutral z-scores. Any signal is also a sleeve via `all_sleeves()` (default off; dashboard groups them as "lab").
+- `app/lab.rs`: `qbot lab <signal>`: quintiles, long-short + NW t-stat, IC/IR + decay, turnover, coverage, by-year, costed long-only sleeve alone and added to the default; every run logged as a trial (reports/lab/) and DSR counts them all.
+- Dashboard Lab tab (frontend-design skill), API /api/lab.
+
+### Phase 2 status (2026-12-21)
+- Done: EDGAR download (30-ticker PREDECESSORS table for reorganized filers, CIKs checked against submissions), point-in-time fundamentals, 14 signals, `qbot lab`/`inspect`, API, dashboard "Strategy lab" tab (signal picker, quintile staircase chart, key-number ledger, tested-so-far list, "Use in a backtest"), lab sleeves folded under "Signals from the lab" in Backtest/Paper forms, docs/STRATEGY_LAB.md, README/REPORT/DEPLOYMENT_GUIDE updates.
+- Verified: cargo test (80) + clippy, tester agent's look-ahead/planted-edge/no-edge tests (found + fixed 2 lab bugs: unscored month stretched the forward window; delisted-next-day names dropped), `qbot inspect AAPL 2020-06-30` against Apple's 10-Q, Playwright flow (tick 2 signals -> run -> result -> Use in a backtest), desktop/mobile/dark screenshots.
+- Findings (2011-2026, liquid S&P 500): no classic factor has a significant spread; low_vol alpha 3.5%/yr t 2.03; high_52w+roe alpha t 2.99 but 10th trial, DSR 0.15 -> watch in paper trading only.
+- Fundamentals were downloaded in the cloud session with the generic UA; the user sets QBOT_SEC_USER_AGENT on their own PC.
+- Ideas: sector-neutral spread option in the lab, small-cap universe, Fama-French alpha instead of universe alpha, IFRS tags for 20-F filers.

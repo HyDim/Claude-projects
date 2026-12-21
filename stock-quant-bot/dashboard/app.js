@@ -211,7 +211,7 @@ function initTheme() {
 }
 
 // ============================================================ tabs
-const VIEWS = ["backtest", "sweep", "paper", "research"];
+const VIEWS = ["backtest", "sweep", "paper", "research", "lab"];
 function initTabs() {
   const tabs = [...document.querySelectorAll('[role="tab"]')];
   const select = (view, focus = false) => {
@@ -222,6 +222,7 @@ function initTabs() {
       t.tabIndex = on ? 0 : -1;
       $("#" + t.getAttribute("aria-controls")).hidden = !on;
       if (on && focus) t.focus();
+      if (on) t.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     hideTooltip();
     if (location.hash.slice(1).split("/")[0] !== view) history.replaceState(null, "", "#" + view);
@@ -246,6 +247,7 @@ function onViewShown(view) {
   if (view === "research" && !loaded.research) { loaded.research = true; loadResearch(); }
   if (view === "paper") { loaded.paper = true; refreshPaper(); }
   if (view === "sweep") updateSweepUsing();
+  if (view === "lab") loadLab();
 }
 
 // ============================================================ status strip
@@ -319,6 +321,26 @@ function buildChecks(container, items, values, prefix) {
     h("input", { type: "checkbox", id: `${prefix}-${it.id}`, "data-id": it.id, checked: values?.[it.id] ?? it.default_on }),
     h("span", null, h("b", null, it.name), it.description ? h("small", null, it.description) : null))));
 }
+/** Strategy sleeves: the built-in ones first, then the lab's signals folded away unless one is on. */
+function buildSleeveChecks(container, sleeves, values, prefix) {
+  const core = (sleeves || []).filter((s) => !s.lab);
+  const labs = (sleeves || []).filter((s) => s.lab);
+  // a combination switched on in saved settings (added from the lab before a reload) keeps its box
+  for (const [id, on] of Object.entries(values || {})) {
+    if (on && id.includes("+") && !labs.some((s) => s.id === id)) {
+      labs.push({ id, name: specName(id), lab: true, default_on: false, description: "Combined signal from the lab: top 20%, monthly." });
+    }
+  }
+  buildChecks(container, core, values, prefix);
+  if (!labs.length) return;
+  const inner = h("div", { class: "checks" });
+  buildChecks(inner, labs, values, prefix);
+  const anyOn = labs.some((s) => values?.[s.id] ?? s.default_on);
+  container.appendChild(h("details", { class: "more lab-sleeves", open: anyOn },
+    h("summary", null, `Signals from the lab (${labs.length})`),
+    h("p", { class: "hint" }, "Each holds the top 20% of stocks by that signal, rebalanced monthly. Test them in the Strategy lab tab first."),
+    inner));
+}
 function readChecks(container) {
   const out = {};
   container.querySelectorAll("input[type=checkbox]").forEach((c) => { out[c.dataset.id] = c.checked; });
@@ -335,7 +357,7 @@ function fillBacktestForm(req) {
   $("#btEnd").value = req.end || "";
   $("#btBroker").value = req.broker || m.brokers[0]?.id;
   for (const r of document.querySelectorAll('#btForm input[name="execution"]')) r.checked = r.value === (req.execution || "open");
-  buildChecks($("#btSleeves"), m.sleeves, req.sleeves, "bt-sleeve");
+  buildSleeveChecks($("#btSleeves"), m.sleeves, req.sleeves, "bt-sleeve");
   buildChecks($("#btOverlays"), m.overlays, req.overlays, "bt-overlay");
   const tx = req.taxes || {};
   $("#btTaxes").checked = !!tx.enabled;
@@ -1000,7 +1022,7 @@ function initPaper() {
       $("#pnCapital").value = d.capital ?? 10000;
       $("#pnCapital").dispatchEvent(new Event("input"));
       $("#pnBroker").value = d.broker || m.brokers[0]?.id;
-      buildChecks($("#pnSleeves"), m.sleeves, d.sleeves, "pn-sleeve");
+      buildSleeveChecks($("#pnSleeves"), m.sleeves, d.sleeves, "pn-sleeve");
       buildChecks($("#pnOverlays"), m.overlays, d.overlays, "pn-overlay");
       $("#pnError").hidden = true;
       $("#pnName").focus();
@@ -1279,6 +1301,241 @@ async function loadResearch() {
   el.replaceChildren(...parts);
 }
 
+// ============================================================ strategy lab
+const lab = { info: null, picked: [], shown: null, running: false, charts: [] };
+const LAB_GROUPS = [
+  ["price", "From prices"],
+  ["fundamental", "From company filings"],
+  ["composite", "Ready-made combinations"],
+];
+const labName = (id) => lab.info?.signals?.find((s) => s.id === id)?.name || sleeveName(id);
+const specName = (spec) => String(spec).split("+").map(labName).join(" + ");
+// The quintile staircase: bottom fifth in SPY graphite, stepping to the strategy blue at the top.
+const QUINTILE_INK = [0, 25, 50, 75, 100].map((p) => (p === 0 ? "var(--bench)" : p === 100 ? "var(--blue)" : `color-mix(in srgb, var(--blue) ${p}%, var(--bench))`));
+const QUINTILE_NAMES = ["Bottom fifth", "2nd fifth", "3rd fifth", "4th fifth", "Top fifth"];
+
+function initLab() {
+  $("#labForm").addEventListener("submit", (e) => { e.preventDefault(); runLab(); });
+  $("#labStart").addEventListener("input", updateLabSpec);
+}
+
+async function loadLab() {
+  const box = $("#labState");
+  try {
+    lab.info = await api("/api/lab");
+  } catch (e) {
+    box.replaceChildren(stateBox({ title: "Couldn’t load the lab", tone: "error", body: [e.message, "The lab needs the qbot server. Reload once it’s running."] }));
+    return;
+  }
+  const info = lab.info;
+  const fundOk = !!info.fundamentals?.loaded;
+  $("#labFund").textContent = fundOk
+    ? `Company filings from SEC EDGAR are loaded for ${nf0.format(info.fundamentals.companies)} companies. Each figure counts from the day after it was filed.`
+    : "Company filings aren’t downloaded, so only the price signals can run. Run qbot download --fundamentals once on the bot’s PC, restart qbot serve, then reload.";
+  const groups = LAB_GROUPS.map(([kind, title]) => {
+    const items = (info.signals || []).filter((s) => s.kind === kind);
+    if (!items.length) return null;
+    return h("fieldset", { class: "field-group" }, h("legend", null, title),
+      h("div", { class: "checks" }, ...items.map((s) => {
+        const off = kind !== "price" && !fundOk;
+        return h("label", { class: "check" + (off ? " off" : "") },
+          h("input", { type: "checkbox", "data-id": s.id, disabled: off, checked: lab.picked.includes(s.id), onchange: (e) => pickSignal(s.id, e.target.checked) }),
+          h("span", null, h("b", null, s.name), h("small", null, s.description), h("small", { class: "cite" }, s.evidence)));
+      })));
+  });
+  $("#labSignals").replaceChildren(...groups);
+  updateLabSpec();
+  renderLabTested();
+  if (!lab.shown && !lab.running) {
+    const first = (info.tested || [])[0];
+    if (first) openLab(first.spec, false);
+    else box.replaceChildren(stateBox({ title: "Nothing tested yet",
+      body: ["Tick a signal on the left and press Test signal. The lab ranks the S&P 500 by it every month, follows the five fifths for the next month, and runs the top fifth through the backtest engine with real costs.",
+        "A run takes about 20 seconds. Results are saved, so they stay here for next time."] }));
+  }
+}
+
+function pickSignal(id, on) {
+  lab.picked = lab.picked.filter((x) => x !== id);
+  if (on) lab.picked.push(id);
+  updateLabSpec();
+}
+
+function updateLabSpec() {
+  const n = lab.picked.length;
+  const out = $("#labSpec");
+  if (!n) out.textContent = "Tick at least one signal.";
+  else if (n === 1) out.replaceChildren("Testing ", h("b", null, labName(lab.picked[0])), " on its own.");
+  else out.replaceChildren("Testing the average rank of ", h("b", null, specName(lab.picked.join("+"))), ".");
+  $("#labRun").disabled = lab.running || !n;
+  $("#labError").hidden = true;
+}
+
+async function runLab() {
+  const spec = lab.picked.join("+");
+  const err = $("#labError");
+  const problems = [];
+  if (!spec) problems.push("Tick at least one signal.");
+  if (lab.picked.length > 6) problems.push("Combine at most six signals.");
+  const start = $("#labStart").value;
+  if (!start) problems.push("Pick the first month of the test.");
+  if (problems.length) { err.textContent = problems.join(" "); err.hidden = false; return; }
+  lab.running = true;
+  updateLabSpec();
+  const body = $("#labBody");
+  body.classList.add("holding");
+  const t0 = Date.now();
+  const show = (p, stage) => $("#labState").replaceChildren(stateBox({
+    title: `Testing ${specName(spec)}`,
+    body: [stage ? `Now: ${stage}.` : "Ranking the S&P 500 at every month end since the start date."],
+    extra: progressBlock(p, Date.now() - t0, "Lab progress"),
+  }));
+  show(null, null);
+  try {
+    const { job_id: id } = await api("/api/lab", { method: "POST", body: { signal: spec, start } });
+    let wait = 600, doc;
+    for (;;) {
+      const job = await api(`/api/jobs/${id}`);
+      if (job.status === "done") { doc = job.result; break; }
+      if (job.status === "error") throw new ApiError(job.error || "The test stopped without a message.", 500);
+      show(job.progress ?? null, job.message || job.stage);
+      await sleep(wait);
+      wait = Math.min(1500, wait * 1.25);
+    }
+    $("#labState").replaceChildren();
+    renderLab(doc);
+    try { lab.info = await api("/api/lab"); } catch { /* the list refreshes on the next visit */ }
+    renderLabTested();
+  } catch (e) {
+    $("#labState").replaceChildren(stateBox({ title: "The test didn’t finish", tone: "error",
+      body: [e.message, "If the message names a signal or a date, change it and test again."],
+      extra: h("button", { class: "btn ghost", type: "button", onclick: runLab }, "Test again") }));
+    $("#labBody").hidden = !lab.shown;
+  } finally {
+    lab.running = false;
+    body.classList.remove("holding");
+    updateLabSpec();
+  }
+}
+
+async function openLab(spec, scroll = true) {
+  if (lab.running) return;
+  try {
+    const doc = await api(`/api/lab/result/${encodeURIComponent(spec)}`);
+    $("#labState").replaceChildren();
+    renderLab(doc);
+    if (scroll) $("#labBody").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  } catch (e) {
+    $("#labState").replaceChildren(stateBox({ title: `Couldn’t open ${specName(spec)}`, tone: "error", body: [e.message] }));
+  }
+}
+
+const tCell = (t) => (isNum(t) ? h("span", { class: Math.abs(t) >= 2 ? "t-strong" : "muted" }, `t = ${fmt.num(t)}`) : "");
+
+function renderLab(doc) {
+  for (const c of lab.charts) c.destroy?.();
+  lab.charts = [];
+  lab.shown = doc.spec;
+  const k = doc.key_numbers || {};
+  const body = $("#labBody");
+  const sheet = h("div", { class: "sheet" });
+
+  // 1. verdict and the staircase
+  const c = doc.chart || {};
+  const xs = (c.dates || []).map(parseDay);
+  const chartHost = h("div");
+  const paras = String(doc.summary || "").split(/(?<=\.)\s+(?=[A-Z])/);
+  const lead = paras.shift() || "";
+  const addBtn = h("button", { type: "button", class: "btn ghost", onclick: () => addLabSleeve(doc.spec, doc.name) }, "Use in a backtest");
+  sheet.appendChild(h("section", { class: "sheet-section lab-hero" },
+    h("div", { class: "lab-title" },
+      h("div", null, h("h2", null, doc.name || specName(doc.spec)), h("p", { class: "muted small" }, doc.evidence || "")),
+      addBtn),
+    h("p", { class: "verdict" }, lead),
+    paras.length ? h("p", { class: "verdict sub" }, paras.join(" ")) : null,
+    h("div", { class: "lab-chart" },
+      legend([...QUINTILE_NAMES.map((n, i) => ({ name: n, color: QUINTILE_INK[i] })).reverse(), { name: "Whole universe (dashed)", color: "var(--ink)" }]),
+      chartHost,
+      h("p", { class: "chart-caption" }, "Growth of $1 in each fifth of the universe, re-ranked by the signal at every month end. Equal weight, before costs. A signal that works fans out like a staircase, top fifth highest."))));
+
+  // 2. key numbers
+  const row = (label, value, t, note) => ({ label, value, t, note });
+  const rows = [
+    row("Top fifth minus bottom fifth, a year", fmt.pct(k.spread_annual), k.spread_t, "Does a higher score mean higher returns?"),
+    row("Top fifth minus the universe, a year", fmt.pct(k.top_vs_universe_annual), k.top_vs_universe_t, "Would holding the top fifth have beaten owning everything?"),
+    row("Top fifth’s alpha over the universe, a year", `${fmt.pct(k.alpha_annual)} (beta ${fmt.num(k.beta)})`, k.alpha_t, "Return left over after adjusting for market risk."),
+    row("Mean rank correlation with next month (IC)", fmt.num(k.ic_mean, 3), k.ic_t, "Above zero means the ranking predicts the order of next month’s returns."),
+    row("Top fifth replaced each month", fmt.pct(k.turnover_monthly, 0), null, "More turnover means more trading costs."),
+    row("Stocks with a score", fmt.pct(k.coverage, 0), null, "The rest are missing the data the signal needs."),
+    row("Chance it truly beats SPY after costs", fmt.prob(k.psr_vs_spy), null, `${fmt.prob(k.dsr_vs_spy)} once deflated for the ${k.n_trials ?? "?"} signals tested so far.`),
+  ];
+  sheet.appendChild(section("Is the edge real?", `${k.months ?? "?"} months. A t above 2 (in bold) is the usual bar for an edge that isn’t luck.`,
+    table([
+      { key: "label", label: "Measure", cls: "wrap" },
+      { key: "value", label: "Value", align: "r" },
+      { key: "t", label: "Confidence", align: "r", fmt: (t) => tCell(t) },
+      { key: "note", label: "What it tells you", cls: "wrap muted", hideSm: true },
+    ], rows, { cls: "stat-ledger lab-key" })));
+
+  // 3. the server's tables, minus the one the ledger above already shows
+  for (const t of doc.tables || []) {
+    if (/is the spread real/i.test(t.title)) continue;
+    const cols = (t.columns || []).map((name, i) => ({
+      key: i, label: name || "Portfolio",
+      align: i > 0 && (t.rows || []).every((r) => r[i] == null || typeof r[i] === "number" || /^[−-]?[\d.,]+%?$/.test(String(r[i]))) ? "r" : null,
+      fmt: (v) => (v == null ? "" : typeof v === "number" ? String(+v.toFixed(3)) : String(v)),
+      cls: i === 0 ? "wrap" : null,
+    }));
+    const rows2 = (t.rows || []).map((r) => Object.fromEntries(r.map((v, i) => [i, v])));
+    const long = rows2.length > 12;
+    sheet.appendChild(section(t.title, null, table(cols, rows2, { scroll: long, caption: long ? t.title : null })));
+  }
+  sheet.appendChild(h("p", { class: "run-meta lab-meta" },
+    h("span", null, `Signal: ${doc.spec}`), h("span", null, `Tested ${fmt.day(String(doc.generated_at || "").slice(0, 10))}`),
+    h("span", null, "Saved in reports/lab on the bot’s PC")));
+
+  body.replaceChildren(sheet);
+  body.hidden = false;
+  if (xs.length > 1) {
+    lab.charts.push(lineChart(chartHost, {
+      x: xs, kind: "date", log: true, height: 360, endLabels: true,
+      yFormat: (v) => `${fmt.num(v)}×`, tickFormat: (v) => `${+v.toFixed(1)}×`,
+      refLines: [{ y: 1, label: "$1 at the start" }],
+      ariaLabel: `Growth of $1 in each fifth ranked by ${doc.name}, ${fmt.day(c.dates[0])} to ${fmt.day(c.dates[c.dates.length - 1])}. Use arrow keys to read values.`,
+      series: [
+        { name: "Universe", values: c.universe || [], color: "var(--ink)", width: 1.5, dash: "5 4" },
+        ...(c.quintiles || []).map((v, i) => ({ name: QUINTILE_NAMES[i], values: v, color: QUINTILE_INK[i], width: i === 4 ? 2.75 : i === 0 ? 2 : 1.4 })),
+      ],
+    }));
+  }
+  renderLabTested();
+}
+
+function renderLabTested() {
+  const host = $("#labTested");
+  const tested = lab.info?.tested || [];
+  if (!tested.length) { host.replaceChildren(h("p", { class: "muted small" }, "Nothing yet. Each test you run is added here.")); return; }
+  host.replaceChildren(table([
+    { key: "name", label: "Signal", cls: "wrap", fmt: (v, r) => h("button", { type: "button", class: "btn link", "aria-current": r.spec === lab.shown ? "true" : null, onclick: () => openLab(r.spec) }, v || specName(r.spec)) },
+    { key: "alpha_annual", label: "Alpha / yr", align: "r", fmt: (v, r) => h("span", null, fmt.pct(v), " ", tCell(r.alpha_t)) },
+    { key: "spread_annual", label: "Top − bottom / yr", align: "r", hideSm: true, fmt: (v, r) => h("span", null, fmt.pct(v), " ", tCell(r.spread_t)) },
+    { key: "default_plus_sharpe", label: "Sharpe if added", align: "r", fmt: (v, r) => (isNum(v) ? `${fmt.num(r.default_sharpe)} → ${fmt.num(v)}` : "n/a") },
+    { key: "dsr_vs_spy", label: "Beats SPY, deflated", align: "r", hideSm: true, fmt: (v) => fmt.prob(v) },
+    { key: "tested", label: "Tested", align: "r", hideSm: true, fmt: (v) => fmt.day(String(v || "").slice(0, 10)) },
+  ], tested.map((r) => ({ ...r, __cls: r.spec === lab.shown ? "current" : null })), { scroll: true, caption: "Signals tested in the lab" }));
+}
+
+/** Switch to the Backtest tab with this signal's sleeve turned on, keeping the other settings. */
+function addLabSleeve(spec, name) {
+  const m = state.meta;
+  if (!m.sleeves.some((s) => s.id === spec)) m.sleeves.push({ id: spec, name: name || specName(spec), lab: true, default_on: false, description: "Combined signal from the lab: top 20% by average rank, monthly." });
+  const current = readChecks($("#btSleeves"));
+  current[spec] = true;
+  buildSleeveChecks($("#btSleeves"), m.sleeves, current, "bt-sleeve");
+  location.hash = "#backtest";
+  toast(`${name || specName(spec)} is on in the Backtest settings. Press Run backtest to see it with the rest of the portfolio.`);
+}
+
 // ============================================================ boot
 async function boot() {
   initTheme();
@@ -1301,6 +1558,7 @@ async function boot() {
   initBacktestForm();
   initSweep();
   initPaper();
+  initLab();
   initTabs();
 }
 boot();
