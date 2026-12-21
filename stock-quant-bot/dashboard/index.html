@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qbot control room</title>
+<meta name="description" content="Backtests, starting-sum comparisons and live paper trading for a daily-rebalancing US stock and ETF bot.">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="vendor/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f5fa8'/%3E%3Cpath d='M6 22h20M6 26h20' stroke='%23fbfcfa' stroke-width='2'/%3E%3Cpath d='M7 17l6-6 5 4 7-8' fill='none' stroke='%23fbfcfa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-row">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23h22M5 27h22" /><path class="brand-line" d="M6 18l6-6 5 4 9-9" /></svg>
+      <div>
+        <p class="brand-name">qbot</p>
+        <p class="brand-sub">Daily-rebalancing bot for US stocks and ETFs, every cost counted</p>
+      </div>
+    </div>
+    <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 0 0 13z" class="fill"/></svg>
+      <span id="themeLabel">Dark</span>
+    </button>
+  </div>
+
+  <section class="status" aria-label="Market and bot status" id="status">
+    <dl class="status-list" id="statusList">
+      <div class="status-cell"><dt>Market</dt><dd><span class="muted">Checking…</span></dd></div>
+    </dl>
+    <div class="status-messages" id="statusMessages" hidden></div>
+  </section>
+
+  <nav class="tabs" aria-label="Views">
+    <div role="tablist" id="tablist" aria-label="Views">
+      <button role="tab" id="tab-backtest" aria-controls="view-backtest" aria-selected="true" data-view="backtest">Backtest</button>
+      <button role="tab" id="tab-sweep" aria-controls="view-sweep" aria-selected="false" tabindex="-1" data-view="sweep">Starting sums</button>
+      <button role="tab" id="tab-paper" aria-controls="view-paper" aria-selected="false" tabindex="-1" data-view="paper">Paper trading</button>
+      <button role="tab" id="tab-research" aria-controls="view-research" aria-selected="false" tabindex="-1" data-view="research">Research</button>
+    </div>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+
+<!-- ============================== BACKTEST ============================== -->
+<section role="tabpanel" id="view-backtest" aria-labelledby="tab-backtest" class="view split">
+  <form class="settings" id="btForm" novalidate>
+    <h2 class="settings-title">Backtest settings</h2>
+
+    <fieldset class="field-group">
+      <legend>Starting sum</legend>
+      <div class="money-input">
+        <span aria-hidden="true">$</span>
+        <input type="number" id="btCapital" name="capital" min="100" step="100" inputmode="decimal" aria-label="Starting sum in US dollars" required>
+      </div>
+      <div class="quick-picks" id="btPicks" role="group" aria-label="Quick picks"></div>
+    </fieldset>
+
+    <fieldset class="field-group">
+      <legend>Period</legend>
+      <div class="two-col">
+        <label>From <input type="date" id="btStart" name="start"></label>
+        <label>To <input type="date" id="btEnd" name="end"></label>
+      </div>
+      <p class="hint" id="btDataRange">Leave “To” empty to run to the latest data.</p>
+    </fieldset>
+
+    <fieldset class="field-group">
+      <legend>Broker and fills</legend>
+      <label>Broker cost preset <select id="btBroker" name="broker"></select></label>
+      <div class="segmented" role="radiogroup" aria-label="Fill price">
+        <label><input type="radio" name="execution" value="open" checked><span>Next day’s open</span></label>
+        <label><input type="radio" name="execution" value="close"><span>Next day’s close</span></label>
+      </div>
+      <p class="hint">Signals use the close; orders fill on the following trading day.</p>
+    </fieldset>
+
+    <fieldset class="field-group">
+      <legend>Strategy sleeves</legend>
+      <div id="btSleeves" class="checks"></div>
+    </fieldset>
+
+    <fieldset class="field-group">
+      <legend>Risk overlays</legend>
+      <div id="btOverlays" class="checks"></div>
+    </fieldset>
+
+    <details class="field-group more">
+      <summary>Taxes, fixed costs and leverage</summary>
+      <label class="check"><input type="checkbox" id="btTaxes"><span><b>Pay US taxes yearly</b><small>Realised gains and dividends are taxed with FIFO lots and wash-sale rules.</small></span></label>
+      <div class="three-col" id="btTaxRates">
+        <label>Short-term <span class="pct-input"><input type="number" id="btTaxST" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
+        <label>Long-term <span class="pct-input"><input type="number" id="btTaxLT" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
+        <label>Dividends <span class="pct-input"><input type="number" id="btTaxDiv" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
+      </div>
+      <div class="two-col">
+        <label>Monthly fixed costs <span class="money-input small"><span aria-hidden="true">$</span><input type="number" id="btFixed" min="0" step="1" aria-describedby="btFixedHint"></span></label>
+        <label>Dividend withholding <span class="pct-input"><input type="number" id="btWithhold" min="0" max="50" step="1"><span aria-hidden="true">%</span></span></label>
+      </div>
+      <p class="hint" id="btFixedHint">Data feeds, a VPS, the electricity for your PC. Withholding applies if you aren’t a US tax resident.</p>
+      <label>Maximum leverage <input type="number" id="btLev" min="1" max="2" step="0.05"></label>
+      <p class="hint">1.0 means no borrowing. Above 1, margin interest is charged at the broker’s rate.</p>
+    </details>
+
+    <div class="form-actions">
+      <button type="submit" class="btn primary" id="btRun">Run backtest</button>
+      <button type="button" class="btn ghost" id="btReset">Reset to defaults</button>
+    </div>
+    <p class="form-error" id="btFormError" role="alert" hidden></p>
+  </form>
+
+  <div class="results" id="btResults" aria-live="polite">
+    <div class="state" id="btState"></div>
+    <div id="btBody" hidden></div>
+  </div>
+</section>
+
+<!-- ============================== CAPITAL SWEEP ============================== -->
+<section role="tabpanel" id="view-sweep" aria-labelledby="tab-sweep" class="view" hidden>
+  <div class="narrow">
+    <h2>Does the starting sum change the result?</h2>
+    <p class="lede">Small accounts pay more, proportionally. Whole shares can’t match the target weights, orders below the broker’s minimum get skipped, and fixed monthly costs eat a bigger slice. This runs the same backtest at each starting sum so you can see where that stops mattering.</p>
+    <form id="swForm" class="sweep-form" novalidate>
+      <fieldset>
+        <legend>Starting sums to compare</legend>
+        <ul class="chip-list" id="swChips" aria-label="Starting sums"></ul>
+        <div class="add-row">
+          <label class="sr-only" for="swAdd">Add a starting sum in dollars</label>
+          <span class="money-input small"><span aria-hidden="true">$</span><input type="number" id="swAdd" min="100" step="100" placeholder="50000"></span>
+          <button type="button" class="btn ghost" id="swAddBtn">Add</button>
+        </div>
+      </fieldset>
+      <p class="hint" id="swUsing"></p>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="swRun">Compare starting sums</button>
+      </div>
+      <p class="form-error" id="swFormError" role="alert" hidden></p>
+    </form>
+  </div>
+  <div class="results wide" id="swResults" aria-live="polite">
+    <div class="state" id="swState"></div>
+    <div id="swBody" hidden></div>
+  </div>
+</section>
+
+<!-- ============================== PAPER ============================== -->
+<section role="tabpanel" id="view-paper" aria-labelledby="tab-paper" class="view" hidden>
+  <div class="paper-head">
+    <div>
+      <h2>Paper trading</h2>
+      <p class="lede">Each session follows the strategy in today’s market with pretend money. Orders are worked out after each close and filled at the real next-day opening prices, with the same costs as the backtest.</p>
+    </div>
+    <div class="paper-actions">
+      <p class="muted small" id="paperUpdated" aria-live="polite"></p>
+      <button type="button" class="btn primary" id="paperNewBtn" aria-expanded="false" aria-controls="paperNew">New session</button>
+    </div>
+  </div>
+
+  <form id="paperNew" class="paper-new" hidden novalidate>
+    <h3>Start a paper session</h3>
+    <div class="paper-new-grid">
+      <label>Name <input type="text" id="pnName" maxlength="40" placeholder="e.g. 5k on Alpaca" required></label>
+      <fieldset class="field-group bare">
+        <legend>Starting sum</legend>
+        <div class="money-input"><span aria-hidden="true">$</span><input type="number" id="pnCapital" min="100" step="100" aria-label="Starting sum in US dollars" required></div>
+        <div class="quick-picks" id="pnPicks" role="group" aria-label="Quick picks"></div>
+      </fieldset>
+      <label>Broker cost preset <select id="pnBroker"></select></label>
+    </div>
+    <details class="field-group more">
+      <summary>Sleeves and overlays</summary>
+      <div class="two-col top">
+        <div><p class="sublabel">Strategy sleeves</p><div id="pnSleeves" class="checks"></div></div>
+        <div><p class="sublabel">Risk overlays</p><div id="pnOverlays" class="checks"></div></div>
+      </div>
+    </details>
+    <div class="form-actions">
+      <button type="submit" class="btn primary" id="pnSubmit">Start session</button>
+      <button type="button" class="btn ghost" id="pnCancel">Cancel</button>
+    </div>
+    <p class="form-error" id="pnError" role="alert" hidden></p>
+  </form>
+
+  <div id="paperList" class="paper-list"></div>
+  <div id="paperDetail" class="paper-detail" aria-live="polite"></div>
+</section>
+
+<!-- ============================== RESEARCH ============================== -->
+<section role="tabpanel" id="view-research" aria-labelledby="tab-research" class="view" hidden>
+  <div class="narrow" id="researchBody"></div>
+</section>
+
+</main>
+
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h3 id="confirmTitle">Delete session?</h3>
+    <p id="confirmText"></p>
+    <div class="form-actions">
+      <button value="confirm" class="btn danger" id="confirmOk">Delete session</button>
+      <button value="cancel" class="btn ghost" autofocus>Keep it</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="tooltip" id="tooltip" role="status" aria-live="off" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

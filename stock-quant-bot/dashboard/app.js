@@ -1,0 +1,1306 @@
+// qbot control room: vanilla ES module, no build step.
+// All data is inserted with textContent (never innerHTML), since tickers, names and messages come from the API.
+import { lineChart, columnChart, forestSVG, sparkline, parseDay, hideTooltip } from "./charts.js";
+
+// ============================================================ helpers
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/** h("div", {class:"x", onclick}, "text", child, [children]) */
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "dataset") Object.assign(el.dataset, v);
+      else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+      else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+      else if (v === true) el.setAttribute(k, "");
+      else el.setAttribute(k, v);
+    }
+  }
+  append(el, children);
+  return el;
+}
+function append(el, children) {
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+const MINUS = "\u2212";
+const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const isNum = (v) => typeof v === "number" && isFinite(v);
+const sign = (v, s) => (v < 0 ? MINUS + s : s);
+
+const fmt = {
+  money(v, opts = {}) {
+    if (!isNum(v)) return "n/a";
+    const a = Math.abs(v);
+    const s = a < 100 && !opts.noCents ? nf2.format(a) : nf0.format(a);
+    return (v < 0 ? MINUS : opts.signed && v > 0 ? "+" : "") + "$" + s;
+  },
+  moneyCompact(v) {
+    if (!isNum(v)) return "n/a";
+    const a = Math.abs(v);
+    let s;
+    if (a >= 1e9) s = (a / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, "") + "B";
+    else if (a >= 1e6) s = (a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+    else if (a >= 1e4) s = (a / 1e3).toFixed(0) + "K";
+    else if (a >= 1e3) s = (a / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+    else s = nf0.format(a);
+    return sign(v, "$" + s);
+  },
+  pct(v, d = 1, opts = {}) {
+    if (!isNum(v)) return "n/a";
+    const s = Math.abs(v * 100).toFixed(d) + "%";
+    return v < 0 && Math.abs(v * 100).toFixed(d) !== (0).toFixed(d) ? MINUS + s : opts.signed && v > 0 ? "+" + s : s;
+  },
+  // probabilities near 0 or 1 keep a decimal so 0.997 never reads as a certain 100%
+  prob(v) { return !isNum(v) ? "n/a" : fmt.pct(v, v > 0.99 || v < 0.01 ? 1 : 0); },
+  num(v, d = 2) { return isNum(v) ? sign(v, Math.abs(v).toFixed(d)) : "n/a"; },
+  int(v) { return isNum(v) ? sign(v, nf0.format(Math.abs(v))) : "n/a"; },
+  shares(v) {
+    if (!isNum(v)) return "n/a";
+    const a = Math.abs(v);
+    return Number.isInteger(a) ? nf0.format(a) : a.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  },
+  day(s) {
+    if (!s) return "n/a";
+    const ms = parseDay(String(s).slice(0, 10));
+    return isNaN(ms) ? String(s) : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(ms);
+  },
+  etDateTime(s, opts = { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) {
+    const ms = Date.parse(s);
+    return isNaN(ms) ? "n/a" : new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...opts }).format(ms);
+  },
+  duration(ms) {
+    if (!isNum(ms)) return "";
+    const m = Math.max(0, Math.round(ms / 60000));
+    const d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
+    if (d) return `${d}d ${hh}h`;
+    if (hh) return `${hh}h ${mm}m`;
+    return `${mm}m`;
+  },
+  ago(ms) {
+    if (!isNum(ms)) return "n/a";
+    const s = Math.round(ms / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.round(s / 60)} min ago`;
+    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+    return `${Math.round(s / 86400)} days ago`;
+  },
+};
+const maxDD = (v) => (isNum(v) ? -Math.abs(v) : v); // drawdowns may arrive signed either way
+
+class ApiError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+async function api(path, { method = "GET", body } = {}) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method, headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined, cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Can’t reach the qbot server. Check that it’s still running on this PC, then try again.", 0);
+  }
+  let data = null;
+  const text = await res.text();
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) {
+    let msg = data && (data.detail || data.error || data.message);
+    if (Array.isArray(msg)) msg = msg.map((d) => (d.loc ? `${d.loc.slice(1).join(".")}: ${d.msg}` : d.msg || JSON.stringify(d))).join("; ");
+    throw new ApiError(msg ? String(msg) : `The server answered ${res.status} for ${path}.`, res.status);
+  }
+  return data;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+
+// ============================================================ labels
+const METRICS = {
+  final_equity: ["Final equity", (v) => fmt.money(v)],
+  total_return: ["Total return", (v) => fmt.pct(v, Math.abs(v) < 0.1 ? 2 : 1, { signed: true })],
+  cagr: ["Yearly return (CAGR)", (v) => fmt.pct(v, 1)],
+  vol: ["Volatility per year", (v) => fmt.pct(v, 1)],
+  sharpe: ["Sharpe ratio", (v) => fmt.num(v)],
+  sortino: ["Sortino ratio", (v) => fmt.num(v)],
+  max_drawdown: ["Worst drop from a peak", (v) => fmt.pct(maxDD(v), 1)],
+  max_dd_days: ["Longest stretch below a peak", (v) => (isNum(v) ? `${nf0.format(v)} days` : "n/a")],
+  calmar: ["Calmar ratio", (v) => fmt.num(v)],
+  ulcer: ["Ulcer index", (v) => fmt.pct(v, 1)],
+  turnover_annual: ["Turnover per year", (v) => (isNum(v) ? `${v.toFixed(1)}×` : "n/a")],
+  cost_drag_annual: ["Cost drag per year", (v) => fmt.pct(v, 2)],
+  hit_rate: ["Days with a gain", (v) => fmt.pct(v, 1)],
+  exposure: ["Average share invested", (v) => fmt.pct(v, 0)],
+  beta: ["Beta to SPY", (v) => fmt.num(v)],
+  alpha_annual: ["Alpha per year", (v) => fmt.pct(v, 1)],
+  alpha_t: ["Alpha t-statistic", (v) => fmt.num(v)],
+  psr: ["Probabilistic Sharpe (PSR)", (v) => fmt.prob(v)],
+  dsr: ["Deflated Sharpe (DSR)", (v) => fmt.prob(v)],
+  benchmark_return: ["SPY over the same days", (v) => fmt.pct(v, Math.abs(v) < 0.1 ? 2 : 1, { signed: true })],
+  days_live: ["Trading days so far", (v) => fmt.int(v)],
+  trades: ["Trades", (v) => fmt.int(v)],
+};
+const COSTS = {
+  commission: ["Commissions", "What the broker charges per order."],
+  sec_fee: ["SEC fee", "Section 31 fee on the value of every sale."],
+  finra_taf: ["FINRA trading activity fee", "Per share sold, capped per trade."],
+  cat_fee: ["CAT fee", "Consolidated audit trail fee per share."],
+  spread: ["Bid-ask spread", "Half the gap between bid and ask, paid on every fill."],
+  impact: ["Market impact", "How much our own orders move the price."],
+  margin_interest: ["Margin interest", "Interest on borrowed money above 1× leverage."],
+  borrow_fee: ["Stock borrow fees", "Cost of borrowing shares to sell short."],
+  fixed_fees: ["Fixed monthly costs", "Data, hosting and other bills you entered."],
+  dividend_withholding: ["Dividend withholding", "Tax held back from dividends for non-US residents."],
+  taxes: ["Income and capital-gains tax", "Yearly tax on realised gains and dividends."],
+};
+const INCOME = {
+  dividends: ["Dividends received", "Paid by the holdings and reinvested."],
+  cash_interest: ["Interest on idle cash", "What the broker pays on uninvested cash."],
+};
+const COST_META_KEYS = new Set(["total_costs", "costs_pct_of_capital", "unrealized_gain", "deferred_tax_estimate", "wash_sale_disallowed", "benchmark_total_costs"]);
+const humanize = (k) => k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+// ============================================================ state
+const state = {
+  meta: null,
+  status: null,
+  clockOffset: 0,
+  bt: { running: false, result: null, charts: [] },
+  sw: { running: false, capitals: [1000, 5000, 10000, 25000, 100000, 1000000] },
+  paper: { list: [], selected: null, detail: null, charts: [], timer: null, showAllTrades: false },
+};
+const brokerName = (id) => state.meta?.brokers?.find((b) => b.id === id)?.name || id || "n/a";
+const sleeveName = (id) => state.meta?.sleeves?.find((s) => s.id === id)?.name || humanize(id);
+const overlayName = (id) => state.meta?.overlays?.find((s) => s.id === id)?.name || humanize(id);
+
+// ============================================================ theme
+function initTheme() {
+  const btn = $("#themeToggle");
+  const saved = localStorage.getItem("qbot-theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+  const isDark = () => document.documentElement.dataset.theme === "dark" ||
+    (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  const sync = () => {
+    const dark = isDark();
+    btn.setAttribute("aria-pressed", String(dark));
+    $("#themeLabel").textContent = dark ? "Light" : "Dark";
+    btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  };
+  btn.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("qbot-theme", next);
+    sync();
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  sync();
+}
+
+// ============================================================ tabs
+const VIEWS = ["backtest", "sweep", "paper", "research"];
+function initTabs() {
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const select = (view, focus = false) => {
+    if (!VIEWS.includes(view)) view = "backtest";
+    for (const t of tabs) {
+      const on = t.dataset.view === view;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      $("#" + t.getAttribute("aria-controls")).hidden = !on;
+      if (on && focus) t.focus();
+    }
+    hideTooltip();
+    if (location.hash.slice(1).split("/")[0] !== view) history.replaceState(null, "", "#" + view);
+    onViewShown(view);
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t.dataset.view));
+    t.addEventListener("keydown", (e) => {
+      let j = null;
+      if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") j = 0;
+      else if (e.key === "End") j = tabs.length - 1;
+      if (j != null) { e.preventDefault(); select(tabs[j].dataset.view, true); }
+    });
+  });
+  window.addEventListener("hashchange", () => select(location.hash.slice(1).split("/")[0]));
+  select(location.hash.slice(1).split("/")[0] || "backtest");
+}
+const loaded = { research: false, paper: false };
+function onViewShown(view) {
+  if (view === "research" && !loaded.research) { loaded.research = true; loadResearch(); }
+  if (view === "paper") { loaded.paper = true; refreshPaper(); }
+  if (view === "sweep") updateSweepUsing();
+}
+
+// ============================================================ status strip
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    state.status = s;
+    const now = Date.parse(s.now_et);
+    state.clockOffset = isNaN(now) ? 0 : now - Date.now();
+    renderStatus();
+  } catch (e) {
+    state.status = null;
+    renderStatus(e.message);
+  }
+}
+function cell(label, ...value) { return h("div", { class: "status-cell" }, h("dt", null, label), h("dd", null, ...value)); }
+function renderStatus(error) {
+  const list = $("#statusList");
+  const msgs = $("#statusMessages");
+  const s = state.status;
+  if (!s) {
+    list.replaceChildren(cell("Server", h("span", { class: "state-bad" }, h("span", { class: "dot", "aria-hidden": "true" }), "Not reachable")));
+    msgs.replaceChildren(h("p", { class: "msg warning" }, h("span", { class: "msg-icon", "aria-hidden": "true" }, "!"), h("span", null, error || "No status yet.")));
+    msgs.hidden = false;
+    return;
+  }
+  const nowMs = Date.now() + state.clockOffset;
+  const open = !!s.market_open;
+  const nextLabel = open ? "Closes" : "Next open";
+  const nextTs = open ? s.next_close : s.next_open;
+  const nextMs = Date.parse(nextTs);
+  const refreshMs = Date.parse(s.last_data_refresh);
+  list.replaceChildren(
+    cell("Market", h("span", { class: open ? "state-open" : "state-closed" }, h("span", { class: "dot" + (open ? " on" : ""), "aria-hidden": "true" }), h("span", { class: "label" }, open ? "Open" : "Closed"))),
+    cell("New York", h("span", { id: "nyClock" }, fmt.etDateTime(new Date(nowMs).toISOString(), { hour: "numeric", minute: "2-digit", second: "2-digit" }))),
+    cell(nextLabel, isNaN(nextMs) ? "n/a" : `${fmt.etDateTime(nextTs, open ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" })}, in ${fmt.duration(nextMs - nowMs)}`),
+    cell("Prices refreshed", h("span", { title: s.last_data_refresh || "" }, isNaN(refreshMs) ? "n/a" : fmt.ago(nowMs - refreshMs))),
+    cell("Last signal", s.last_signal_date ? fmt.day(s.last_signal_date) : "None yet"),
+    cell("Runner", s.runner_alive
+      ? h("span", { class: "state-open" }, h("span", { class: "dot on", "aria-hidden": "true" }), h("span", { class: "label" }, "Running"))
+      : h("span", { class: "state-bad" }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "label" }, "Stopped"))),
+  );
+  const items = (s.messages || []).map((m) => (typeof m === "string" ? { level: "info", text: m } : m));
+  if (!s.runner_alive) items.unshift({ level: "warning", text: "The runner isn’t running, so paper sessions won’t trade or update. Start it again on the PC that hosts the bot." });
+  msgs.replaceChildren(...items.map((m) => {
+    const lvl = ["warning", "error"].includes(m.level) ? m.level : "info";
+    return h("p", { class: `msg ${lvl}` }, h("span", { class: "msg-icon", "aria-hidden": "true" }, lvl === "info" ? "i" : "!"),
+      h("span", null, h("span", { class: "sr-only" }, lvl === "info" ? "Note: " : "Warning: "), m.text || m.message || JSON.stringify(m)));
+  }));
+  msgs.hidden = items.length === 0;
+}
+function tickClock() {
+  const el = $("#nyClock");
+  if (el) el.textContent = fmt.etDateTime(new Date(Date.now() + state.clockOffset).toISOString(), { hour: "numeric", minute: "2-digit", second: "2-digit" });
+}
+
+// ============================================================ backtest form
+const PICKS = [1000, 5000, 10000, 25000, 100000];
+function buildPicks(container, input) {
+  const sync = () => container.querySelectorAll(".pick").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.v === +input.value)));
+  container.replaceChildren(...PICKS.map((v) => h("button", {
+    type: "button", class: "pick", "data-v": v, "aria-pressed": "false",
+    onclick: () => { input.value = v; input.dispatchEvent(new Event("input", { bubbles: true })); sync(); },
+  }, fmt.moneyCompact(v))));
+  input.addEventListener("input", sync);
+  sync();
+  return sync;
+}
+function buildChecks(container, items, values, prefix) {
+  container.replaceChildren(...(items || []).map((it) => h("label", { class: "check" },
+    h("input", { type: "checkbox", id: `${prefix}-${it.id}`, "data-id": it.id, checked: values?.[it.id] ?? it.default_on }),
+    h("span", null, h("b", null, it.name), it.description ? h("small", null, it.description) : null))));
+}
+function readChecks(container) {
+  const out = {};
+  container.querySelectorAll("input[type=checkbox]").forEach((c) => { out[c.dataset.id] = c.checked; });
+  return out;
+}
+const pctIn = (v) => (isNum(v) ? +(v * 100).toFixed(2) : "");
+const pctOut = (s) => (s === "" || s == null ? 0 : +s / 100);
+let syncBtPicks = () => {};
+
+function fillBacktestForm(req) {
+  const m = state.meta;
+  $("#btCapital").value = req.capital ?? 10000;
+  $("#btStart").value = req.start || "";
+  $("#btEnd").value = req.end || "";
+  $("#btBroker").value = req.broker || m.brokers[0]?.id;
+  for (const r of document.querySelectorAll('#btForm input[name="execution"]')) r.checked = r.value === (req.execution || "open");
+  buildChecks($("#btSleeves"), m.sleeves, req.sleeves, "bt-sleeve");
+  buildChecks($("#btOverlays"), m.overlays, req.overlays, "bt-overlay");
+  const tx = req.taxes || {};
+  $("#btTaxes").checked = !!tx.enabled;
+  $("#btTaxST").value = pctIn(tx.short_term_rate);
+  $("#btTaxLT").value = pctIn(tx.long_term_rate);
+  $("#btTaxDiv").value = pctIn(tx.dividend_rate);
+  $("#btFixed").value = req.monthly_fixed ?? 0;
+  $("#btWithhold").value = pctIn(req.dividend_withholding ?? 0);
+  $("#btLev").value = req.max_leverage ?? 1;
+  syncTaxFields();
+  syncBtPicks();
+}
+function syncTaxFields() {
+  const on = $("#btTaxes").checked;
+  $("#btTaxRates").querySelectorAll("input").forEach((i) => { i.disabled = !on; });
+}
+function readBacktestForm() {
+  const f = $("#btForm");
+  const errs = [];
+  const capital = +$("#btCapital").value;
+  $("#btCapital").removeAttribute("aria-invalid");
+  if (!isNum(capital) || capital < 100) { errs.push("Enter a starting sum of at least $100."); $("#btCapital").setAttribute("aria-invalid", "true"); }
+  const start = $("#btStart").value || null, end = $("#btEnd").value || null;
+  if (start && end && start >= end) errs.push("The “From” date needs to be before the “To” date.");
+  const lev = +$("#btLev").value || 1;
+  if (lev < 1) errs.push("Maximum leverage can’t be below 1.0 (1.0 means no borrowing).");
+  const sleeves = readChecks($("#btSleeves"));
+  if (!Object.values(sleeves).some(Boolean)) errs.push("Turn on at least one strategy sleeve.");
+  const req = {
+    capital, start, end,
+    broker: $("#btBroker").value,
+    execution: f.querySelector('input[name="execution"]:checked')?.value || "open",
+    taxes: {
+      enabled: $("#btTaxes").checked,
+      short_term_rate: pctOut($("#btTaxST").value),
+      long_term_rate: pctOut($("#btTaxLT").value),
+      dividend_rate: pctOut($("#btTaxDiv").value),
+    },
+    monthly_fixed: +$("#btFixed").value || 0,
+    dividend_withholding: pctOut($("#btWithhold").value),
+    sleeves,
+    overlays: readChecks($("#btOverlays")),
+    max_leverage: lev,
+  };
+  return { req, errs };
+}
+
+function initBacktestForm() {
+  const m = state.meta;
+  $("#btBroker").replaceChildren(...m.brokers.map((b) => h("option", { value: b.id }, b.name)));
+  syncBtPicks = buildPicks($("#btPicks"), $("#btCapital"));
+  if (m.data) {
+    $("#btStart").min = $("#btEnd").min = m.data.first_date;
+    $("#btStart").max = $("#btEnd").max = m.data.last_date;
+    $("#btDataRange").textContent = `Price data runs from ${fmt.day(m.data.first_date)} to ${fmt.day(m.data.last_date)} (${nf0.format(m.data.n_stocks || 0)} stocks, ${nf0.format(m.data.n_etfs || 0)} ETFs). Leave “To” empty to run to the latest data.`;
+  }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("qbot-bt-request") || "null"); } catch { saved = null; }
+  fillBacktestForm({ ...m.defaults, ...(saved || {}) });
+  $("#btTaxes").addEventListener("change", syncTaxFields);
+  $("#btReset").addEventListener("click", () => {
+    localStorage.removeItem("qbot-bt-request");
+    fillBacktestForm(m.defaults);
+    toast("Settings reset to the pre-registered defaults.");
+  });
+  $("#btForm").addEventListener("submit", (e) => { e.preventDefault(); runBacktest(); });
+  $("#btForm").addEventListener("change", updateSweepUsing);
+  renderBtState("empty");
+}
+
+// ============================================================ jobs
+async function runJob(kind, body, onProgress) {
+  const post = kind === "sweep" ? "/api/capital-sweep" : "/api/backtest";
+  const { job_id: id } = await api(post, { method: "POST", body });
+  if (!id) throw new ApiError("The server didn’t return a job id.", 500);
+  // The sweep shares the backtest job store on some servers; try the specific route first.
+  const routes = kind === "sweep" ? [`/api/capital-sweep/${id}`, `/api/backtest/${id}`, `/api/jobs/${id}`] : [`/api/backtest/${id}`];
+  let r = 0, wait = 600;
+  const t0 = Date.now();
+  for (;;) {
+    let job;
+    try {
+      job = await api(routes[r]);
+    } catch (e) {
+      if (e.status === 404 && r < routes.length - 1) { r++; continue; }
+      throw e;
+    }
+    if (job.status === "done") return job.result;
+    if (job.status === "error") throw new ApiError(job.error || "The run stopped with an error, without a message.", 500);
+    onProgress(job.progress ?? null, Date.now() - t0, job.message || job.stage || null);
+    await sleep(wait);
+    wait = Math.min(2000, wait * 1.25);
+  }
+}
+
+function stateBox({ title, body = [], tone, extra }) {
+  return h("div", { class: "state-box" + (tone ? " " + tone : "") }, h("h3", null, title), ...body.map((p) => h("p", null, p)), extra || null);
+}
+function progressBlock(p, elapsed, label) {
+  const pct = isNum(p) ? Math.round(p * 100) : null;
+  return h("div", { class: "progress" },
+    h("div", { class: "progress-track", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct ?? undefined, "aria-label": label },
+      h("div", { class: "progress-fill", style: { width: `${pct ?? 8}%` } })),
+    h("div", { class: "progress-label" }, h("span", null, pct != null ? `${pct}% done` : "Working…"), h("span", null, `${Math.round(elapsed / 1000)} s`)));
+}
+
+function renderBtState(kind, info = {}) {
+  const st = $("#btState");
+  if (kind === "empty") {
+    st.replaceChildren(stateBox({
+      title: "No backtest yet",
+      body: [
+        "Pick a starting sum and the settings on the left, then press Run backtest. The defaults are the configuration chosen from the research before any backtest was run.",
+        "Every result shows its uncertainty and costs next to its returns, and SPY over the same dates for comparison.",
+      ],
+    }));
+  } else if (kind === "running") {
+    st.replaceChildren(stateBox({
+      title: "Running the backtest",
+      body: [info.stage ? `Now: ${info.stage}.` : "Replaying every trading day with share-level fills, fees and dividends. Long periods take a minute or two."],
+      extra: progressBlock(info.progress, info.elapsed || 0, "Backtest progress"),
+    }));
+  } else if (kind === "error") {
+    st.replaceChildren(stateBox({
+      title: "The backtest didn’t finish", tone: "error",
+      body: [info.message, "Change the settings if the message points at one, then run it again."],
+      extra: h("button", { class: "btn ghost", type: "button", onclick: runBacktest }, "Run backtest again"),
+    }));
+  } else st.replaceChildren();
+}
+
+async function runBacktest() {
+  if (state.bt.running) return;
+  const { req, errs } = readBacktestForm();
+  const errEl = $("#btFormError");
+  if (errs.length) { errEl.textContent = errs.join(" "); errEl.hidden = false; return; }
+  errEl.hidden = true;
+  localStorage.setItem("qbot-bt-request", JSON.stringify(req));
+  state.bt.running = true;
+  const btn = $("#btRun");
+  btn.disabled = true;
+  btn.textContent = "Running…";
+  const body = $("#btBody");
+  if (!body.hidden) body.classList.add("holding"); // keep the previous render, dimmed
+  renderBtState("running", { progress: 0, elapsed: 0 });
+  if (matchMedia("(max-width: 880px)").matches) $("#btResults").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  try {
+    const result = await runJob("backtest", req, (progress, elapsed, stage) => renderBtState("running", { progress, elapsed, stage }));
+    state.bt.result = result;
+    renderBtState("none");
+    renderBacktest(result);
+  } catch (e) {
+    renderBtState("error", { message: e.message });
+  } finally {
+    state.bt.running = false;
+    btn.disabled = false;
+    btn.textContent = "Run backtest";
+    body.classList.remove("holding");
+  }
+}
+
+// ============================================================ backtest results
+function section(title, desc, ...content) {
+  return h("section", { class: "sheet-section" },
+    h("div", { class: "section-head" }, h("div", null, h("h3", null, title), desc ? h("p", null, desc) : null)), ...content);
+}
+function sectionWithTools(title, desc, tools, ...content) {
+  return h("section", { class: "sheet-section" },
+    h("div", { class: "section-head" }, h("div", null, h("h3", null, title), desc ? h("p", null, desc) : null), h("div", { class: "section-tools" }, ...tools)), ...content);
+}
+function legend(items) {
+  return h("div", { class: "chart-legend" }, ...items.map((it) => h("span", null,
+    h("span", { class: it.rect ? "legend-rect" : "key-swatch", style: { background: it.color } }), it.name)));
+}
+
+/** A "Show as table" toggle that builds its table lazily. */
+function tableToggle(build, label = "Show as table") {
+  const holder = h("div", { class: "chart-table", hidden: true });
+  const btn = h("button", { type: "button", class: "btn link table-toggle", "aria-expanded": "false" }, label);
+  btn.addEventListener("click", () => {
+    const open = holder.hidden;
+    if (open && !holder.firstChild) holder.appendChild(build());
+    holder.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? "Hide table" : label;
+  });
+  return [btn, holder];
+}
+
+/** Generic ledger table. cols: [{key, label, align:'r', fmt:(v,row)=>string|Node, cls}] */
+function table(cols, rows, { caption, cls = "", scroll = false, totalRow } = {}) {
+  const t = h("table", { class: cls },
+    caption ? h("caption", null, caption) : null,
+    h("thead", null, h("tr", null, ...cols.map((c) => h("th", { scope: "col", class: [c.align === "r" ? "r" : "", c.hideSm ? "hide-sm" : ""].join(" ").trim() || null }, c.label)))),
+    h("tbody", null, ...rows.map((r) => h("tr", { class: r.__cls || null }, ...cols.map((c) => {
+      const v = c.fmt ? c.fmt(r[c.key], r) : r[c.key];
+      return h("td", { class: [c.align === "r" ? "r" : "", c.hideSm ? "hide-sm" : "", c.cls ? (typeof c.cls === "function" ? c.cls(r) : c.cls) : ""].join(" ").trim() || null }, v ?? "");
+    }))), totalRow || null));
+  return h("div", { class: "table-wrap" + (scroll ? " scroll" : ""), tabindex: scroll ? 0 : null, role: scroll ? "region" : null, "aria-label": scroll ? caption || "Table" : null }, t);
+}
+
+/** Generic columns for an array of objects whose keys we may not know (pending orders, etc.). */
+// The server's JSON keys arrive sorted alphabetically; show the familiar ones first.
+const COL_ORDER = ["date", "ticker", "side", "shares", "qty", "price", "est_price", "value", "notional", "est_notional", "weight", "when", "reason"];
+function autoCols(rows) {
+  const keys = [];
+  for (const r of rows) for (const k of Object.keys(r)) if (!keys.includes(k)) keys.push(k);
+  const rank = (k) => (COL_ORDER.includes(k) ? COL_ORDER.indexOf(k) : COL_ORDER.length);
+  keys.sort((a, b) => rank(a) - rank(b));
+  return keys.map((k) => {
+    const sample = rows.find((r) => r[k] != null)?.[k];
+    const numeric = typeof sample === "number";
+    const money = /price|value|notional|equity|capital|cost|fee|commission|slippage|amount/i.test(k);
+    const pctK = /weight|pct|return|share_of/i.test(k);
+    return {
+      key: k, label: humanize(k), align: numeric ? "r" : null,
+      fmt: (v) => (v == null ? "" : !numeric ? (k === "side" ? humanize(String(v)) : /date|created/.test(k) ? fmt.day(v) : String(v))
+        : k === "shares" || k === "qty" ? fmt.shares(v) : money ? fmt.money(v) : pctK ? fmt.pct(v, 1) : String(+v.toFixed(4))),
+    };
+  });
+}
+
+function destroyCharts(list) { list.forEach((c) => c.destroy()); list.length = 0; }
+
+function renderBacktest(res) {
+  const body = $("#btBody");
+  destroyCharts(state.bt.charts);
+  const m = res.metrics || {}, b = res.benchmark_metrics || {}, s = res.series || {}, req = res.request || {};
+  const cap = req.capital ?? s.equity?.[0];
+  const dates = s.dates || [];
+  const sheet = h("div", { class: "sheet" });
+
+  // ---- 1. verdict in plain words
+  const costs = res.costs || {};
+  const years = dates.length > 1 ? (parseDay(dates[dates.length - 1]) - parseDay(dates[0])) / (365.25 * 864e5) : null;
+  const live = m.expected_live_sharpe || {};
+  const v1 = `Starting with ${fmt.money(cap)} on ${fmt.day(dates[0])}, the strategy ended at ${fmt.money(m.final_equity)} on ${fmt.day(dates[dates.length - 1])}, a yearly return of ${fmt.pct(m.cagr)}. Holding SPY instead would have ended at ${fmt.money(b.final_equity)} (${fmt.pct(b.cagr)} a year).`;
+  const v2 = `Along the way it paid ${fmt.money(costs.total_costs)} in trading costs${req.taxes?.enabled ? " and taxes" : ""}, ${fmt.pct(costs.costs_pct_of_capital, 1)} of the starting sum or about ${fmt.pct(m.cost_drag_annual, 2)} a year. Its worst drop was ${fmt.pct(Math.abs(m.max_drawdown ?? NaN), 1)}, against ${fmt.pct(Math.abs(b.max_drawdown ?? NaN), 1)} for SPY.`;
+  const v3 = isNum(live.realistic)
+    ? `Don’t expect the backtest Sharpe ratio of ${fmt.num(m.sharpe)} live. After allowing for the configurations tried and the usual decay of published effects, a realistic estimate is ${fmt.num(live.realistic)}${isNum(live.pessimistic) ? ` and a cautious one ${fmt.num(live.pessimistic)}` : ""}.`
+    : null;
+  const metaBits = [
+    `Broker preset: ${brokerName(req.broker)}`,
+    `Fills: next day’s ${req.execution === "close" ? "close" : "open"}`,
+    `Sleeves: ${Object.entries(req.sleeves || {}).filter(([, on]) => on).map(([k]) => sleeveName(k)).join(", ") || "none"}`,
+    `Overlays: ${Object.entries(req.overlays || {}).filter(([, on]) => on).map(([k]) => overlayName(k)).join(", ") || "none"}`,
+    req.taxes?.enabled ? `Taxes on (${fmt.pct(req.taxes.short_term_rate, 1)} short-term)` : "Taxes off",
+    years ? `${years.toFixed(1)} years` : null,
+  ].filter(Boolean);
+  sheet.appendChild(h("section", { class: "sheet-section" },
+    h("h2", { class: "sr-only" }, "Backtest result"),
+    h("p", { class: "verdict" }, v1),
+    h("p", { class: "verdict sub" }, v2),
+    v3 ? h("p", { class: "verdict sub" }, v3) : null,
+    h("div", { class: "run-meta" }, ...metaBits.map((t) => h("span", null, t)))));
+
+  // ---- 2. forest plot + strategy/SPY ledger
+  sheet.appendChild(section("How sure can we be?",
+    "Each row shows the backtest’s estimate, the range it could plausibly have been with different luck (bootstrap confidence interval), and SPY over the same dates.",
+    buildForest(m, b)));
+  sheet.appendChild(section("Every measure, strategy and SPY", "The full ledger behind the summary above. All figures are after costs.", buildStatLedger(m, b)));
+
+  // ---- 3. equity, drawdown, exposure
+  const xs = dates.map(parseDay);
+  const eqHost = h("div");
+  let log = localStorage.getItem("qbot-log") !== "0";
+  const logToggle = h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: log }), "Log scale");
+  const drawEq = () => {
+    state.bt.charts = state.bt.charts.filter((c) => c !== drawEq.chart);
+    drawEq.chart?.destroy();
+    drawEq.chart = lineChart(eqHost, {
+      x: xs, kind: "date", log, height: 340, endLabels: true, yFormat: (v) => fmt.money(v), tickFormat: fmt.moneyCompact,
+      refLines: isNum(cap) ? [{ y: cap, label: `Starting sum ${fmt.moneyCompact(cap)}` }] : [],
+      ariaLabel: `Account value from ${fmt.day(dates[0])} to ${fmt.day(dates[dates.length - 1])}, strategy against SPY. Use arrow keys to read values.`,
+      series: [
+        { name: "SPY", values: s.benchmark || [], color: "var(--bench)", width: 1.5 },
+        { name: "Strategy", values: s.equity || [], color: "var(--blue)", width: 2 },
+      ],
+    });
+    state.bt.charts.push(drawEq.chart);
+  };
+  logToggle.querySelector("input").addEventListener("change", (e) => { log = e.target.checked; localStorage.setItem("qbot-log", log ? "1" : "0"); drawEq(); });
+
+  // SPY drawdown computed from its curve so both can be compared on one axis
+  const bdd = [];
+  let peak = -Infinity;
+  for (const v of s.benchmark || []) { peak = Math.max(peak, v); bdd.push(v / peak - 1); }
+  const dd = (s.drawdown || []).map(maxDD);
+  const ddHost = h("div"), exHost = h("div");
+  const monthly = () => {
+    const rows = [];
+    for (let i = 0; i < dates.length; i++) {
+      if (i === dates.length - 1 || dates[i].slice(0, 7) !== dates[i + 1].slice(0, 7)) rows.push({ date: dates[i], eq: s.equity?.[i], bm: s.benchmark?.[i], dd: dd[i], bdd: bdd[i], ex: s.exposure?.[i] });
+    }
+    return table([
+      { key: "date", label: "Month end", fmt: (v) => fmt.day(v) },
+      { key: "eq", label: "Strategy", align: "r", fmt: (v) => fmt.money(v) },
+      { key: "bm", label: "SPY", align: "r", fmt: (v) => fmt.money(v) },
+      { key: "dd", label: "Strategy below peak", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "bdd", label: "SPY below peak", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "ex", label: "Invested", align: "r", fmt: (v) => fmt.pct(v, 0) },
+    ], rows.reverse(), { caption: "Account value at each month end, newest first", scroll: true });
+  };
+  sheet.appendChild(sectionWithTools("Growth of the account",
+    `${fmt.money(cap)} invested in the strategy and in SPY, after every cost. On a log scale equal distances mean equal percentage moves.`,
+    [logToggle],
+    legend([{ name: "Strategy", color: "var(--blue)" }, { name: "SPY (total return)", color: "var(--bench)" }]),
+    eqHost,
+    h("div", { class: "chart-stack", style: { marginTop: "1.5rem" } },
+      h("div", null, h("p", { class: "chart-caption" }, "Distance below the previous peak"), legend([{ name: "Strategy", color: "var(--blue)" }, { name: "SPY", color: "var(--bench)" }]), ddHost),
+      s.exposure?.length ? h("div", null, h("p", { class: "chart-caption" }, "Share of the account invested (the rest is cash)"), exHost) : null),
+    ...tableToggle(monthly)));
+
+  // ---- 4. costs
+  sheet.appendChild(costSection(costs, cap, m, req));
+
+  // ---- 5. annual returns
+  const annual = res.annual || [];
+  const anHost = h("div");
+  const worse = annual.filter((a) => isNum(a.strategy) && isNum(a.benchmark) && a.strategy < a.benchmark).length;
+  sheet.appendChild(section("Year by year",
+    annual.length ? `The strategy trailed SPY in ${worse} of ${annual.length} calendar years. Expect to spend many years behind the index; that is the price of smaller drops.` : null,
+    legend([{ name: "Strategy", color: "var(--blue)", rect: true }, { name: "SPY", color: "var(--bench)", rect: true }]),
+    anHost,
+    ...tableToggle(() => table([
+      { key: "year", label: "Year" },
+      { key: "strategy", label: "Strategy", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "benchmark", label: "SPY", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "diff", label: "Difference", align: "r", fmt: (_, r) => fmt.pct(r.strategy - r.benchmark, 1, { signed: true }) },
+    ], [...annual].reverse(), { caption: "Calendar-year returns after costs" }))));
+
+  // ---- 6. sleeves, positions, trades
+  sheet.appendChild(sleevesSection(res.sleeves || []));
+  sheet.appendChild(positionsSection(res.positions || [], "Holdings at the end of the backtest", `What the account held on ${fmt.day(dates[dates.length - 1])}.`));
+  sheet.appendChild(tradesSection(res.trades || [], "Most recent trades", "The last trades of the backtest with what each one cost. Slippage is the spread and impact paid on that fill."));
+
+  body.replaceChildren(sheet);
+  body.hidden = false;
+  // charts need to be in the DOM to measure
+  drawEq();
+  state.bt.charts.push(lineChart(ddHost, {
+    x: xs, kind: "date", height: 170, yFormat: (v) => fmt.pct(v, 1), tickFormat: (v) => fmt.pct(v, 0), includeZero: true,
+    ariaLabel: "Drawdown: distance below the previous peak, strategy against SPY.",
+    series: [
+      { name: "SPY", values: bdd, color: "var(--bench)", width: 1.5 },
+      { name: "Strategy", values: dd, color: "var(--blue)", width: 2, area: true, areaTo: 0 },
+    ],
+  }));
+  if (s.exposure?.length) state.bt.charts.push(lineChart(exHost, {
+    x: xs, kind: "date", height: 120, yFormat: (v) => fmt.pct(v, 0), includeZero: true, yMax: 1,
+    ariaLabel: "Share of the account invested over time.",
+    series: [{ name: "Invested", values: s.exposure, color: "var(--blue)", width: 1.5, area: true, areaTo: 0 }],
+  }));
+  if (annual.length) state.bt.charts.push(columnChart(anHost, {
+    categories: annual.map((a) => a.year), height: 250, yFormat: (v) => fmt.pct(v, 1), tickFormat: (v) => fmt.pct(v, 0),
+    ariaLabel: "Calendar-year returns, strategy against SPY. Use arrow keys to read each year.",
+    series: [
+      { name: "Strategy", values: annual.map((a) => a.strategy), color: "var(--blue)" },
+      { name: "SPY", values: annual.map((a) => a.benchmark), color: "var(--bench)" },
+    ],
+  }));
+  const forest = sheet.querySelector(".forest");
+  if (forest) { forest.classList.add("animate"); setTimeout(() => forest.classList.remove("animate"), 1600); }
+}
+
+function buildForest(m, b) {
+  const rows = [];
+  const wrap = h("div", null);
+  const forest = h("div", { class: "forest", role: "list" });
+  const pad = (lo, hi, frac = 0.12) => { const d = (hi - lo) || Math.abs(hi) || 1; return [lo - d * frac, hi + d * frac]; };
+  const finite = (...a) => a.flat().filter(isNum);
+
+  // CAGR
+  if (isNum(m.cagr)) {
+    const vals = finite(m.cagr, m.cagr_ci || [], b.cagr, 0);
+    rows.push({ name: "Yearly return", help: "CAGR after all costs", value: fmt.pct(m.cagr), sub: m.cagr_ci ? `${fmt.pct(m.cagr_ci[0])} to ${fmt.pct(m.cagr_ci[1])}` : null,
+      domain: pad(Math.min(...vals), Math.max(...vals)), est: m.cagr, ci: m.cagr_ci, bench: b.cagr, fmt: (v) => fmt.pct(v, 0), zero: true,
+      sr: `Yearly return ${fmt.pct(m.cagr)}, interval ${m.cagr_ci ? fmt.pct(m.cagr_ci[0]) + " to " + fmt.pct(m.cagr_ci[1]) : "not available"}, SPY ${fmt.pct(b.cagr)}.` });
+  }
+  // Sharpe and expected-live Sharpe share one scale so the haircut is visible
+  const live = m.expected_live_sharpe || {};
+  if (isNum(m.sharpe)) {
+    const vals = finite(m.sharpe, m.sharpe_ci || [], b.sharpe, live.realistic, live.pessimistic, 0);
+    const dom = pad(Math.min(...vals), Math.max(...vals));
+    rows.push({ name: "Sharpe ratio, backtest", help: "Return per unit of risk", value: fmt.num(m.sharpe), sub: m.sharpe_ci ? `${fmt.num(m.sharpe_ci[0])} to ${fmt.num(m.sharpe_ci[1])}` : null,
+      domain: dom, est: m.sharpe, ci: m.sharpe_ci, bench: b.sharpe, fmt: (v) => fmt.num(v, 1), zero: true,
+      sr: `Backtest Sharpe ${fmt.num(m.sharpe)}, interval ${m.sharpe_ci ? fmt.num(m.sharpe_ci[0]) + " to " + fmt.num(m.sharpe_ci[1]) : "not available"}, SPY ${fmt.num(b.sharpe)}.` });
+    if (isNum(live.realistic)) {
+      const lo = isNum(live.pessimistic) ? live.pessimistic : live.realistic;
+      rows.push({ name: "Sharpe ratio, expected live", help: "After overfitting and decay haircuts", value: fmt.num(live.realistic), sub: isNum(live.pessimistic) ? `cautious ${fmt.num(live.pessimistic)}` : null,
+        domain: dom, est: null, ci: [lo, live.realistic], live: [live.pessimistic, live.realistic], from: m.sharpe, bench: b.sharpe, fmt: (v) => fmt.num(v, 1), zero: true,
+        sr: `Expected live Sharpe: realistic ${fmt.num(live.realistic)}, cautious ${fmt.num(live.pessimistic)}.` });
+    }
+  }
+  // Max drawdown (drawn as a negative number)
+  if (isNum(m.max_drawdown)) {
+    const ci = m.maxdd_ci ? m.maxdd_ci.map(maxDD).sort((a, c) => a - c) : null;
+    const vals = finite(maxDD(m.max_drawdown), ci || [], maxDD(b.max_drawdown), 0);
+    rows.push({ name: "Worst drop", help: "Largest fall from a peak", value: fmt.pct(maxDD(m.max_drawdown), 1), sub: ci ? `${fmt.pct(ci[0], 0)} to ${fmt.pct(ci[1], 0)}` : null,
+      domain: [Math.min(...vals) * 1.12, 0], est: maxDD(m.max_drawdown), ci, bench: maxDD(b.max_drawdown), fmt: (v) => fmt.pct(v, 0),
+      sr: `Worst drop ${fmt.pct(maxDD(m.max_drawdown), 1)}, SPY ${fmt.pct(maxDD(b.max_drawdown), 1)}.` });
+  }
+  rows.forEach((r, i) => {
+    const plot = h("div", { class: "forest-plot" });
+    forest.appendChild(h("div", { class: "forest-row", role: "listitem" },
+      h("div", { class: "forest-name" }, r.name, h("small", null, r.help)),
+      h("div", { class: "forest-value" }, r.value, r.sub ? h("small", null, r.sub) : null),
+      plot, h("span", { class: "sr-only" }, r.sr)));
+    r.plot = plot;
+    r.delay = i * 0.08;
+  });
+  wrap.appendChild(forest);
+  wrap.appendChild(h("p", { class: "forest-scale-note" },
+    h("span", { class: "forest-key" }, keySvg("est"), "Backtest estimate"),
+    h("span", { class: "forest-key" }, keySvg("band"), "Confidence interval"),
+    h("span", { class: "forest-key" }, keySvg("live"), "Expected live, after the haircut"),
+    h("span", { class: "forest-key" }, keySvg("bench"), "SPY")));
+  // probability meters
+  const meters = [];
+  if (isNum(m.psr)) meters.push(["Chance the true Sharpe is above zero (PSR)", m.psr]);
+  if (isNum(m.dsr)) meters.push(["Same, after counting every configuration tried (DSR)", m.dsr]);
+  if (meters.length) wrap.appendChild(h("div", { class: "meters", style: { marginTop: "1.1rem", display: "grid", gap: ".6rem" } },
+    ...meters.map(([label, v]) => h("div", null,
+      h("div", { style: { display: "flex", justifyContent: "space-between", gap: "1rem", fontSize: "var(--t-sm)" } }, h("span", null, label), h("b", { class: "num" }, fmt.prob(v))),
+      h("div", { class: "progress-track", role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(v * 100), "aria-label": label },
+        h("div", { class: "progress-fill", style: { width: `${Math.max(0, Math.min(1, v)) * 100}%` } }))))));
+  // mount the plots once attached
+  requestAnimationFrame(() => rows.forEach((r) => state.bt.charts.push(forestSVG(r.plot, r))));
+  return wrap;
+}
+function keySvg(kind) {
+  const NS = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("viewBox", "0 0 22 16"); s.setAttribute("width", "22"); s.setAttribute("height", "16");
+  s.setAttribute("class", "forest-svg"); s.setAttribute("aria-hidden", "true");
+  s.style.height = "16px"; s.style.width = "22px";
+  const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); s.appendChild(e); };
+  if (kind === "est") add("circle", { cx: 11, cy: 8, r: 6, class: "est" });
+  if (kind === "band") { add("rect", { x: 1, y: 2, width: 20, height: 12, rx: 3, class: "band" }); add("path", { d: "M1 2v12M21 2v12", class: "whisk" }); }
+  if (kind === "live") add("circle", { cx: 11, cy: 8, r: 5, class: "live" });
+  if (kind === "bench") add("line", { x1: 11, x2: 11, y1: 1, y2: 15, class: "bench" });
+  return s;
+}
+
+function buildStatLedger(m, b) {
+  const keys = ["final_equity", "total_return", "cagr", "vol", "sharpe", "sortino", "max_drawdown", "max_dd_days", "calmar", "ulcer",
+    "turnover_annual", "cost_drag_annual", "hit_rate", "exposure", "beta", "alpha_annual", "alpha_t", "psr", "dsr"];
+  const extra = Object.keys(m).filter((k) => !keys.includes(k) && isNum(m[k]));
+  const rows = [...keys, ...extra].filter((k) => k in m).map((k) => ({ k, label: METRICS[k]?.[0] || humanize(k), s: m[k], b: b[k] }));
+  const f = (k, v) => (v == null ? "n/a" : (METRICS[k]?.[1] || ((x) => (isNum(x) ? String(+x.toFixed(3)) : String(x))))(v));
+  const cols = [
+    { key: "label", label: "Measure" },
+    { key: "s", label: "Strategy", align: "r", fmt: (v, r) => f(r.k, v) },
+    { key: "b", label: "SPY", align: "r", fmt: (v, r) => f(r.k, v) },
+  ];
+  const half = Math.ceil(rows.length / 2);
+  return h("div", { class: "ledger-pair" },
+    table(cols, rows.slice(0, half), { cls: "stat-ledger", caption: "Returns and risk" }),
+    table(cols, rows.slice(half), { cls: "stat-ledger", caption: "Trading, exposure and confidence" }));
+}
+
+function costSection(costs, cap, m = {}, req = {}, { compact = false } = {}) {
+  const costRows = [], income = [];
+  for (const [k, v] of Object.entries(costs || {})) {
+    if (COST_META_KEYS.has(k) || !isNum(v)) continue;
+    if (INCOME[k]) income.push({ k, v, label: INCOME[k][0], help: INCOME[k][1] });
+    else costRows.push({ k, v: Math.abs(v), label: COSTS[k]?.[0] || humanize(k), help: COSTS[k]?.[1] || null });
+  }
+  if (!costRows.length && !income.length) {
+    return section("Where the money went", null, h("p", { class: "muted" }, "No costs recorded yet. They appear after the first fills."));
+  }
+  const paid = costRows.filter((r) => r.v > 0).sort((a, c) => c.v - a.v);
+  const zero = costRows.filter((r) => !(r.v > 0));
+  const total = isNum(costs.total_costs) ? costs.total_costs : paid.reduce((a, r) => a + r.v, 0);
+  const max = Math.max(...paid.map((r) => r.v), ...income.map((r) => r.v), 1);
+  const pctCap = isNum(costs.costs_pct_of_capital) ? costs.costs_pct_of_capital : isNum(cap) ? total / cap : null;
+  const bar = (v, cls = "") => h("div", { class: `cost-bar ${cls}`, style: { width: `${Math.max(0.5, (v / max) * 100)}%` } });
+  const shareOf = (v) => (total > 0 ? fmt.pct(v / total, 0) : "");
+  const tbl = h("table", { class: "cost-table" },
+    h("caption", { class: "sr-only" }, "Costs paid and income received"),
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Item"), h("th", { scope: "col", class: "r" }, "Amount"), h("th", { scope: "col", class: "r" }, "Share"), h("th", { scope: "col" }, h("span", { class: "sr-only" }, "Relative size")))),
+    h("tbody", null,
+      ...paid.map((r) => h("tr", null,
+        h("td", { class: "wrap" }, h("span", null, r.label), r.help && !compact ? h("small", { class: "muted", style: { display: "block", fontSize: "var(--t-xs)" } }, r.help) : null),
+        h("td", { class: "r amt" }, fmt.money(r.v)), h("td", { class: "r muted" }, shareOf(r.v)), h("td", { class: "bar-cell" }, bar(r.v)))),
+      h("tr", { class: "total" }, h("td", null, "Total paid away"), h("td", { class: "r amt" }, fmt.money(total)), h("td", { class: "r" }, pctCap != null ? `${fmt.pct(pctCap, 1)} of start` : ""), h("td", null)),
+      income.length ? h("tr", { class: "group" }, h("td", { colspan: 4 }, "Money coming in (already inside the returns)")) : null,
+      ...income.map((r) => h("tr", { class: "income" },
+        h("td", { class: "wrap" }, h("span", null, r.label), !compact ? h("small", { class: "muted", style: { display: "block", fontSize: "var(--t-xs)" } }, r.help) : null),
+        h("td", { class: "r amt" }, fmt.money(r.v)), h("td", null), h("td", { class: "bar-cell" }, bar(r.v, "income"))))));
+  const drag = m.cost_drag_annual;
+  const headline = `Costs took ${fmt.money(total)}${pctCap != null ? `, ${fmt.pct(pctCap, 1)} of the starting sum` : ""}${isNum(drag) ? `. That is a drag of about ${fmt.pct(drag, 2)} on every year’s return` : ""}.`;
+  return section("Where the money went",
+    compact ? null : "Every cost the backtest charged, largest first. Spread and impact are estimates from each stock’s liquidity; fees follow the current SEC and FINRA schedules.",
+    h("p", { class: "cost-headline" }, headline),
+    h("div", { class: "table-wrap" }, tbl),
+    zero.length ? h("p", { class: "cost-zero" }, `Also modelled, and $0 with these settings: ${zero.map((r) => r.label.toLowerCase()).join(", ")}.`) : null,
+    costs.taxes > 0 && isNum(costs.deferred_tax_estimate) ? h("p", { class: "cost-zero" },
+      `Taxes above are the ones paid each year. Selling everything at the end would add about ${fmt.money(costs.deferred_tax_estimate)} more${costs.wash_sale_disallowed > 0 ? `; ${fmt.money(costs.wash_sale_disallowed)} of losses were deferred by the wash-sale rule along the way` : ""}.`) : null);
+}
+
+function sleevesSection(sleeves) {
+  if (!sleeves.length) return h("div");
+  return section("Sleeves", "How each part of the strategy did on its own, and how much of the account it got on average.",
+    table([
+      { key: "id", label: "Sleeve", fmt: (v) => sleeveName(v) },
+      { key: "weight_avg", label: "Average weight", align: "r", fmt: (v) => meterCell(v) },
+      { key: "cagr", label: "Yearly return", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "sharpe", label: "Sharpe", align: "r", fmt: (v) => fmt.num(v) },
+    ], sleeves));
+}
+function meterCell(v) {
+  return h("span", { class: "cell-meter" }, fmt.pct(v, 0), h("i", { "aria-hidden": "true" }, h("b", { style: { width: `${Math.min(1, Math.max(0, v || 0)) * 100}%` } })));
+}
+function positionsSection(positions, title, desc) {
+  const rows = [...positions].sort((a, c) => (c.value || 0) - (a.value || 0));
+  const total = rows.reduce((a, r) => a + (r.value || 0), 0);
+  const known = ["ticker", "shares", "value", "weight"];
+  const extraCols = autoCols(rows).filter((c) => !known.includes(c.key));
+  return section(title, rows.length ? `${desc} ${rows.length} positions worth ${fmt.money(total)}.` : desc,
+    rows.length ? table([
+      { key: "ticker", label: "Ticker", fmt: (v) => h("b", null, v) },
+      { key: "shares", label: "Shares", align: "r", fmt: (v) => fmt.shares(v) },
+      { key: "value", label: "Value", align: "r", fmt: (v) => fmt.money(v) },
+      { key: "weight", label: "Weight", align: "r", fmt: (v) => meterCell(v) },
+      ...extraCols,
+    ], rows, { scroll: rows.length > 14, caption: title }) : h("p", { class: "muted" }, "No positions: the account is all cash."));
+}
+function tradesSection(trades, title, desc, { showAllKey } = {}) {
+  const all = [...trades].sort((a, c) => String(c.date).localeCompare(String(a.date)));
+  const holder = h("div");
+  let showAll = false;
+  const draw = () => {
+    const rows = showAll ? all : all.slice(0, 25);
+    holder.replaceChildren(
+      table([
+        { key: "date", label: "Date", fmt: (v) => fmt.day(v) },
+        { key: "ticker", label: "Ticker", fmt: (v) => h("b", null, v) },
+        { key: "shares", label: "Side", fmt: (v) => (v < 0 ? "Sell" : "Buy"), cls: (r) => (r.shares < 0 ? "side-sell" : "side-buy") },
+        { key: "shares", label: "Shares", align: "r", fmt: (v) => fmt.shares(v) },
+        { key: "price", label: "Price", align: "r", fmt: (v) => fmt.money(v) },
+        { key: "notional", label: "Value", align: "r", fmt: (v) => fmt.money(v) },
+        { key: "commission", label: "Commission", align: "r", fmt: (v) => fmt.money(v) },
+        { key: "fees", label: "Fees", align: "r", fmt: (v) => fmt.money(v) },
+        { key: "slippage", label: "Slippage", align: "r", fmt: (v) => fmt.money(v) },
+        { key: "_cost", label: "Total cost", align: "r", cls: "cost", fmt: (_, r) => fmt.money((r.commission || 0) + (r.fees || 0) + (r.slippage || 0)) },
+      ], rows, { scroll: showAll, caption: title }),
+      ...(all.length <= 25 ? [] : [h("button", { type: "button", class: "btn link table-toggle", onclick: () => { showAll = !showAll; draw(); } }, showAll ? "Show the latest 25" : `Show all ${all.length} trades`)]));
+  };
+  if (all.length) draw();
+  return section(title, desc, all.length ? holder : h("p", { class: "muted" }, "No trades yet."));
+}
+
+// ============================================================ capital sweep
+function renderChips() {
+  const ul = $("#swChips");
+  ul.replaceChildren(...state.sw.capitals.map((c, i) => h("li", { class: "chip" }, fmt.money(c),
+    h("button", { type: "button", "aria-label": `Remove ${fmt.money(c)}`, onclick: () => { state.sw.capitals.splice(i, 1); renderChips(); } }, "×"))));
+}
+function updateSweepUsing() {
+  if (!state.meta) return;
+  const { req } = readBacktestForm();
+  $("#swUsing").textContent = `Uses the settings from the Backtest tab: ${brokerName(req.broker)}, ${req.start ? "from " + fmt.day(req.start) : "full history"}${req.end ? " to " + fmt.day(req.end) : ""}, fills at the next ${req.execution === "close" ? "close" : "open"}${req.taxes.enabled ? ", taxes on" : ""}${req.monthly_fixed ? `, ${fmt.money(req.monthly_fixed)} a month in fixed costs` : ""}.`;
+}
+function initSweep() {
+  renderChips();
+  const add = () => {
+    const v = +$("#swAdd").value;
+    if (!isNum(v) || v < 100) { $("#swFormError").textContent = "Enter an amount of at least $100 to add."; $("#swFormError").hidden = false; return; }
+    $("#swFormError").hidden = true;
+    if (!state.sw.capitals.includes(v)) state.sw.capitals.push(v);
+    state.sw.capitals.sort((a, b) => a - b);
+    $("#swAdd").value = "";
+    renderChips();
+  };
+  $("#swAddBtn").addEventListener("click", add);
+  $("#swAdd").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+  $("#swForm").addEventListener("submit", (e) => { e.preventDefault(); runSweep(); });
+  $("#swState").replaceChildren(stateBox({ title: "No comparison yet", body: ["Press Compare starting sums to run one backtest per amount. With six amounts this takes a few minutes."] }));
+}
+const swCharts = [];
+async function runSweep() {
+  if (state.sw.running) return;
+  const err = $("#swFormError");
+  if (state.sw.capitals.length < 2) { err.textContent = "Add at least two starting sums to compare."; err.hidden = false; return; }
+  const { req, errs } = readBacktestForm();
+  if (errs.length) { err.textContent = "Fix the Backtest tab first: " + errs.join(" "); err.hidden = false; return; }
+  err.hidden = true;
+  state.sw.running = true;
+  const btn = $("#swRun");
+  btn.disabled = true; btn.textContent = "Comparing…";
+  const body = $("#swBody");
+  if (!body.hidden) body.classList.add("holding");
+  const show = (p, el, stage) => $("#swState").replaceChildren(stateBox({
+    title: `Running ${state.sw.capitals.length} backtests`,
+    body: [stage ? `Now: ${stage}.` : "Same settings, different starting sums."],
+    extra: progressBlock(p, el, "Comparison progress"),
+  }));
+  show(0, 0);
+  try {
+    const result = await runJob("sweep", { ...req, capitals: state.sw.capitals }, show);
+    $("#swState").replaceChildren();
+    renderSweep(result);
+  } catch (e) {
+    $("#swState").replaceChildren(stateBox({ title: "The comparison didn’t finish", tone: "error", body: [e.message, "Check the Backtest tab’s settings, then try again."] }));
+  } finally {
+    state.sw.running = false;
+    btn.disabled = false; btn.textContent = "Compare starting sums";
+    body.classList.remove("holding");
+  }
+}
+function renderSweep(result) {
+  destroyCharts(swCharts);
+  const rows = [...(result?.rows || [])].sort((a, b) => a.capital - b.capital);
+  const body = $("#swBody");
+  if (!rows.length) { body.replaceChildren(stateBox({ title: "The comparison came back empty", body: ["The server returned no rows. Try fewer or larger amounts."] })); body.hidden = false; return; }
+  const small = rows[0], large = rows[rows.length - 1];
+  const best = Math.max(...rows.map((r) => r.cagr));
+  const flat = rows.find((r) => best - r.cagr < 0.0025);
+  const why = [
+    `At ${fmt.money(small.capital)} the bot earned ${fmt.pct(small.cagr)} a year; at ${fmt.money(large.capital)}, ${fmt.pct(large.cagr)}. The strategy is identical, so the gap is costs and rounding.`,
+    `Cost drag goes from ${fmt.pct(small.cost_drag_annual, 2)} a year to ${fmt.pct(large.cost_drag_annual, 2)}. Small accounts can’t match the target weights with whole shares, orders under the broker’s minimum get skipped, and fixed costs are a bigger slice of a small balance.${isNum(small.tracking_error_vs_large) ? ` The smallest account drifts ${fmt.pct(small.tracking_error_vs_large, 1)} a year from the largest one (tracking error).` : ""}`,
+    flat ? `From about ${fmt.money(flat.capital)} up, more money changes the yearly return by less than a quarter of a percentage point.` : null,
+    large.cagr < best - 0.0003 ? `At the top end, market impact starts to take a little back: large orders move prices.` : null,
+  ].filter(Boolean);
+  const cagrHost = h("div"), dragHost = h("div");
+  const sheet = h("div", { class: "sheet" },
+    h("section", { class: "sheet-section why" }, h("h3", { style: { marginBottom: ".6rem" } }, "What changes with the starting sum"), ...why.map((t) => h("p", null, t))),
+    h("section", { class: "sheet-section" }, h("div", { class: "sweep-charts" },
+      h("div", null, h("p", { class: "chart-caption" }, "Yearly return after costs"), cagrHost),
+      h("div", null, h("p", { class: "chart-caption" }, "Cost drag per year"), dragHost))),
+    h("section", { class: "sheet-section" }, table([
+      { key: "capital", label: "Starting sum", fmt: (v) => h("b", null, fmt.money(v)) },
+      { key: "final_equity", label: "Final equity", align: "r", fmt: (v) => fmt.money(v) },
+      { key: "cagr", label: "Yearly return", align: "r", fmt: (v) => fmt.pct(v, 2) },
+      { key: "sharpe", label: "Sharpe", align: "r", fmt: (v) => fmt.num(v) },
+      { key: "max_drawdown", label: "Worst drop", align: "r", fmt: (v) => fmt.pct(maxDD(v), 1) },
+      { key: "cost_drag_annual", label: "Cost drag per year", align: "r", cls: "cost", fmt: (v) => fmt.pct(v, 2) },
+      { key: "costs_pct", label: "Costs, % of start", align: "r", cls: "cost", fmt: (v) => fmt.pct(v, 1) },
+      { key: "tracking_error_vs_large", label: "Drift from largest", align: "r", fmt: (v) => fmt.pct(v, 2) },
+    ], rows, { caption: "Same strategy, different starting sums" })));
+  body.replaceChildren(sheet);
+  body.hidden = false;
+  const cats = rows.map((r) => fmt.moneyCompact(r.capital));
+  swCharts.push(columnChart(cagrHost, { categories: cats, height: 220, yFormat: (v) => fmt.pct(v, 2), tickFormat: (v) => fmt.pct(v, 0),
+    ariaLabel: "Yearly return by starting sum", series: [{ name: "Yearly return", values: rows.map((r) => r.cagr), color: "var(--blue)" }] }));
+  swCharts.push(columnChart(dragHost, { categories: cats, height: 220, yFormat: (v) => fmt.pct(v, 2), tickFormat: (v) => fmt.pct(v, 1),
+    ariaLabel: "Cost drag per year by starting sum", series: [{ name: "Cost drag per year", values: rows.map((r) => r.cost_drag_annual), color: "var(--red)" }] }));
+}
+
+// ============================================================ paper trading
+function initPaper() {
+  const m = state.meta;
+  $("#pnBroker").replaceChildren(...m.brokers.map((b) => h("option", { value: b.id }, b.name)));
+  buildPicks($("#pnPicks"), $("#pnCapital"));
+  const openForm = (open) => {
+    $("#paperNew").hidden = !open;
+    $("#paperNewBtn").setAttribute("aria-expanded", String(open));
+    if (open) {
+      const d = m.defaults || {};
+      $("#pnName").value = "";
+      $("#pnCapital").value = d.capital ?? 10000;
+      $("#pnCapital").dispatchEvent(new Event("input"));
+      $("#pnBroker").value = d.broker || m.brokers[0]?.id;
+      buildChecks($("#pnSleeves"), m.sleeves, d.sleeves, "pn-sleeve");
+      buildChecks($("#pnOverlays"), m.overlays, d.overlays, "pn-overlay");
+      $("#pnError").hidden = true;
+      $("#pnName").focus();
+    } else $("#paperNewBtn").focus();
+  };
+  $("#paperNewBtn").addEventListener("click", () => openForm($("#paperNew").hidden));
+  $("#pnCancel").addEventListener("click", () => openForm(false));
+  $("#paperNew").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("#pnError");
+    const name = $("#pnName").value.trim();
+    const capital = +$("#pnCapital").value;
+    const problems = [];
+    if (!name) problems.push("Give the session a name so you can tell it apart.");
+    if (!isNum(capital) || capital < 100) problems.push("Enter a starting sum of at least $100.");
+    const sleeves = readChecks($("#pnSleeves"));
+    if (!Object.values(sleeves).some(Boolean)) problems.push("Turn on at least one strategy sleeve.");
+    if (problems.length) { err.textContent = problems.join(" "); err.hidden = false; return; }
+    const broker = $("#pnBroker").value;
+    const btn = $("#pnSubmit");
+    btn.disabled = true; btn.textContent = "Starting…";
+    try {
+      const { req } = readBacktestForm();
+      const config = { ...(m.defaults || {}), taxes: req.taxes, monthly_fixed: req.monthly_fixed, dividend_withholding: req.dividend_withholding,
+        execution: "open", max_leverage: req.max_leverage, capital, broker, sleeves, overlays: readChecks($("#pnOverlays")) };
+      delete config.start; delete config.end;
+      const s = await api("/api/paper", { method: "POST", body: { name, capital, broker, config } });
+      openForm(false);
+      toast(`Session “${name}” started.`);
+      state.paper.selected = s?.id || state.paper.selected;
+      await refreshPaper();
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = "Start session";
+    }
+  });
+  state.paper.timer = setInterval(() => {
+    if ($("#view-paper").hidden || $("#confirmDialog").open || !$("#paperNew").hidden) return;
+    // don't pull the page out from under someone typing or choosing
+    const a = document.activeElement;
+    if (a && $("#view-paper").contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    refreshPaper(true);
+  }, 60000);
+}
+
+// Re-rendering replaces the nodes; remember which control had focus and put it back.
+function focusKey() {
+  const a = document.activeElement;
+  const view = $("#view-paper");
+  if (!a || a === document.body || !view.contains(a)) return null;
+  const scope = $("#paperList").contains(a) ? "#paperList" : $("#paperDetail").contains(a) ? "#paperDetail" : null;
+  if (!scope) return null;
+  const same = [...$(scope).querySelectorAll(a.tagName)].filter((el) => el.textContent.trim() === a.textContent.trim());
+  return { scope, tag: a.tagName, text: a.textContent.trim(), nth: same.indexOf(a) };
+}
+function restoreFocus(k) {
+  if (!k) return;
+  const same = [...$(k.scope).querySelectorAll(k.tag)].filter((el) => el.textContent.trim() === k.text);
+  (same[k.nth] || same[0])?.focus({ preventScroll: true });
+}
+
+async function refreshPaper(quiet = false) {
+  const fk = quiet ? focusKey() : null;
+  try { await refreshPaperInner(quiet); } finally { restoreFocus(fk); }
+}
+async function refreshPaperInner(quiet) {
+  const listEl = $("#paperList");
+  if (!quiet && !state.paper.list.length) listEl.replaceChildren(h("p", { class: "muted" }, "Loading paper sessions…"));
+  try {
+    const list = await api("/api/paper");
+    state.paper.list = Array.isArray(list) ? list : list?.sessions || [];
+    if (state.paper.selected && !state.paper.list.some((s) => s.id === state.paper.selected)) state.paper.selected = null;
+    if (!state.paper.selected && state.paper.list.length) state.paper.selected = state.paper.list[0].id;
+    renderPaperList();
+    if (state.paper.selected) await loadPaperDetail(state.paper.selected, quiet);
+    else $("#paperDetail").replaceChildren();
+    $("#paperUpdated").textContent = `Updated ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}. Refreshes every minute.`;
+  } catch (e) {
+    listEl.replaceChildren(stateBox({ title: "Couldn’t load paper sessions", tone: "error", body: [e.message],
+      extra: h("button", { type: "button", class: "btn ghost", onclick: () => refreshPaper() }, "Try again") }));
+  }
+}
+
+function renderPaperList() {
+  const list = state.paper.list;
+  const el = $("#paperList");
+  if (!list.length) {
+    el.replaceChildren(stateBox({ title: "No paper sessions yet",
+      body: ["Start one to follow the strategy in today’s market with pretend money. You can run several at once, for example $1,000, $10,000 and $100,000, to see how the starting sum plays out live."],
+      extra: h("button", { type: "button", class: "btn primary", onclick: () => $("#paperNewBtn").click() }, "New session") }));
+    $("#paperDetail").replaceChildren();
+    return;
+  }
+  const select = (id) => { state.paper.selected = id; renderPaperList(); loadPaperDetail(id); };
+  const rows = list.map((s) => ({ ...s, __sel: s.id === state.paper.selected }));
+  const tbl = table([
+    { key: "name", label: "Session", fmt: (v, r) => h("button", { type: "button", class: "session-name", "aria-pressed": String(r.__sel), onclick: (e) => { e.stopPropagation(); select(r.id); } }, v || r.id) },
+    { key: "created", label: "Started", fmt: (v) => fmt.day(v), hideSm: true },
+    { key: "capital", label: "Starting sum", align: "r", fmt: (v) => fmt.money(v), hideSm: true },
+    { key: "broker", label: "Broker preset", fmt: (v) => brokerName(v), hideSm: true },
+    { key: "equity", label: "Now", align: "r", fmt: (v) => h("b", null, fmt.money(v)) },
+    { key: "return_pct", label: "Since start", align: "r", fmt: (v) => fmt.pct(v, 2, { signed: true }) },
+    { key: "day_pct", label: "Today", align: "r", fmt: (v) => fmt.pct(v, 2, { signed: true }) },
+    { key: "status", label: "Status", fmt: (v) => statusBadge(v), hideSm: true },
+  ], rows, { cls: "session-table", caption: "Your paper sessions" });
+  tbl.querySelectorAll("tbody tr").forEach((tr, i) => {
+    tr.setAttribute("aria-selected", String(rows[i].__sel));
+    tr.addEventListener("click", () => select(rows[i].id));
+  });
+  el.replaceChildren(tbl);
+}
+function statusBadge(v) {
+  const s = String(v || "unknown").toLowerCase();
+  const map = { active: ["Trading", "state-open", true], running: ["Trading", "state-open", true], waiting: ["Waiting for open", "state-closed", false],
+    paused: ["Paused", "state-closed", false], stopped: ["Stopped", "state-bad", false], error: ["Error", "state-bad", false] };
+  const [label, cls, on] = map[s] || [humanize(s), "state-closed", false];
+  return h("span", { class: `badge ${cls}` }, h("span", { class: "dot" + (on ? " on" : ""), "aria-hidden": "true" }), h("span", { class: "label", style: { color: "var(--ink)" } }, label));
+}
+
+async function loadPaperDetail(id, quiet = false) {
+  const el = $("#paperDetail");
+  if (!quiet) el.classList.add("holding");
+  try {
+    const d = await api(`/api/paper/${encodeURIComponent(id)}`);
+    if (state.paper.selected !== id) return;
+    state.paper.detail = d;
+    renderPaperDetail(d);
+  } catch (e) {
+    el.replaceChildren(stateBox({ title: "Couldn’t load this session", tone: "error", body: [e.message] }));
+  } finally {
+    el.classList.remove("holding");
+  }
+}
+
+function renderPaperDetail(d) {
+  destroyCharts(state.paper.charts);
+  const el = $("#paperDetail");
+  const s = d.series || {};
+  const dates = s.dates || [];
+  const hasSeries = dates.length > 1;
+  const metrics = d.metrics || {};
+  const spyRet = isNum(metrics.benchmark_return) ? metrics.benchmark_return
+    : hasSeries && isNum(s.benchmark?.[0]) ? s.benchmark[s.benchmark.length - 1] / s.benchmark[0] - 1 : null;
+  const del = h("button", { type: "button", class: "btn ghost" }, "Delete session");
+  del.addEventListener("click", () => confirmDelete(d));
+  const head = h("div", { class: "detail-head" },
+    h("div", null, h("h3", null, d.name || d.id),
+      h("p", { class: "muted small" }, `Started ${fmt.day(d.created)} with ${fmt.money(d.capital)} using the ${brokerName(d.broker)} cost preset. Session ID `, h("code", null, d.id), " (for ", h("code", null, "qbot alpaca"), ").")),
+    del);
+  const parts = [h("section", { class: "sheet-section" }, head,
+    h("p", { class: "verdict", style: { marginTop: "1rem" } },
+      `Now ${fmt.money(d.equity)}, ${!d.return_pct ? "unchanged" : `${d.return_pct > 0 ? "up" : "down"} ${fmt.pct(Math.abs(d.return_pct), 2)}`} since the start${isNum(spyRet) ? `. SPY is ${spyRet >= 0 ? "up" : "down"} ${fmt.pct(Math.abs(spyRet), 2)} over the same days` : ""}.${d.day_pct ? ` Today: ${fmt.pct(d.day_pct, 2, { signed: true })}.` : ""}`),
+    hasSeries && dates.length < 60 ? h("p", { class: "verdict sub" }, `${dates.length} trading days is far too short to judge the strategy; a single month mostly shows noise. Compare sessions with each other and with SPY, and give it a year.`) : null)];
+
+  const nextOpen = state.status?.next_open;
+  if (!hasSeries) {
+    parts.push(h("section", { class: "sheet-section" }, stateBox({ title: "Waiting for the first fills",
+      body: [`This session starts trading at the next market open${nextOpen ? ` (${fmt.etDateTime(nextOpen)} New York time)` : ""}. Charts, positions and costs appear after its first trading day.`] })));
+  }
+  const eqHost = h("div"), dayHost = h("div");
+  const intr = d.intraday || {};
+  const hasIntraday = (intr.times || []).length > 1;
+  if (hasSeries || hasIntraday) {
+    parts.push(h("section", { class: "sheet-section" }, h("div", { class: "paper-grid" },
+      hasSeries ? h("div", null, h("h3", { style: { marginBottom: ".5rem" } }, "Since the start"),
+        legend([{ name: "This session", color: "var(--blue)" }, { name: "SPY, same starting sum", color: "var(--bench)" }]), eqHost,
+        ...tableToggle(() => table([
+          { key: "date", label: "Date", fmt: (v) => fmt.day(v) },
+          { key: "eq", label: "Session", align: "r", fmt: (v) => fmt.money(v) },
+          { key: "bm", label: "SPY", align: "r", fmt: (v) => fmt.money(v) },
+        ], dates.map((dt, i) => ({ date: dt, eq: s.equity?.[i], bm: s.benchmark?.[i] })).reverse(), { caption: "Daily closing value, newest first", scroll: true }))) : null,
+      hasIntraday ? h("div", null, h("h3", { style: { marginBottom: ".5rem" } }, "Today, New York time"),
+        h("p", { class: "muted small", style: { marginBottom: ".4rem" } }, "Marked to market from delayed quotes; trades only happen at the open."), dayHost,
+        ...tableToggle(() => table([
+          { key: "t", label: "Time (New York)", fmt: (v) => fmt.etDateTime(v, { hour: "numeric", minute: "2-digit" }) },
+          { key: "v", label: "Value", align: "r", fmt: (v) => fmt.money(v) },
+        ], intr.times.map((t, i) => ({ t, v: intr.equity[i] })).reverse(), { caption: "Today’s marks, newest first", scroll: true }))) : null)));
+  }
+  // pending orders
+  const pending = d.pending_orders || [];
+  parts.push(section("Orders queued for the next open",
+    nextOpen ? `These go in as market-on-open orders at ${fmt.etDateTime(nextOpen)}.` : null,
+    pending.length ? table(autoCols(pending), pending, { caption: `Pending orders (${pending.length}), largest first`, scroll: pending.length > 15 })
+      : h("p", { class: "muted" }, "Nothing queued. New orders are worked out after each close, when the day’s prices are final.")));
+  if (hasSeries || (d.positions || []).length) parts.push(positionsSection(d.positions || [], "Holdings now", "Marked at the latest price."));
+  parts.push(costSection(d.costs || {}, d.capital, {}, {}, { compact: true }));
+  const mk = Object.entries(metrics).filter(([, v]) => v != null && typeof v !== "object");
+  if (mk.length) parts.push(section("Measures so far", "Too early to mean much, but here for the record.",
+    h("dl", { class: "kv", style: { maxWidth: "420px" } }, ...mk.flatMap(([k, v]) => [h("dt", null, METRICS[k]?.[0] || humanize(k)), h("dd", null, METRICS[k] ? METRICS[k][1](v) : isNum(v) ? String(+v.toFixed(4)) : String(v))]))));
+  parts.push(tradesSection(d.trades || [], "Trades", "Every fill in this session with its costs."));
+
+  el.replaceChildren(h("div", { class: "sheet" }, ...parts));
+  if (hasSeries) state.paper.charts.push(lineChart(eqHost, {
+    x: dates.map(parseDay), kind: "date", height: 260, endLabels: true, yFormat: (v) => fmt.money(v), tickFormat: fmt.moneyCompact,
+    refLines: [{ y: d.capital, label: `Start ${fmt.moneyCompact(d.capital)}` }],
+    ariaLabel: `${d.name}: account value since the start against SPY.`,
+    series: [
+      { name: "SPY", values: s.benchmark || [], color: "var(--bench)", width: 1.5 },
+      { name: "Session", values: s.equity || [], color: "var(--blue)", width: 2 },
+    ],
+  }));
+  if (hasIntraday) {
+    const prev = isNum(intr.prev_close) ? intr.prev_close : hasSeries ? s.equity[s.equity.length - 2] : null;
+    state.paper.charts.push(lineChart(dayHost, {
+      x: intr.times.map((t) => Date.parse(t)), kind: "time", height: 260, endLabels: true, yFormat: (v) => fmt.money(v), tickFormat: fmt.moneyCompact,
+      refLines: isNum(prev) ? [{ y: prev, label: `Yesterday’s close ${fmt.money(prev)}` }] : [],
+      ariaLabel: `${d.name}: account value during today’s session.`,
+      series: [{ name: "Now", values: intr.equity, color: "var(--blue)", width: 2 }],
+    }));
+  }
+}
+
+function confirmDelete(d) {
+  const dlg = $("#confirmDialog");
+  $("#confirmTitle").textContent = `Delete “${d.name || d.id}”?`;
+  $("#confirmText").textContent = "Its journal, positions and trade history are removed from this PC. Other sessions keep running. This can’t be undone.";
+  dlg.returnValue = "";
+  dlg.showModal();
+  dlg.addEventListener("close", async function onClose() {
+    dlg.removeEventListener("close", onClose);
+    if (dlg.returnValue !== "confirm") return;
+    try {
+      await api(`/api/paper/${encodeURIComponent(d.id)}`, { method: "DELETE" });
+      toast(`Session “${d.name || d.id}” deleted.`);
+      state.paper.selected = null;
+      await refreshPaper();
+      $("#paperNewBtn").focus();
+    } catch (e) {
+      toast(`Couldn’t delete the session: ${e.message}`);
+    }
+  });
+}
+
+// ============================================================ research
+async function loadResearch() {
+  const el = $("#researchBody");
+  el.replaceChildren(h("p", { class: "muted" }, "Loading research results…"));
+  let r;
+  try { r = await api("/api/research"); } catch (e) {
+    if (e.status === 404) r = null;
+    else { el.replaceChildren(stateBox({ title: "Couldn’t load the research results", tone: "error", body: [e.message] })); return; }
+  }
+  const empty = !r || typeof r !== "object" || Object.keys(r).length === 0;
+  if (empty) {
+    el.replaceChildren(h("h2", null, "Research"), h("div", { style: { marginTop: "1rem" } }, stateBox({ title: "No research results yet",
+      body: ["They’re computed by the research script, which runs the walk-forward tests, overfitting checks and the starting-sum sweep in one go and saves the numbers for this page.",
+        "Run `qbot research` once on the PC that hosts the bot (it takes about a minute), then reload this page. REPORT.md in the project folder explains the method."] })));
+    return;
+  }
+  const parts = [h("h2", null, r.title || "Research")];
+  if (r.generated || r.generated_at) parts.push(h("p", { class: "muted small" }, `Computed ${r.generated || r.generated_at}.`));
+  if (r.summary) {
+    const paras = String(r.summary).split(/\n\s*\n/).filter(Boolean);
+    parts.push(h("div", { class: "research-summary", style: { marginTop: "1rem" } }, ...paras.map((p) => h("p", { class: "verdict" }, p))));
+  }
+  for (const t of Array.isArray(r.tables) ? r.tables : []) {
+    const cols = (t.columns || []).map((c, i) => ({ key: i, label: c, align: (t.rows || []).every((row) => typeof row[i] === "number" || /^[−-]?[\d.,]+%?$/.test(String(row[i] ?? ""))) ? "r" : null }));
+    const rows = (t.rows || []).map((row) => (Array.isArray(row) ? Object.fromEntries(row.map((v, i) => [i, v])) : row));
+    parts.push(h("section", { class: "research-block" }, h("h3", null, t.title || "Table"),
+      h("div", { class: "sheet", style: { padding: "1rem 1.25rem" } }, table(cols.map((c) => ({ ...c, fmt: (v) => (v == null ? "" : String(v)), cls: c.align ? null : "wrap" })), rows))));
+  }
+  if (Array.isArray(r.notes) && r.notes.length) {
+    parts.push(h("section", { class: "research-block" }, h("h3", null, "Notes"), h("ul", { class: "research-notes" }, ...r.notes.map((n) => h("li", null, typeof n === "string" ? n : JSON.stringify(n))))));
+  }
+  const known = new Set(["summary", "tables", "notes", "title", "generated", "generated_at"]);
+  const rest = Object.entries(r).filter(([k]) => !known.has(k));
+  if (rest.length) {
+    const scalars = rest.filter(([, v]) => v == null || typeof v !== "object");
+    const objects = rest.filter(([, v]) => v != null && typeof v === "object");
+    const block = h("section", { class: "research-block research-extra" }, h("h3", null, "Other results"));
+    if (scalars.length) block.appendChild(h("dl", { class: "kv", style: { maxWidth: "520px" } }, ...scalars.flatMap(([k, v]) => [h("dt", null, humanize(k)), h("dd", null, isNum(v) ? String(+v.toFixed(4)) : String(v))])));
+    for (const [k, v] of objects) block.appendChild(h("details", { style: { marginTop: ".75rem" } }, h("summary", null, humanize(k)), h("pre", null, JSON.stringify(v, null, 2))));
+    parts.push(block);
+  }
+  el.replaceChildren(...parts);
+}
+
+// ============================================================ boot
+async function boot() {
+  initTheme();
+  refreshStatus();
+  setInterval(refreshStatus, 30000);
+  setInterval(tickClock, 1000);
+  try {
+    state.meta = await api("/api/meta");
+  } catch (e) {
+    $("#btState").replaceChildren(stateBox({ title: "Can’t load the bot’s settings", tone: "error",
+      body: [e.message, "The dashboard needs the qbot server for everything. Reload this page once it’s running."],
+      extra: h("button", { type: "button", class: "btn ghost", onclick: () => location.reload() }, "Reload") }));
+    $("#btForm").hidden = true; // nothing to configure without the server; show the error first
+    $("#view-backtest").classList.remove("split");
+    initTabs();
+    return;
+  }
+  state.meta.brokers ||= [];
+  state.meta.defaults ||= {};
+  initBacktestForm();
+  initSweep();
+  initPaper();
+  initTabs();
+}
+boot();

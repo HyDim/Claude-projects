@@ -1,0 +1,234 @@
+//! HTTP server: the dashboard (static files) and the JSON API described in NOTES.md.
+//! Binds to 127.0.0.1 by default. There is no login, so don't expose it to a network you don't trust.
+use anyhow::Result;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use qbot_core::costs;
+use qbot_core::strategies::portfolio::{OVERLAYS, SLEEVES};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tower_http::services::{ServeDir, ServeFile};
+
+use crate::live::{lock, Live};
+use crate::report::{self, BacktestRequest};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind { Backtest, Sweep }
+
+struct Job {
+    kind: Kind,
+    created: DateTime<Utc>,
+    progress: Arc<AtomicU64>,
+    stage: Arc<Mutex<String>>,
+    outcome: Option<std::result::Result<Arc<Value>, String>>,
+}
+
+#[derive(Clone)]
+struct AppState {
+    live: Arc<Live>,
+    jobs: Arc<Mutex<HashMap<String, Job>>>,
+}
+
+/// Error responses are `{"detail": "..."}`.
+struct ApiError(StatusCode, String);
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response { (self.0, Json(json!({"detail": self.1}))).into_response() }
+}
+fn bad(msg: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::BAD_REQUEST, msg.to_string()) }
+fn internal(e: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()) }
+fn not_found(what: &str) -> ApiError { ApiError(StatusCode::NOT_FOUND, format!("{what} not found")) }
+type ApiResult = std::result::Result<Json<Value>, ApiError>;
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> std::result::Result<T, ApiError> {
+    tokio::task::spawn_blocking(f).await.map_err(internal)?.map_err(|e| bad(format!("{e:#}")))
+}
+
+pub fn dashboard_dir() -> std::path::PathBuf {
+    if let Ok(d) = std::env::var("QBOT_DASHBOARD") { return d.into(); }
+    let here = std::path::PathBuf::from("dashboard");
+    if here.join("index.html").exists() { return here; }
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard")
+}
+
+pub fn router(live: Arc<Live>) -> Router {
+    let state = AppState { live, jobs: Arc::new(Mutex::new(HashMap::new())) };
+    let dir = dashboard_dir();
+    let api = Router::new()
+        .route("/api/meta", get(meta))
+        .route("/api/status", get(status))
+        .route("/api/backtest", post(start_backtest))
+        .route("/api/backtest/{id}", get(job))
+        .route("/api/capital-sweep", post(start_sweep))
+        .route("/api/capital-sweep/{id}", get(job))
+        .route("/api/jobs/{id}", get(job))
+        .route("/api/paper", get(paper_list).post(paper_create))
+        .route("/api/paper/{id}", get(paper_detail).delete(paper_delete))
+        .route("/api/research", get(research))
+        .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "no such API route".into()) });
+    Router::new()
+        .merge(api)
+        .fallback_service(ServeDir::new(&dir).fallback(ServeFile::new(dir.join("index.html"))))
+        .with_state(state)
+}
+
+pub fn serve(host: &str, port: u16, runner: bool) -> Result<()> {
+    let live = Live::new(runner)?;
+    if runner { live.spawn_runner(); }
+    let ip: std::net::IpAddr = host.parse()?;
+    if !ip.is_loopback() {
+        tracing::warn!("listening on {host}: the dashboard has no login, so anyone who can reach this address can use it");
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    rt.block_on(async move {
+        let listener = tokio::net::TcpListener::bind((ip, port)).await?;
+        tracing::info!("dashboard on http://{}:{port}/ (static files from {})", host, dashboard_dir().display());
+        axum::serve(listener, router(live)).with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; }).await?;
+        Ok(())
+    })
+}
+
+// ---- handlers -------------------------------------------------------------------------
+async fn meta(State(st): State<AppState>) -> ApiResult {
+    let eng = st.live.engine();
+    let p = &eng.ctx.panel;
+    let n_etfs = p.is_etf.iter().filter(|x| **x).count();
+    Ok(Json(json!({
+        "brokers": costs::presets().iter().map(|c| json!({"id": c.id, "name": c.name})).collect::<Vec<_>>(),
+        "sleeves": SLEEVES.iter().map(|s| json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
+        "overlays": OVERLAYS.iter().map(|s| json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
+        "data": {"first_date": p.dates[0].to_string(), "last_date": p.dates[p.t() - 1].to_string(),
+                 "n_stocks": p.n() - n_etfs, "n_etfs": n_etfs},
+        "defaults": BacktestRequest::default(),
+    })))
+}
+
+async fn status(State(st): State<AppState>) -> ApiResult {
+    let live = st.live.clone();
+    Ok(Json(blocking(move || live.status()).await?))
+}
+
+fn validate(req: &BacktestRequest) -> std::result::Result<(), ApiError> {
+    if !(req.capital.is_finite() && (100.0..=1e10).contains(&req.capital)) { return Err(bad("starting sum must be between $100 and $10,000,000,000")); }
+    if costs::preset(&req.broker).is_none() { return Err(bad(format!("unknown broker preset '{}'", req.broker))); }
+    if let Some(e) = req.end { if e <= req.start { return Err(bad("the end date must be after the start date")); } }
+    if !req.sleeves.values().any(|v| *v) { return Err(bad("turn on at least one strategy sleeve")); }
+    if let Some(c) = &req.capitals {
+        if c.is_empty() || c.len() > 12 || c.iter().any(|x| !(x.is_finite() && (100.0..=1e10).contains(x))) {
+            return Err(bad("give 1 to 12 starting sums, each between $100 and $10,000,000,000"));
+        }
+    }
+    Ok(())
+}
+
+fn spawn_job(st: &AppState, kind: Kind, req: BacktestRequest) -> String {
+    let id = format!("j{:x}", Utc::now().timestamp_nanos_opt().unwrap_or_default());
+    let progress = Arc::new(AtomicU64::new(0f64.to_bits()));
+    let stage = Arc::new(Mutex::new("Queued".to_string()));
+    {
+        let mut jobs = lock(&st.jobs);
+        // keep the registry small: drop finished jobs older than an hour
+        jobs.retain(|_, j| j.outcome.is_none() || Utc::now() - j.created < chrono::Duration::hours(1));
+        jobs.insert(id.clone(), Job { kind, created: Utc::now(), progress: progress.clone(), stage: stage.clone(), outcome: None });
+    }
+    let (jobs, live, jid) = (st.jobs.clone(), st.live.clone(), id.clone());
+    tokio::task::spawn_blocking(move || {
+        let eng = live.engine();
+        *lock(&stage) = "Waiting for other runs to finish".into();
+        let mut cache = lock(&eng.cache);
+        *lock(&stage) = if kind == Kind::Sweep { "Running each starting sum".into() } else { "Simulating".into() };
+        let prog = |x: f64| progress.store(x.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
+            Kind::Backtest => report::run(&eng.ctx, &req, &mut cache, &prog).and_then(|o| Ok(serde_json::to_value(o)?)),
+            Kind::Sweep => report::capital_sweep(&eng.ctx, &req, &mut cache, &prog),
+        }));
+        drop(cache);
+        let outcome = match out {
+            Ok(Ok(v)) => Ok(Arc::new(v)),
+            Ok(Err(e)) => Err(format!("{e:#}")),
+            Err(_) => Err("the simulation crashed; see the server log".into()),
+        };
+        if let Some(j) = lock(&jobs).get_mut(&jid) { j.outcome = Some(outcome); }
+    });
+    id
+}
+
+async fn start_backtest(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
+    validate(&req)?;
+    Ok(Json(json!({"job_id": spawn_job(&st, Kind::Backtest, req)})))
+}
+
+async fn start_sweep(State(st): State<AppState>, Json(req): Json<BacktestRequest>) -> ApiResult {
+    validate(&req)?;
+    Ok(Json(json!({"job_id": spawn_job(&st, Kind::Sweep, req)})))
+}
+
+async fn job(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
+    let jobs = lock(&st.jobs);
+    let j = jobs.get(&id).ok_or_else(|| not_found("job"))?;
+    let progress = f64::from_bits(j.progress.load(Ordering::Relaxed));
+    Ok(Json(match &j.outcome {
+        None => json!({"status": "running", "progress": progress, "stage": *lock(&j.stage),
+                       "kind": if j.kind == Kind::Sweep { "sweep" } else { "backtest" }}),
+        Some(Ok(v)) => json!({"status": "done", "progress": 1.0, "result": **v}),
+        Some(Err(e)) => json!({"status": "error", "progress": progress, "error": e}),
+    }))
+}
+
+async fn paper_list(State(st): State<AppState>) -> ApiResult {
+    let live = st.live.clone();
+    Ok(Json(blocking(move || {
+        let sessions = live.journal().sessions()?;
+        let rows: Vec<Value> = sessions.iter().rev().map(|s| live.view(s, false).unwrap_or_else(|e| json!({
+            "id": s.id, "name": s.name, "capital": s.capital, "broker": s.broker, "status": "error", "error": format!("{e:#}"),
+        }))).collect();
+        Ok(Value::Array(rows))
+    }).await?))
+}
+
+#[derive(Deserialize)]
+struct NewSession {
+    name: String,
+    capital: f64,
+    broker: Option<String>,
+    config: Option<BacktestRequest>,
+}
+
+async fn paper_create(State(st): State<AppState>, Json(body): Json<NewSession>) -> ApiResult {
+    let live = st.live.clone();
+    let v = blocking(move || {
+        let broker = body.broker.unwrap_or_else(|| "alpaca".into());
+        let s = live.create_session(&body.name, body.capital, &broker, body.config)?;
+        let v = live.view(&s, false)?;
+        // if the signal close is already in the data, journal its targets straight away
+        let bg = live.clone();
+        std::thread::spawn(move || { if let Err(e) = bg.compute_signals() { tracing::warn!("signals: {e:#}"); } });
+        Ok(v)
+    }).await?;
+    Ok(Json(v))
+}
+
+async fn paper_detail(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
+    let live = st.live.clone();
+    let s = { let l = live.clone(); let id = id.clone(); blocking(move || l.journal().session(&id)).await? };
+    let s = s.ok_or_else(|| not_found("paper session"))?;
+    Ok(Json(blocking(move || live.view(&s, true)).await?))
+}
+
+async fn paper_delete(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
+    let live = st.live.clone();
+    if blocking(move || live.delete_session(&id)).await? { Ok(Json(json!({"deleted": true}))) } else { Err(not_found("paper session")) }
+}
+
+async fn research() -> ApiResult {
+    let path = std::path::Path::new("reports").join("research_results.json");
+    let s = tokio::fs::read_to_string(&path).await
+        .map_err(|_| not_found("research results (run `qbot research` once to create reports/research_results.json)"))?;
+    Ok(Json(serde_json::from_str(&s).map_err(internal)?))
+}

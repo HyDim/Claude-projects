@@ -1,0 +1,582 @@
+//! Live paper trading as a journaled forward test.
+//!
+//! After each close (plus 20 minutes for Yahoo to settle) the runner refreshes prices, then for
+//! every active session computes the strategy's targets on data up to that close and writes them
+//! to the SQLite journal. A session's account is never stored: it is rebuilt by replaying the
+//! journaled targets through the same backtest engine, filled at the real next-day opens with
+//! the session's broker costs. So backtest and paper trading share one code path, restarts are
+//! safe, and nothing can be "re-optimised" after the fact (journal rows are never overwritten).
+//! During market hours the runner marks every session to market from delayed quotes.
+use anyhow::{anyhow, Result};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
+use chrono_tz::America::New_York;
+use qbot_core::data::{universe, yahoo};
+use qbot_core::engine::{run_backtest, BacktestConfig, BacktestResult, Targets};
+use qbot_core::strategies::portfolio::{build_targets, SleeveCache};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+
+use crate::calendar as cal;
+use crate::journal::{Journal, Session};
+use crate::report::{f, BacktestRequest, Context};
+
+/// One loaded data snapshot plus the sleeve cache that belongs to it.
+pub struct Engine {
+    pub ctx: Context,
+    pub cache: Mutex<SleeveCache>,
+    pub loaded_at: DateTime<Utc>,
+}
+
+impl Engine {
+    pub fn load(end: Option<NaiveDate>) -> Result<Self> {
+        let mut ctx = Context::load_until(end)?;
+        // The live panel stops at the latest close: tell the strategies when the next session
+        // is, so a mid-week close isn't taken for a week end (and taxes aren't settled mid-year).
+        let last = *ctx.panel.dates.last().ok_or_else(|| anyhow!("no price data loaded"))?;
+        ctx.panel.next_session = Some(cal::next_trading_day(last));
+        Ok(Engine { ctx, cache: Mutex::new(SleeveCache::default()), loaded_at: Utc::now() })
+    }
+    pub fn last_date(&self) -> NaiveDate { *self.ctx.panel.dates.last().expect("non-empty panel") }
+
+    /// ETFs and current index members that traded the day before the last date but have no bar
+    /// on it: usually a download that failed or lagged, occasionally a real delisting.
+    pub fn missing_last_bar(&self) -> Missing {
+        let p = &self.ctx.panel;
+        let mut m = Missing::default();
+        if p.t() < 2 { return m; }
+        let (last, prev) = (p.t() - 1, p.t() - 2);
+        for c in 0..p.n() {
+            if !(p.is_etf[c] || p.eligible[c][last]) { continue; }
+            if p.close.get(prev, c).is_finite() && !p.close.get(last, c).is_finite() {
+                if p.is_etf[c] { m.etfs += 1 } else { m.stocks += 1 }
+                if m.examples.len() < 5 { m.examples.push(p.tickers[c].clone()); }
+            }
+        }
+        m
+    }
+}
+
+#[derive(Default)]
+pub struct Missing { pub stocks: usize, pub etfs: usize, pub examples: Vec<String> }
+
+impl Missing {
+    /// A couple of stocks can be genuine delistings; a missing ETF or more stocks means the
+    /// download is incomplete and the targets would be computed from holes.
+    fn acceptable(&self) -> bool { self.etfs == 0 && self.stocks <= 2 }
+}
+
+/// Refreshes (10 minutes apart) to wait for missing bars before trading without them.
+const MAX_INCOMPLETE_TRIES: u32 = 6;
+
+pub struct Live {
+    engine: RwLock<Arc<Engine>>,
+    journal: Mutex<Journal>,
+    heartbeat: AtomicI64,
+    runner_enabled: bool,
+    signal_lock: Mutex<()>,
+    /// False while the latest bars are incomplete; no new targets are journaled until it's true.
+    data_ok: AtomicBool,
+    incomplete_tries: AtomicU32,
+}
+
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+
+/// One estimated order for the next open.
+struct Order { col: usize, shares: f64, price: f64 }
+
+/// A session rebuilt from its journal.
+struct Replay {
+    cfg: BacktestConfig,
+    /// Panel index of the first journaled signal.
+    first_idx: Option<usize>,
+    /// (strategy, SPY benchmark, first execution index) once the first fill exists.
+    run: Option<(BacktestResult, BacktestResult, usize)>,
+    /// Targets journaled at the last close in the panel (orders for the next open), if any.
+    last_row: Option<Vec<f64>>,
+    shares: Vec<f64>,
+    cash: f64,
+    equity: f64,
+}
+
+impl Live {
+    pub fn new(runner_enabled: bool) -> Result<Arc<Self>> {
+        let journal = Journal::open(&qbot_core::data::data_dir().join("live.sqlite"))?;
+        let end = cal::last_completed_session(cal::now_ny());
+        let engine = match Engine::load(Some(end)) {
+            Ok(e) => e,
+            Err(e) => {
+                tracing::warn!("no usable price data ({e}); downloading it now, which takes a few minutes the first time");
+                crate::download::run(false, false)?;
+                Engine::load(Some(end))?
+            }
+        };
+        tracing::info!("data loaded: {} tickers through {}", engine.ctx.panel.n(), engine.last_date());
+        let data_ok = AtomicBool::new(engine.missing_last_bar().acceptable());
+        Ok(Arc::new(Live { engine: RwLock::new(Arc::new(engine)), journal: Mutex::new(journal), heartbeat: AtomicI64::new(0),
+                           runner_enabled, signal_lock: Mutex::new(()), data_ok, incomplete_tries: AtomicU32::new(0) }))
+    }
+
+    pub fn engine(&self) -> Arc<Engine> { self.engine.read().unwrap_or_else(|e| e.into_inner()).clone() }
+    pub fn journal(&self) -> MutexGuard<'_, Journal> { lock(&self.journal) }
+
+    fn msg(&self, level: &str, text: &str) {
+        match level { "error" => tracing::error!("{text}"), "warning" => tracing::warn!("{text}"), _ => tracing::info!("{text}") }
+        let _ = self.journal().message(level, text);
+    }
+
+    // ---- runner -----------------------------------------------------------------------
+    pub fn spawn_runner(self: &Arc<Self>) {
+        let me = self.clone();
+        std::thread::Builder::new().name("runner".into()).spawn(move || me.runner_loop()).expect("spawn runner");
+    }
+
+    fn runner_loop(&self) {
+        self.msg("info", "Runner started.");
+        let mut last_refresh_try: Option<DateTime<Utc>> = None;
+        let mut last_mark: Option<DateTime<Utc>> = None;
+        loop {
+            self.heartbeat.store(Utc::now().timestamp(), Ordering::Relaxed);
+            let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+                let now = cal::now_ny();
+                let d = cal::last_completed_session(now);
+                let settled = now >= cal::close_dt(d) + Duration::minutes(20);
+                let due = last_refresh_try.is_none_or(|t| Utc::now() - t > Duration::minutes(10));
+                let stale = self.engine().last_date() < d || !self.data_ok.load(Ordering::Relaxed);
+                if stale && settled && due {
+                    last_refresh_try = Some(Utc::now());
+                    self.refresh(d)?;
+                }
+                self.compute_signals()?;
+                if cal::is_open(now) && last_mark.is_none_or(|t| Utc::now() - t >= Duration::minutes(5)) {
+                    last_mark = Some(Utc::now());
+                    self.mark_all()?;
+                }
+                Ok(())
+            }));
+            match step {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => self.msg("error", &format!("Runner step failed: {e:#}")),
+                Err(_) => self.msg("error", "Runner step panicked; it will retry."),
+            }
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    }
+
+    pub fn runner_alive(&self) -> bool {
+        self.runner_enabled && Utc::now().timestamp() - self.heartbeat.load(Ordering::Relaxed) < 120
+    }
+
+    /// Download fresh prices and swap in a new engine.
+    pub fn refresh(&self, through: NaiveDate) -> Result<()> {
+        self.msg("info", &format!("Refreshing prices for the {} close...", through));
+        let (ok, failed) = crate::download::refresh_for_live()?;
+        let eng = Engine::load(Some(through))?;
+        let got = eng.last_date();
+        let missing = eng.missing_last_bar();
+        *self.engine.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(eng);
+        if missing.acceptable() {
+            self.incomplete_tries.store(0, Ordering::Relaxed);
+            self.data_ok.store(true, Ordering::Relaxed);
+        } else {
+            let tries = self.incomplete_tries.fetch_add(1, Ordering::Relaxed) + 1;
+            let what = format!("{} ETFs and {} stocks have no {got} bar yet (for example {})",
+                               missing.etfs, missing.stocks, missing.examples.join(", "));
+            if tries < MAX_INCOMPLETE_TRIES {
+                self.data_ok.store(false, Ordering::Relaxed);
+                self.msg("warning", &format!("{what}. Holding new targets and retrying in 10 minutes."));
+            } else {
+                self.data_ok.store(true, Ordering::Relaxed);
+                self.msg("warning", &format!("{what} after {tries} tries; going ahead without them."));
+            }
+        }
+        let j = self.journal();
+        j.set("last_data_refresh", &Utc::now().to_rfc3339())?;
+        j.set("last_data_date", &got.to_string())?;
+        drop(j);
+        if got < through {
+            self.msg("warning", &format!("Yahoo hasn't published the {through} bars yet (have {got}); retrying in 10 minutes."));
+        } else {
+            self.msg("info", &format!("Prices updated through {got} ({ok} tickers, {failed} unavailable)."));
+        }
+        Ok(())
+    }
+
+    /// Journal new targets for every active session whose strategy issued a new row at or
+    /// before the latest close. Idempotent: safe to call any number of times.
+    pub fn compute_signals(&self) -> Result<()> {
+        let _g = lock(&self.signal_lock);
+        if !self.data_ok.load(Ordering::Relaxed) { return Ok(()); }
+        let eng = self.engine();
+        let p = &eng.ctx.panel;
+        let i = p.t() - 1;
+        let d = p.dates[i];
+        let sessions = self.journal().sessions()?;
+        for s in sessions.iter().filter(|s| s.status == "active" && d >= s.first_signal) {
+            let last = self.journal().last_signal(&s.id)?;
+            if last.is_some_and(|l| l >= d) { continue; }
+            let bundle = {
+                let mut cache = lock(&eng.cache);
+                build_targets(p, &s.config.strategy(), s.capital, &mut cache)
+            };
+            let bundle = match bundle {
+                Ok(b) => b,
+                Err(e) => { self.msg("error", &format!("{}: couldn't compute targets: {e}", s.name)); continue; }
+            };
+            let Some((&ri, w)) = bundle.targets.rows.range(..=i).next_back() else { continue };
+            // the strategy rebalances weekly; only journal a row we haven't acted on yet
+            if last.is_some_and(|l| p.dates[ri] <= l) { continue; }
+            let weights: BTreeMap<String, f64> = w.iter().enumerate()
+                .filter(|(_, x)| x.is_finite() && x.abs() > 1e-9)
+                .map(|(c, x)| (p.tickers[c].clone(), (x * 1e8).round() / 1e8)).collect();
+            if self.journal().record_targets(&s.id, d, &weights)? {
+                self.journal().set("last_signal_date", &d.to_string())?;
+                self.msg("info", &format!("{}: new targets from the {} close ({} holdings); orders go in at the next open.",
+                                          s.name, d, weights.len()));
+            }
+        }
+        Ok(())
+    }
+
+    // ---- replay ----------------------------------------------------------------------
+    fn replay(&self, eng: &Engine, s: &Session) -> Result<Replay> {
+        let p = &eng.ctx.panel;
+        let n = p.n();
+        let last = p.t() - 1;
+        let mut cfg = s.config.engine_config()?;
+        cfg.initial_capital = s.capital;
+        cfg.cash_like_col = p.col(universe::CASH_PROXY);
+        cfg.settle_at_end = false;
+        let mut targets = Targets::new(n);
+        for (d, w) in self.journal().targets(&s.id)? {
+            // a signal date missing from the panel means the data was revised; skip it
+            let Some(i) = p.date_index(d) else { continue };
+            let mut row = vec![0.0; n];
+            for (t, x) in &w { if let Some(c) = p.col(t) { row[c] = *x; } }
+            targets.set(i, row);
+        }
+        let first_idx = targets.rows.keys().next().copied();
+        let last_row = targets.rows.get(&last).cloned();
+        let mut rep = Replay { cfg, first_idx, run: None, last_row, shares: vec![0.0; n], cash: s.capital, equity: s.capital };
+        if let Some(fi) = first_idx {
+            let start = fi + 1;
+            if start <= last {
+                let res = run_backtest(p, &eng.ctx.liq, &targets, &rep.cfg, start, last, false);
+                let mut spy = Targets::new(n);
+                if let Some(c) = p.col(universe::BENCHMARK) {
+                    let mut row = vec![0.0; n];
+                    row[c] = 1.0;
+                    spy.set(fi, row);
+                }
+                let bench = run_backtest(p, &eng.ctx.liq, &spy, &rep.cfg, start, last, false);
+                for pos in &res.positions { if let Some(c) = p.col(&pos.ticker) { rep.shares[c] = pos.shares; } }
+                let day = res.days.last().expect("at least one day");
+                rep.cash = day.cash;
+                rep.equity = day.equity;
+                rep.run = Some((res, bench, start));
+            }
+        }
+        Ok(rep)
+    }
+
+    /// Orders the engine would send at the next open for the targets journaled at the last close
+    /// (same no-trade band and share rounding as the engine; priced at the last close).
+    fn pending(&self, eng: &Engine, rep: &Replay) -> Vec<Order> {
+        let Some(w) = &rep.last_row else { return Vec::new() };
+        let p = &eng.ctx.panel;
+        let last = p.t() - 1;
+        let cfg = &rep.cfg;
+        let investable = rep.equity.max(0.0) * (1.0 - cfg.cash_buffer);
+        let gross: f64 = w.iter().map(|x| x.abs()).sum();
+        let scale = if gross > cfg.max_leverage && cfg.max_leverage > 0.0 { cfg.max_leverage / gross } else { 1.0 };
+        let mut out = Vec::new();
+        for c in 0..p.n() {
+            let wt = w[c] * scale;
+            if wt == 0.0 && rep.shares[c] == 0.0 { continue; }
+            let px = p.raw_close.get(last, c);
+            if !(px.is_finite() && px > 0.0) { continue; }
+            let cur = rep.shares[c] * px;
+            let tgt = wt * investable;
+            let exiting = tgt == 0.0 && rep.shares[c] != 0.0;
+            let band = cfg.rebalance_band.max(cfg.rebalance_band_rel * wt.abs()) * rep.equity.max(1e-9);
+            if !exiting && rep.shares[c] != 0.0 && (tgt - cur).abs() < band { continue; }
+            let new_sh = if exiting { 0.0 } else if cfg.costs.fractional_shares { (tgt / px * 1e6).round() / 1e6 } else { (tgt / px).trunc() };
+            let q = new_sh - rep.shares[c];
+            if q == 0.0 || (!exiting && (q * px).abs() < cfg.costs.min_order_notional) { continue; }
+            out.push(Order { col: c, shares: q, price: px });
+        }
+        out.sort_by(|a, b| (b.shares * b.price).abs().partial_cmp(&(a.shares * a.price).abs()).unwrap_or(std::cmp::Ordering::Equal));
+        out
+    }
+
+    // ---- intraday marks ----------------------------------------------------------------
+    /// Mark every active session to market. Orders queued at yesterday's close are assumed
+    /// filled at today's open (booked properly once today's bar is downloaded).
+    pub fn mark_all(&self) -> Result<()> {
+        let eng = self.engine();
+        let p = &eng.ctx.panel;
+        let sessions: Vec<Session> = self.journal().sessions()?.into_iter().filter(|s| s.status == "active").collect();
+        let mut books = Vec::new();
+        let mut tickers = std::collections::BTreeSet::new();
+        for s in &sessions {
+            let rep = self.replay(&eng, s)?;
+            if rep.first_idx.is_none() { continue; }
+            let (shares, cash) = after_pending(&rep, &self.pending(&eng, &rep));
+            for (c, q) in shares.iter().enumerate() { if *q != 0.0 { tickers.insert(p.tickers[c].clone()); } }
+            books.push((s.id.clone(), shares, cash));
+        }
+        if books.is_empty() { return Ok(()); }
+        let quotes = yahoo::latest_quotes(&yahoo::client(), &tickers.into_iter().collect::<Vec<_>>());
+        let last = p.t() - 1;
+        let now = Utc::now();
+        let j = self.journal();
+        for (id, shares, cash) in books {
+            let mut eq = cash;
+            for (c, q) in shares.iter().enumerate() {
+                if *q == 0.0 { continue; }
+                let px = quotes.get(&p.tickers[c]).map(|q| q.price).filter(|x| x.is_finite() && *x > 0.0)
+                    .unwrap_or_else(|| p.raw_close.get(last, c));
+                if px.is_finite() { eq += q * px; }
+            }
+            j.add_mark(&id, now, eq)?;
+        }
+        j.prune_marks(now - Duration::days(7))?;
+        Ok(())
+    }
+
+    // ---- sessions ----------------------------------------------------------------------
+    pub fn create_session(&self, name: &str, capital: f64, broker: &str, config: Option<BacktestRequest>) -> Result<Session> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 80 { return Err(anyhow!("give the session a name (up to 80 characters)")); }
+        if !(capital.is_finite() && (100.0..=1e9).contains(&capital)) { return Err(anyhow!("starting sum must be between $100 and $1,000,000,000")); }
+        let mut cfg = config.unwrap_or_default();
+        cfg.capital = capital;
+        cfg.broker = broker.to_string();
+        cfg.capitals = None;
+        cfg.engine_config()?; // validates the broker preset
+        if !cfg.strategy().sleeves.values().any(|v| *v) { return Err(anyhow!("turn on at least one strategy sleeve")); }
+        // first trade at the next regular open; its signal is the close before that open
+        let now = cal::now_ny();
+        let first_open = cal::next_open(now).date_naive();
+        let s = Session {
+            id: new_id(), name: name.to_string(), capital, broker: broker.to_string(), config: cfg, created: Utc::now(),
+            first_signal: cal::prev_trading_day(first_open), status: "active".into(),
+        };
+        self.journal().insert_session(&s)?;
+        self.msg("info", &format!("Paper session \"{}\" created with ${}; it trades from the {} open.", s.name, thousands(capital), first_open));
+        Ok(s)
+    }
+
+    pub fn delete_session(&self, id: &str) -> Result<bool> {
+        let ok = self.journal().delete_session(id)?;
+        if ok { self.msg("info", "A paper session was deleted."); }
+        Ok(ok)
+    }
+
+    /// Summary row for the session list, or the full detail view.
+    pub fn view(&self, s: &Session, detail: bool) -> Result<Value> {
+        let eng = self.engine();
+        let p = &eng.ctx.panel;
+        let rep = self.replay(&eng, s)?;
+        let now = Utc::now();
+        let today_open = cal::open_dt(cal::now_ny().date_naive()).with_timezone(&Utc);
+        let marks = self.journal().marks_since(&s.id, today_open)?;
+        // marks cover today until today's bar is downloaded and booked
+        let today = cal::now_ny().date_naive();
+        let live_day = cal::is_trading_day(today) && now >= today_open && p.dates[p.t() - 1] < today;
+        let marks: Vec<(DateTime<Utc>, f64)> = if live_day { marks } else { Vec::new() };
+        let eq_series = rep.run.as_ref().map(|(r, _, _)| r.equity()).unwrap_or_default();
+        let close_eq = rep.equity;
+        let prev_close = if eq_series.len() >= 2 { eq_series[eq_series.len() - 2] } else { s.capital };
+        let (equity, day_pct) = match marks.last() {
+            Some((_, e)) => (*e, e / close_eq - 1.0),
+            None => (close_eq, if eq_series.len() >= 2 { close_eq / prev_close - 1.0 } else { 0.0 }),
+        };
+        let status = match s.status.as_str() {
+            "active" if rep.run.is_none() => "waiting",
+            st => st,
+        };
+        let mut v = json!({
+            "id": s.id, "name": s.name, "capital": s.capital, "broker": s.broker,
+            "created": s.created.with_timezone(&New_York).date_naive().to_string(),
+            "created_at": s.created.with_timezone(&New_York).to_rfc3339(),
+            "first_trade_date": p.dates.get(rep.first_idx.map(|i| i + 1).unwrap_or(usize::MAX)).map(|d| d.to_string())
+                .unwrap_or_else(|| cal::next_trading_day(s.first_signal).to_string()),
+            "equity": round2(equity), "return_pct": f(equity / s.capital - 1.0), "day_pct": f(day_pct), "status": status,
+            "data_through": p.dates[p.t() - 1].to_string(),
+        });
+        if !detail { return Ok(v); }
+        let o = v.as_object_mut().unwrap();
+        o.insert("config".into(), serde_json::to_value(&s.config)?);
+        // daily series and stats
+        if let Some((res, bench, start)) = &rep.run {
+            let dates = res.dates();
+            let beq = bench.equity();
+            o.insert("series".into(), json!({
+                "dates": dates.iter().map(|d| d.to_string()).collect::<Vec<_>>(),
+                "equity": eq_series.iter().map(|x| round2(*x)).collect::<Vec<_>>(),
+                "benchmark": beq.iter().map(|x| round2(*x)).collect::<Vec<_>>(),
+            }));
+            let dd = qbot_stats::metrics::drawdown_series(&eq_series);
+            let last_day = res.days.last().unwrap();
+            o.insert("metrics".into(), json!({
+                "total_return": f(close_eq / s.capital - 1.0),
+                "benchmark_return": f(beq.last().copied().unwrap_or(s.capital) / s.capital - 1.0),
+                "max_drawdown": f(dd.iter().cloned().fold(0.0, f64::min)),
+                "days_live": dates.len(), "trades": res.trades.len(),
+                "exposure": f(if last_day.equity > 0.0 { (last_day.long_value - last_day.cash_like) / last_day.equity } else { 0.0 }),
+                "first_fill": p.dates[*start].to_string(),
+            }));
+            let t = &res.totals;
+            o.insert("costs".into(), json!({
+                "commission": t.commission, "sec_fee": t.sec_fee, "finra_taf": t.finra_taf, "spread": t.spread, "impact": t.impact,
+                "margin_interest": t.margin_interest, "borrow_fee": t.borrow_fee, "fixed_fees": t.fixed_fees,
+                "dividend_withholding": t.dividend_withholding, "taxes": t.taxes, "dividends": t.dividends, "cash_interest": t.cash_interest,
+                "total_costs": t.total_costs(), "costs_pct_of_capital": t.total_costs() / s.capital,
+            }));
+            o.insert("positions".into(), Value::Array(res.positions.iter().map(|pp| json!({
+                "ticker": pp.ticker, "shares": pp.shares, "price": pp.price, "value": round2(pp.value),
+                "weight": if close_eq > 0.0 { pp.value / close_eq } else { 0.0 },
+            })).collect()));
+            o.insert("trades".into(), Value::Array(res.trades.iter().rev().take(500).map(|tr| json!({
+                "date": tr.date.to_string(), "ticker": tr.ticker, "shares": tr.shares, "price": tr.price, "notional": round2(tr.notional),
+                "commission": tr.commission, "fees": tr.fees, "slippage": tr.slippage, "reason": tr.reason,
+            })).collect()));
+        } else {
+            o.insert("series".into(), json!({"dates": [], "equity": [], "benchmark": []}));
+            o.insert("positions".into(), json!([]));
+            o.insert("trades".into(), json!([]));
+            o.insert("costs".into(), json!({}));
+            o.insert("metrics".into(), json!({}));
+        }
+        // orders for the next open (or this morning's, until today's bar is booked)
+        let last_d = p.dates[p.t() - 1];
+        let exec_day = cal::next_trading_day(last_d);
+        let filled_today = cal::now_ny() >= cal::open_dt(exec_day);
+        let when = if filled_today { format!("{exec_day} open (booked after the close)") } else { format!("{exec_day} open") };
+        let orders = self.pending(&eng, &rep);
+        o.insert("pending_orders".into(), Value::Array(orders.iter().map(|od| json!({
+            "ticker": p.tickers[od.col], "side": if od.shares > 0.0 { "buy" } else { "sell" },
+            "shares": (od.shares.abs() * 1e6).round() / 1e6, "est_price": round2(od.price),
+            "est_notional": round2(od.shares.abs() * od.price), "when": when,
+        })).collect()));
+        o.insert("intraday".into(), json!({
+            "times": marks.iter().map(|(t, _)| t.with_timezone(&New_York).to_rfc3339()).collect::<Vec<_>>(),
+            "equity": marks.iter().map(|(_, e)| round2(*e)).collect::<Vec<_>>(),
+            "prev_close": round2(close_eq),
+        }));
+        Ok(v)
+    }
+
+    pub fn status(&self) -> Result<Value> {
+        let now = cal::now_ny();
+        let eng = self.engine();
+        let j = self.journal();
+        let mut msgs: Vec<Value> = j.recent_messages(6)?.into_iter()
+            .filter(|m| Utc::now() - m.ts < Duration::days(3))
+            .map(|m| json!({"level": m.level, "text": m.text, "ts": m.ts.with_timezone(&New_York).to_rfc3339()})).collect();
+        let d = cal::last_completed_session(now);
+        if eng.last_date() < d && now >= cal::close_dt(d) + Duration::minutes(20) {
+            msgs.insert(0, json!({"level": "warning", "text": format!("Price data ends {}; the {} close hasn't been downloaded yet.", eng.last_date(), d)}));
+        }
+        let refreshed = j.get("last_data_refresh")?.unwrap_or_else(|| eng.loaded_at.to_rfc3339());
+        let refreshed = DateTime::parse_from_rfc3339(&refreshed).map(|t| t.with_timezone(&New_York).to_rfc3339()).unwrap_or(refreshed);
+        Ok(json!({
+            "market_open": cal::is_open(now),
+            "now_et": now.to_rfc3339(),
+            "next_open": cal::next_open(now).to_rfc3339(),
+            "next_close": cal::next_close(now).to_rfc3339(),
+            "last_data_refresh": refreshed,
+            "data_through": eng.last_date().to_string(),
+            "last_signal_date": j.get("last_signal_date")?,
+            "runner_alive": self.runner_alive(),
+            "messages": msgs,
+        }))
+    }
+}
+
+/// Holdings and cash after the queued orders fill at the last close price (estimate).
+fn after_pending(rep: &Replay, orders: &[Order]) -> (Vec<f64>, f64) {
+    let mut shares = rep.shares.clone();
+    let mut cash = rep.cash;
+    for o in orders { shares[o.col] += o.shares; cash -= o.shares * o.price; }
+    (shares, cash)
+}
+
+fn round2(x: f64) -> f64 { (x * 100.0).round() / 100.0 }
+
+fn thousands(x: f64) -> String {
+    let s = format!("{:.0}", x.abs());
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 { out.push(','); }
+        out.push(ch);
+    }
+    out
+}
+
+fn new_id() -> String {
+    use rand_like::next;
+    format!("s{:x}{:04x}", Utc::now().timestamp_millis(), next() & 0xffff)
+}
+
+/// Tiny id-salt source (no extra dependency): hashes time and a counter.
+mod rand_like {
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    pub fn next() -> u64 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(N.fetch_add(1, Ordering::Relaxed));
+        h.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The paper path (journal -> replay) must reproduce a direct backtest of the same targets.
+    #[test]
+    fn replay_matches_backtest() {
+        if std::env::var("QBOT_DATA").is_err() && std::path::Path::new("../../data/prices").exists() {
+            std::env::set_var("QBOT_DATA", "../../data");
+        }
+        let Ok(eng) = Engine::load(None) else { eprintln!("no data; skipped"); return };
+        let p = &eng.ctx.panel;
+        let live = Live { engine: RwLock::new(Arc::new(Engine::load(None).unwrap())), journal: Mutex::new(Journal::in_memory().unwrap()),
+                          heartbeat: AtomicI64::new(0), runner_enabled: false, signal_lock: Mutex::new(()),
+                          data_ok: AtomicBool::new(true), incomplete_tries: AtomicU32::new(0) };
+        let first = NaiveDate::from_ymd_opt(2026, 10, 1).unwrap();
+        let fi = p.first_on_or_after(first);
+        let s = Session { id: "t".into(), name: "t".into(), capital: 10_000.0, broker: "alpaca".into(), config: BacktestRequest::default(),
+                          created: Utc::now(), first_signal: p.dates[fi], status: "active".into() };
+        let bundle = build_targets(p, &s.config.strategy(), s.capital, &mut lock(&eng.cache)).unwrap();
+        // journal exactly what the runner would: the latest row at the first signal, then each new row
+        let mut direct = Targets::new(p.n());
+        let w0 = bundle.targets.ffill_at(fi).unwrap().clone();
+        let to_map = |w: &Vec<f64>| -> BTreeMap<String, f64> { w.iter().enumerate().filter(|(_, x)| x.abs() > 1e-9).map(|(c, x)| (p.tickers[c].clone(), *x)).collect() };
+        live.journal().record_targets("t", p.dates[fi], &to_map(&w0)).unwrap();
+        direct.set(fi, w0);
+        for (&i, w) in bundle.targets.rows.range(fi + 1..) {
+            live.journal().record_targets("t", p.dates[i], &to_map(w)).unwrap();
+            direct.set(i, w.clone());
+        }
+        let rep = live.replay(&live.engine(), &s).unwrap();
+        let (res, bench, start) = rep.run.as_ref().expect("fills exist");
+        assert_eq!(*start, fi + 1);
+        let mut cfg = s.config.engine_config().unwrap();
+        cfg.cash_like_col = p.col(universe::CASH_PROXY);
+        let want = run_backtest(p, &eng.ctx.liq, &direct, &cfg, fi + 1, p.t() - 1, false);
+        let (a, b) = (res.equity(), want.equity());
+        assert_eq!(a.len(), b.len());
+        for (x, y) in a.iter().zip(&b) { assert!((x / y - 1.0).abs() < 1e-9, "{x} vs {y}"); }
+        // invested from the first open, and the SPY benchmark too
+        assert!(res.days[0].long_value > 0.9 * s.capital, "first-day exposure {}", res.days[0].long_value);
+        assert!(bench.days[0].long_value > 0.9 * s.capital);
+        // after replay, the estimated pending orders are exactly the ones for the last journaled row (if any)
+        let orders = live.pending(&live.engine(), &rep);
+        if rep.last_row.is_none() { assert!(orders.is_empty()); }
+    }
+}
