@@ -68,6 +68,7 @@ impl Engine {
         let (last, prev) = (p.t() - 1, p.t() - 2);
         if self.market() != Market::Us {
             for c in 0..p.n() {
+                if qbot_core::market::FALLBACK_ONLY.contains(&p.tickers[c].as_str()) { continue; }
                 if p.close.get(prev, c).is_finite() && !p.close.get(last, c).is_finite() {
                     m.etfs += 1;
                     if m.examples.len() < 5 { m.examples.push(p.tickers[c].clone()); }

@@ -1,6 +1,6 @@
 # qbot: what was built, how it was tested, and how it holds up
 
-*Data through the close of 18 December 2026. Every number below comes from `qbot research`, which rebuilds them from scratch in about a minute; the raw output is in `reports/research_results.json`.*
+*Data through the close of 18 December 2026. Every US number below comes from `qbot research`, which rebuilds them from scratch in about a minute; the raw output is in `reports/research_results.json`. The phase three section, on EU funds and crypto, uses later data and `qbot backtest`.*
 
 ## The short version
 
@@ -13,6 +13,8 @@ So the bot earned about half of the market's return for half of its risk. Its Sh
 Expect less in live trading. A realistic guess for the live Sharpe is about 0.34, half the backtest, because published strategies lose a third to two thirds of their edge after publication and our stock data misses delisted companies. In a taxable US account, taxes cut the backtest's 7.0% to 5.3% a year, while SPY held and sold at the end still compounds at 12.4%. This strategy belongs in a tax-advantaged account (IRA, Roth IRA, or an ISA in the UK) or not at all.
 
 If you want the highest long-run return and can sit through a 34% drop, an S&P 500 index fund beat this bot over 2010 to 2026. The bot suits someone who wants a smoother ride and is willing to give up return for it.
+
+Phase three added EU funds and crypto, both in euros. The one new strategy with a wide lead over the S&P 500 on return is a trend rule on bitcoin and ether. It made 25.9% a year from January 2018 to November 2026 against 14.5% for the S&P 500 in euros, with a similar worst loss (−36% against −34%), but its lead on risk-adjusted return isn't reliable. A trend-gated 2x S&P 500 fund beat the index by only about half a point a year and runs as a paper test. For €100, buying and holding an S&P 500 fund and topping it up monthly beat every short-term rule. See [Phase three](#phase-three-eu-funds-and-crypto) and [docs/STRATEGIES.md](docs/STRATEGIES.md).
 
 ## What was built
 
@@ -74,7 +76,7 @@ Value, quality and investment factors were rated include-with-caution but need c
 
 ## How it was tested
 
-**Engine checks.** At zero cost, buying SPY and reinvesting dividends grows $1 to $8.99 from 2005 to 2026, against $9.01 for SPY's total return; the gap is the one-day delay in reinvesting dividends. Eighteen unit tests build small synthetic markets to check splits, dividends and withholding, delistings, each regulatory fee, broker minimums, no-trade bands, whole-share rounding, interest on cash, leverage and buying-power limits, the volume cap and fill timing. Writing them turned up one real bug: a missing weight, which should mean "leave this position alone", was read as zero and sold the position. It is fixed; no strategy produced missing weights, so the published numbers were unaffected. Tax lots, wash sales and loss netting have their own tests. The strategy lab has its own tests: a planted edge must be found, random scores must not show one, a score built from next month's return must be credited only to that month, and a company filing must not count before the day after it was filed. Writing them turned up two measurement bugs in the lab, both fixed before any lab result was published. The workspace has 80 tests in all.
+**Engine checks.** At zero cost, buying SPY and reinvesting dividends grows $1 to $8.99 from 2005 to 2026, against $9.01 for SPY's total return; the gap is the one-day delay in reinvesting dividends. Eighteen unit tests build small synthetic markets to check splits, dividends and withholding, delistings, each regulatory fee, broker minimums, no-trade bands, whole-share rounding, interest on cash, leverage and buying-power limits, the volume cap and fill timing. Writing them turned up one real bug: a missing weight, which should mean "leave this position alone", was read as zero and sold the position. It is fixed; no strategy produced missing weights, so the published numbers were unaffected. Tax lots, wash sales and loss netting have their own tests. The strategy lab has its own tests: a planted edge must be found, random scores must not show one, a score built from next month's return must be credited only to that month, and a company filing must not count before the day after it was filed. Writing them turned up two measurement bugs in the lab, both fixed before any lab result was published. The workspace now has 108 tests: 65 in the core crate, 19 in the app and 24 in the statistics crate.
 
 **Same code path for paper and backtest.** A test journals the strategy's targets from October 2026 onward, replays them the way the live runner does, and checks the result against a direct backtest of the same targets. They match to one part in a billion every day.
 
@@ -214,6 +216,64 @@ The first ten tests, from 2011, found no reliable return spread for any classic 
 
 After the 18 December 2026 close, a $100,000 account would hold 43% in T-bills (BIL), 28% in US real estate (VNQ) and 29% spread across 162 low-volatility and momentum stocks. That is a defensive position. Real estate is the only asset class with a positive trend on every lookback, gold and emerging markets have fallen about 16% in three months, and SPY sits just below its 200-day average, so the market filter has halved the stock sleeves.
 
+## Phase three: EU funds and crypto
+
+*Data to 21 December 2026 (crypto to 20 December). These numbers come from `qbot backtest --market <market> --strategy <id>`, not from `qbot research`. Details, tables for every strategy and the commands are in [docs/STRATEGIES.md](docs/STRATEGIES.md).*
+
+The brief for this phase asked for four strategies: one that uses leverage to beat the S&P 500 by a real margin, one that does well with €100 over days to weeks, one for crypto, and one of our own choosing with experimental backing. Copying politicians and corporate insiders was added the same day, then an audit of a social-media tier list of crypto strategies, then memecoins and other alt coins. Midway, the rule became: build only strategies that beat the S&P 500.
+
+### What was researched
+
+Eight research files, each with its own replication and a specification fixed before the first backtest:
+
+| File | Question | Finding |
+|---|---|---|
+| `05-leveraged-sp500.md` | Does leverage beat the S&P 500? | Constant 2x or 3x adds risk, not risk-adjusted return (2x fell 88% in 2000 to 2009, 3x 98%). A 2x fund switched off below the 200-day average beat the index historically, but the 95% range on its edge is about −3 to +9 points a year. |
+| `06-small-account-short-term.md` | What works with €100 over days to weeks? | Nothing beats buying and holding an S&P 500 fund. RSI(2), the best short-term rule, earned €2.2 to €2.4 a year on €100 against €14.8 for holding, and €1-per-order brokers wipe it out. |
+| `07-crypto.md` | What crypto patterns survive retail costs? | A volatility-sized trend vote on BTC and ETH. Long-only alt momentum and funding-rate carry don't survive. |
+| `08-earnings-events.md` | Earnings-date effects from SEC filings | Post-earnings drift is dead in large caps. A small pre-announcement premium remains, about 0.5 to 1% a year after costs. |
+| `09-politician-and-insider-trades.md` | Can you copy Congress or company insiders? | Copying Congress from the filing date earned −0.6% a year. Opportunistic insider buys earned +1.5% a year since 2012 (t 0.8). |
+| `10-crypto-branch-out.md` | Audit an Instagram tier list and look for new crypto edges | The tier list's top picks don't replicate. Nineteen new ideas found nothing better than the trend rule. |
+| `11-memecoins.md` | Is there a systematic memecoin strategy? | No. None of 29 trials passed. |
+| `12-alt-crypto.md` | Alt-coin strategies beyond BTC and ETH | No. None of 32 trials passed. Buying after an exchange listing loses 16 to 25% against bitcoin within 30 days. |
+
+### What was built
+
+- **Markets.** `--market us|eu|crypto` on `qbot download` and `qbot backtest`, and a market switch in the dashboard. EU funds trade on the Xetra calendar in euros; crypto trades every day at 00:00 UTC. Every annual figure uses that market's number of bars a year: 252 for the US and EU, 365 for crypto.
+- **Data.** EU fund prices from Yahoo, with one-day bad prints dropped and stale pre-listing quotes trimmed (DBPG had 11 bad prints). US signals used in EU strategies only count once the US close is known before the next Xetra open; a test covers Christmas 2024. Crypto prices from Coinbase EUR candles, checked against Binance (median gap 0.07%).
+- **Costs.** Percentage fees with maker and taker rates, FX fees, minimum order sizes and per-fund spreads. Five new presets: `ibkr_eu`, `trading212_eur` and `eur1_per_order` for EU funds, `bitvavo` and `kraken_pro_entry` for crypto.
+- **Monthly contributions,** with both time-weighted and money-weighted returns reported.
+- **Live paper trading** for each market on its own schedule: EU after the last US close, with orders at the next 09:00 Xetra open; crypto at 00:05 UTC.
+- **Strategies:** `crypto_trend_v1` (crypto default), `lrs2x` (EU, paper only), and buy-and-hold references in each market (`eu_buy_hold`, `crypto_buy_hold_btc`, `crypto_buy_hold_5050`, `spy_buy_hold`).
+
+The US results above are unchanged: the US backtest gives the same numbers as before this phase, apart from rounding noise in the fifteenth decimal place.
+
+### Results
+
+**`crypto_trend_v1`** holds BTC and ETH, half each, scaled by ten trend votes and cut back when volatility is high, with the rest in euros. In the Rust engine it reproduced the research: 31.4% a year against the research's 31.6% from July 2017, worst loss −35.8% against −37.2%, Sharpe 1.12 for both. Trading costs at Bitvavo take about 4% a year.
+
+Starting in July 2017 flatters it, because the second half of 2017 was a bull market. From January 2018:
+
+| Jan 2018 to Nov 2026 | `crypto_trend_v1` | S&P 500 in euros (SXR8) |
+|---|---|---|
+| Whole period: return / Sharpe / worst loss | 25.9% / 0.96 / −36% | 14.5% / 0.89 / −34% |
+| 2018 to 2020 | 36.7% / 1.23 | 12.5% / 0.70 |
+| 2021 | 85% / 1.85 | 41.5% / 2.66 |
+| 2022 | −24% | −13.7% |
+| 2023 to 2026 | 21.7% / 0.86 | 17.7% / 1.24 |
+
+It beat the S&P 500 on return in three of four periods, but on risk-adjusted return only in 2018 to 2020. After about 171 crypto trials its deflated Sharpe ratio is 0.54 to 0.88, short of the 0.95 we'd want. It stays the crypto default because none of the roughly 200 crypto ideas we tested did better, and because its worst loss (36%) is far smaller than bitcoin's (83%).
+
+**`lrs2x`** holds the Xtrackers S&P 500 2x fund (DBPG) while SPY is above its 200-day average and a euro overnight-rate fund (XEON) otherwise. From 2011 to 2026, with €100,000 at IBKR, it made 15.4% a year against SXR8's 14.7%, with a lower Sharpe ratio (0.74 against 0.93) and a deeper worst loss (−39.1% against −33.8%). From 2019 it trailed SXR8 by 0.1 points a year. It failed its reproduction: the research expected 17.9% a year from June 2011, but that run filled trades at the next day's close, and the bot fills at the next open. On switch days DBPG tended to move against the trade during the day, and that cost about 2 points a year. With close fills the engine matches the research (17.6%), so the code is right. Switching to close fills now would be a choice made after seeing the result, so `lrs2x` stays as written, as a paper test. If six months of paper trading confirm the open-fill drag, it will be deleted. It has been risk-off since 20 November 2026.
+
+**`eu_buy_hold`** is the answer for a small account. €100 plus €50 a month on Trading 212 from November 2010 grew to €37,456 from €9,750 paid in, at 15.3% a year time-weighted and €7 of costs.
+
+### What failed
+
+Dropped without being built, under the rule to build only what beats the S&P 500: RSI(2) for €100 (about 2.2% a year), the earnings-announcement premium (about 0.5 to 1% a year expected after costs), opportunistic insider buys (+1.5% a year since 2012) and a paper-only stablecoin tracker. `lrs15`, a 1.5x version of `lrs2x`, was built and deleted: 12.8% a year against SXR8's 14.7%. Memecoins (29 trials) and other alt coins (32 trials) produced nothing worth building. The Instagram tier list's best numbers come from look-ahead and luck: the best of 15 random zero-skill strategies on the same prices has a median result of +208%. The research files have the full record.
+
+Senate trading data is left out because the Senate's terms bar commercial use. Everything in the politician and insider research comes from public, legally required filings.
+
 ## Limitations
 
 - **Free data.** Yahoo is unofficial, rate-limited and for personal use. A missing or revised bar changes the signals. The bot keeps working if a day's download fails, but a broker-grade data feed is better for real money.
@@ -222,12 +282,21 @@ After the 18 December 2026 close, a $100,000 account would hold 43% in T-bills (
 - **Short history for the stock sleeves.** Before 2010 the stock universe is too incomplete to trust, so the realistic test period is 17 years. That's one full cycle of a long bull market plus three sharp bear markets.
 - **Fundamentals are tested, not traded.** Value, quality and the other accounting factors are in the strategy lab, built from SEC filings with each figure dated by when it was filed. None of them earned a reliable edge in large US stocks since 2011, so the default portfolio doesn't use them. See [docs/STRATEGY_LAB.md](docs/STRATEGY_LAB.md).
 - **Intraday marks are estimates.** On a rebalance day, the dashboard prices that morning's trades at the previous close until the day's bar is downloaded.
+- **No German tax model.** EU and crypto backtests run without taxes. In Germany a trend rule on crypto gives up the tax exemption for coins held more than a year, and the leveraged rule realises gains about once a year; both can erase a small pre-tax edge.
+- **Risk-free rate of zero outside the US.** Sharpe ratios for EU and crypto are computed against 0%, not a euro deposit rate. The cash fund XEON earns its own return inside the backtest.
+- **Withdrawal fees aren't modelled.** Taking euros out by SEPA is free at Bitvavo and €1 at Kraken; moving coins to your own wallet costs a flat fee per withdrawal.
+- **Crypto spreads come from one order-book snapshot** (21 December 2026). Spreads widen sharply in crashes, which that snapshot doesn't show.
+- **Yahoo's Xetra data has gaps.** Some holidays before 2022 and some recent days are missing, so EU results can end a few days before the US ones.
 
 ## How to reproduce everything
 
 ```sh
 cargo build --release
 ./target/release/qbot download      # about 2 minutes the first time
+./target/release/qbot download --market eu
+./target/release/qbot download --market crypto
 ./target/release/qbot research      # about a minute; rewrites reports/
 ./target/release/qbot serve         # dashboard at http://127.0.0.1:8787
 ```
+
+For the phase three numbers, run `qbot backtest --market <market> --strategy <id>`; [docs/STRATEGIES.md](docs/STRATEGIES.md) lists the commands.

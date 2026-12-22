@@ -49,6 +49,11 @@ const EU_INSTRUMENTS: &[Instrument] = &[
     Instrument { ticker: "SPYL.DE", name: "SPDR S&P 500 UCITS ETF (Acc), Xetra", currency: "EUR", since: (2023, 10, 1) },
 ];
 
+/// Listings kept only as a backup price for another fund (XS2L.MI stands in for DBPG.DE on a day
+/// Xetra has no DBPG bar). They follow another exchange's calendar, so a missing bar on one of
+/// them must not hold the live runner.
+pub const FALLBACK_ONLY: &[&str] = &["XS2L.MI"];
+
 /// Series the EU strategies read but don't trade (stored in `eu/signals/`).
 const EU_SIGNALS: &[Instrument] = &[
     Instrument { ticker: "SPY", name: "SPDR S&P 500 ETF (US close, USD) - signal for the leverage rule", currency: "USD", since: (1999, 1, 1) },

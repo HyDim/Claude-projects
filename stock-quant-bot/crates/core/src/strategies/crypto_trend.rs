@@ -10,7 +10,7 @@
 //!   score    = (score_slow + score_fast) / 2
 //!   sigma    = sqrt(EWMA(r^2, halflife 20 bars)) * sqrt(365), r = close-to-close return
 //!   w_coin   = 0.5 * score * min(1, 0.50 / sigma)        (scales down only, never levers)
-//! Long-only, the rest in EUR cash; a row every bar. The no-trade band max(5%, EUR 5 / NAV) is
+//! Long-only, the rest in EUR cash; a row every bar once a coin's slow votes are defined. The no-trade band max(5%, EUR 5 / NAV) is
 //! the engine's `rebalance_band` 0.05 plus the bitvavo preset's EUR 5 minimum order (see
 //! [`HINTS`]); fills are all taker, as the spec's backtest assumes.
 //!
@@ -53,8 +53,15 @@ pub fn build(p: &Panel, _ctx: &StrategyCtx) -> Result<Targets> {
         }).collect();
         (c, w)
     }).collect();
+    // The track record starts once one coin's full (slow) vote set is defined; before that the
+    // strategy is warming up, and rows there would start the backtest in cash while the
+    // benchmark is invested. (Research's 2017-07 window starts after this point.)
+    let start = cols.iter()
+        .filter_map(|&(c, _)| vote_score(p.close.col(c), &SLOW.0, SLOW.1).iter().position(Option::is_some))
+        .min()
+        .unwrap_or(p.t());
     let mut out = Targets::new(p.n());
-    for i in 0..p.t() {
+    for i in start..p.t() {
         let mut row = vec![0.0; p.n()];
         for (c, w) in &weights { row[*c] = w[i]; }
         out.set(i, row);
@@ -141,7 +148,9 @@ mod tests {
         let full = build(&p, &StrategyCtx::default()).unwrap();
         for i in [0, 40, 99, 160, 365, 366, 500, 700, 899] {
             let cut = build(&truncate(&p, i + 1), &StrategyCtx::default()).unwrap();
-            for k in 0..=i {
+            let want: Vec<usize> = full.rows.keys().copied().filter(|&k| k <= i).collect();
+            assert_eq!(cut.rows.keys().copied().collect::<Vec<_>>(), want, "rows present differ when the panel stops at {i}");
+            for k in want {
                 let (a, b) = (&full.rows[&k], &cut.rows[&k]);
                 assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-12), "bar {k} differs when the panel stops at {i}");
             }
@@ -160,7 +169,9 @@ mod tests {
         }
         // ETH (listed at bar 100) has no weight before its fast set is defined (56 bars) and
         // 30 returns of vol history
-        assert!((0..156).all(|i| tg.rows[&i][1] == 0.0));
+        assert!((0..156).all(|i| tg.rows.get(&i).is_none_or(|w| w[1] == 0.0)));
+        // rows start once BTC's slow set is defined (365 bars), not during the warm-up
+        assert_eq!(tg.rows.keys().next(), Some(&365));
         // a steady uptrend with tiny volatility gets the full sleeve weight
         let t = 400;
         let d0 = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
@@ -171,8 +182,10 @@ mod tests {
         let tq = build(&q, &StrategyCtx::default()).unwrap();
         assert!((tq.rows[&399][0] - 0.5).abs() < 1e-12, "all ten votes up, vol 2%/yr -> 0.5");
         assert_eq!(tq.rows[&399][1], 0.0, "all votes down -> flat");
-        // between 56 and 364 bars only the fast set counts, at half weight
-        assert!((tq.rows[&200][0] - 0.25).abs() < 1e-12);
+        // between 56 and 364 bars only the fast set counts, at half weight (that is how a coin
+        // listed later, like ETH, enters); the strategy itself only emits rows from bar 365
+        assert!((coin_score(q.close.col(0))[200] - 0.5).abs() < 1e-12);
+        assert!(!tq.rows.contains_key(&200));
     }
 
     #[test]

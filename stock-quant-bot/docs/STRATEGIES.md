@@ -1,0 +1,167 @@
+# Markets and strategies
+
+qbot trades three markets. Each has its own currency, its own benchmark and its own short list of strategies. This guide covers what each strategy holds, when it trades, what it costs, how it did in backtests, and what to expect from it. The second half lists the ideas we tested and dropped.
+
+The rule for this phase was to build only strategies that beat the S&P 500. One new strategy, `crypto_trend_v1`, clearly beat it on return, though not reliably once risk is counted. The 2x S&P 500 rule (`lrs2x`) beat it by only about half a point a year and runs as a paper session. Everything here is research, not investment advice.
+
+| Market | Currency | Benchmark | Default strategy | Cost presets |
+|---|---|---|---|---|
+| US stocks (`us`) | USD | SPY | The sleeve portfolio | `alpaca` (default), IBKR Pro tiered and fixed, IBKR Lite, Schwab, frictionless |
+| EU funds (`eu`) | EUR | SXR8 (iShares Core S&P 500 UCITS ETF on Xetra) | `eu_buy_hold` | `ibkr_eu` (default), `trading212_eur`, `eur1_per_order` |
+| Crypto (`crypto`) | EUR | Bitcoin | `crypto_trend_v1` | `bitvavo` (default), `kraken_pro_entry` |
+
+Backtest numbers below use data to 21 December 2026 (crypto to 20 December). Every benchmark is run by the same engine with the same cost preset. "Sharpe" is the Sharpe ratio, the return earned per unit of volatility: higher means more return for the same bumpiness. "Worst loss" is the largest fall from a previous peak.
+
+## US stocks
+
+The US market runs the original bot: trend following on asset-class ETFs, S&P 500 momentum and low-volatility stocks, with two risk overlays. It was built to fall less than the market in a crash. It was never meant to beat SPY, and it doesn't: from 2010 to 2026 it made 7.0% a year with a worst loss of 14.6%, while SPY made 13.5% with a worst loss of 33.5%. [REPORT.md](../REPORT.md) has the full results.
+
+`spy_buy_hold` is also available in the US market as a stand-alone reference.
+
+## EU funds
+
+![EU market, eu_buy_hold, €100 plus €50 a month](screenshots/markets-eu-100.png)
+
+The EU market trades UCITS funds on Xetra in euros, which a European retail investor can actually buy. Signals that come from the US (SPY's close) are only used once that close is known before the next Xetra session opens. The runner checks after the last US close, normally at 22:20 CET, and orders fill at the next Xetra open at 09:00.
+
+### `eu_buy_hold`: the answer for €100
+
+This holds SXR8 and invests any new cash once a month. It's the EU default and the bar every EU strategy has to clear.
+
+Our research for a €100 account (research/06) found that nothing short-term beats it. At €100 the strategy matters much less than how much you add each month. At a broker that charges about €1 per order, the fees alone grind a small account down. Trading 212 was the only broker found with zero commission, fractional shares, a euro-quoted S&P 500 fund and an API that places real orders (the `trading212_eur` preset).
+
+| | Paid in | Ends at | Yearly return | Sharpe | Worst loss | Costs |
+|---|---|---|---|---|---|---|
+| €1,000, `ibkr_eu`, from Nov 2010 | €1,000 | | 15.0% | 0.97 | −33% | |
+| €100, `trading212_eur`, Nov 2010 to Dec 2026 | €100 | €1,017 | 15.4% | 0.97 | −33.8% | €0.07 |
+| €100 + €50 a month, same | €9,750 | €37,456 | 15.3% time-weighted, 14.9% on your money | | | €7 |
+| €100 + €100 a month, same | €19,300 | €73,861 | 15.2% time-weighted, 14.9% on your money | | | |
+
+The screenshot ran on a data snapshot whose last Xetra bar is 17 December 2026, so its totals come out slightly lower than the table's.
+
+Don't plan on 15% a year. Those years were good for US large caps, and the euro fell against the dollar, which added about 2 points a year for a euro investor between 2014 and 2026 (research/06). Over 2004 to 2026 the S&P 500 in euros made 11.3% a year with a worst loss of 51%.
+
+### `lrs2x`: trend-gated 2x S&P 500 (paper only)
+
+**What it holds.** When SPY has closed more than 1% above its 200-day average for two days running, it holds the Xtrackers S&P 500 2x Leveraged Daily Swap UCITS ETF (DBPG on Xetra; XS2L on Milan is the fallback). After two closes more than 1% below the average, it moves everything to XEON, a fund that earns the euro overnight rate. It starts risk-off. It never borrows and never uses 3x products.
+
+**When it trades.** A switch happens about two and a half times a year. The signal comes from SPY's US close; the order fills at the next Xetra open.
+
+**Costs.** On `ibkr_eu` (0.05% a trade, at least €1.25, plus spread), costs came to 0.36% a year at €100,000. Turnover was 2.2 times a year.
+
+**Safety checks.** If SPY's latest bar is more than five calendar days old, it holds. If a held fund or SPY shows a one-day move that looks like a bad price print, it holds that day.
+
+| €100,000, `ibkr_eu`, next-open fills | Yearly return | Volatility | Sharpe | Worst loss | Worst year | SXR8: return / Sharpe / worst loss / worst year |
+|---|---|---|---|---|---|---|
+| 2011 to 2026 | 15.4% | 23.0% | 0.74 | −39.1% | −33.4% (2022) | 14.7% / 0.93 / −33.8% / −14.3% |
+| June 2011 to 2026 | 15.8% | 23.0% | 0.75 | −39.1% | −33.4% | 15.3% / 0.96 / −33.8% / −14.3% |
+| 2011 to 2018 | 14.3% | 21.9% | 0.72 | −27.2% | −14.3% | 12.7% / 0.86 / −20.0% / −1.0% |
+| 2019 to 2026 | 16.5% | 24.1% | 0.76 | −39.1% | −33.4% | 16.6% / 1.00 / −33.8% / −14.3% |
+
+At €100 on Trading 212 it stays ahead of `eu_buy_hold` after costs: €100 grew to €1,212 (16.6% a year, Sharpe 0.78, worst loss −39.0%, €25 of costs), and €100 plus €50 a month grew to €39,914 (16.5% time-weighted, €736 of costs).
+
+**Why it's paper only.** The research behind it (research/05) expected about 17.9% a year from June 2011. That run filled trades at the Xetra close the day after the signal. The bot's rule fills at the next open, and that costs about 2 points a year, because on switch days DBPG tended to move against the trade between the open and the close. Exits after big down days often bounced back during the day. What's left is an edge over SXR8 of about half a point a year (+0.5 to +0.7 over the full period), and none at all from 2019 (−0.1 points). It also has a lower Sharpe ratio than SXR8 and a deeper worst year. We could switch to close fills, but choosing them after seeing the result would be a new trial, not a fix. If six months of paper trading show the open-fill drag holds, it will be deleted.
+
+Even the research's own numbers weren't strong. Its 95% range on the excess return was about −3 to +9 points a year, its deflated Sharpe ratio after 28 trials was about 0.04, and it expected 0 to +3 points a year over the S&P 500 before tax. In a flat-tax country like Germany, realising gains about once a year can wipe out a 2-point pre-tax edge.
+
+**State today.** Risk-off since the close of 20 November 2026, holding XEON. At the 21 December US close, SPY's adjusted close was 728.64 against a 200-day average of 731.87, inside the band. It goes risk-on again after two closes above about 739.2.
+
+## Crypto
+
+![Crypto market, crypto_trend_v1, €1,000 start](screenshots/markets-crypto.png)
+
+The crypto market trades bitcoin and ether against the euro at Bitvavo, an exchange authorised under MiCA, the EU's crypto rules. Prices are Coinbase EUR daily candles (00:00 UTC), cross-checked against Binance. The runner computes signals at 00:05 UTC and fills at that day's open. Crypto trades 365 days a year, so every annual figure uses 365 days.
+
+### `crypto_trend_v1`: the crypto default
+
+**What it holds.** Half bitcoin and half ether when the trend is fully up, and euros otherwise. Each coin gets a score from two sets of trend votes: a slow set (28, 91, 182 and 365-day returns plus the 200-day average) and a fast set (7, 14, 28 and 56-day returns plus the 50-day average). The two scores are averaged. The position is then cut back whenever 20-day volatility runs above 50% a year. It never borrows, shorts or uses futures.
+
+**When it trades.** It checks every day and trades when a position is more than 5% of the account off target. The smallest order is €5. It turns the portfolio over about seven times a year.
+
+**Costs.** Every fill is counted as a taker order on Bitvavo: 0.25% fee, plus 0.01% spread and 0.01% slippage, so 0.27% a trade. That added up to about 4% a year, which is a lot. €1,000 and €100,000 give the same results.
+
+| €10,000, `bitvavo` | Yearly return | Volatility | Sharpe | Worst loss | Worst year | Costs | Bitcoin: return / worst loss | SXR8: return / worst loss |
+|---|---|---|---|---|---|---|---|---|
+| Jul 2017 to Dec 2026 | 31.1% | 27.7% | 1.12 | −35.8% | −23.5% | €25.6k | 37.0% / −83.1% | 14.2% / −33.3% |
+| Jul 2017 to Dec 2018 | 18.5% | 19.4% | 0.97 | −28.5% | −23.3% | €0.4k | 32.3% / −83.1% | 2.9% / −15.2% |
+| 2019 to 2026 | 33.6% | 29.1% | 1.14 | −35.8% | −23.5% | €19.6k | 37.3% / −73.6% | 16.6% / −33.7% |
+
+A 50/50 bitcoin and ether portfolio held over the same full period made 36.7% a year with a worst loss of 85.8%.
+
+The engine reproduces the research (research/07) closely: 31.4% a year against 31.6%, worst loss −35.8% against −37.2%, Sharpe 1.12 for both.
+
+**From 2018.** Those windows start in July 2017, in the middle of a bull market. From January 2018, the picture is less flattering:
+
+| Jan 2018 to Nov 2026 | `crypto_trend_v1` | SXR8 |
+|---|---|---|
+| Whole period: return / Sharpe / worst loss | 25.9% / 0.96 / −36% | 14.5% / 0.89 / −34% |
+| 2018 to 2020 | 36.7% / 1.23 | 12.5% / 0.70 |
+| 2021 | 85% / 1.85 | 41.5% / 2.66 |
+| 2022 | −24% | −13.7% |
+| 2023 to 2026 | 21.7% / 0.86 | 17.7% / 1.24 |
+
+It beat the S&P 500 on return in three of the four periods, but on return per unit of risk only in 2018 to 2020. Across the whole period its Sharpe ratio is about the same as SXR8's; research/12 puts the chance that it's truly higher at 55%, a coin flip. Its deflated Sharpe ratio, after all the crypto ideas we tried, is 0.54 to 0.88, below the 0.95 we'd want.
+
+What the strategy does reliably is avoid the worst of crypto crashes. Bitcoin fell 83% from its peak in this sample; the strategy's worst fall was 36%. In strong bull years it earns less than simply holding.
+
+**What to expect.** A return above the S&P 500's is plausible but not assured, with drops of a third or more along the way. It stays the crypto default because none of the roughly 200 crypto ideas we tested did better. That doesn't mean it reliably beats the stock market. In Germany it also gives up the tax exemption for coins held more than a year (see [DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md)).
+
+**State today.** After the 21 December 2026 bar the backtest holds roughly a tenth of the account in crypto (more ether than bitcoin) and the rest in euros.
+
+### Crypto buy-and-hold references
+
+- `crypto_buy_hold_btc` holds bitcoin. It's the crypto benchmark. With the Kraken Pro preset it made 53% a year with a worst loss of 83%.
+- `crypto_buy_hold_5050` holds half bitcoin, half ether, rebalanced each month end. From May 2017, €1,000 on Bitvavo made 38% a year (Sharpe 0.81) with a worst loss of 86% and €129 of fees.
+
+Both beat `crypto_trend_v1` on raw return over these periods. Both also lost more than four fifths of their value at their worst.
+
+## What we tested and dropped
+
+Each of these has a research file in `research/` with the full method and numbers.
+
+| Idea | Research | Why it was dropped |
+|---|---|---|
+| RSI(2) short-term trading for €100 | 06 | It made about 2.2% a year on SXR8, because it's invested only about 11% of the time. Buy-and-hold made about €14.8 a year on €100 against €2.2 to €2.4 for RSI(2). At €1 per order it loses about €14 a year. |
+| `lrs15` (half SXR8, half 2x fund when risk-on) | 05 | 12.8% a year against SXR8's 14.7% (2011 to 2026). Even with close fills it trailed SXR8 (14.5% against 15.3%). Code deleted. |
+| Earnings-announcement premium | 08 | Holding stocks in the weeks before their expected earnings date earned +2.2% a year gross (t 2.04), but only about 0.5 to 1% a year was expected after costs and decay. Its deflated Sharpe ratio was 0.71. Post-earnings drift is dead in large caps. |
+| Copying Congress trades | 09 | Buying House members' purchases on the disclosure date returned −0.6% a year against the equal-weight S&P 500 (t −0.6). The median trade reaches the public 28 days late, and 18% are filed after the 45-day deadline. The NANC ETF's alpha against SPY is about zero, and GOP lagged SPY by 3.4 points a year. |
+| Opportunistic insider buys (SEC Form 4) | 09 | +4.3% a year (t 2.2) from 2006 to 2026, but almost all of it came in 2009 and 2010. Since 2012 it's +1.5% (t 0.8). An insider's past success doesn't predict their next trade (rank correlation −0.04). |
+| Stablecoin shadow tracker | 10 | Stablecoin supply growth predicted bitcoin's next week only in 2024 to 2026 (t 2.36), not in earlier years. It was proposed as a paper-only tracker with no money behind it, and dropped under the rule to build only what beats the S&P 500. |
+| Memecoins | 11 | None of 29 trials passed. An equal-weight meme basket made 54.5% a year, all of it from DOGE and SHIB in 2021, then lost 30% a year from 2022, with a worst fall of 92%. Trend rules on memecoins did no better than the best of 29 random timers. Buying after a Binance listing lost 18% against bitcoin over 30 days (median). |
+| Other alt coins | 12 | None of 32 trials passed. Trend on the top 10 alts made 6.8% a year at Sharpe 0.42, and adding it to `crypto_trend_v1` lowered the Sharpe. The clearest finding is the listing effect: 30 days after a new listing, coins trailed bitcoin by 16% (Coinbase), 25% (Binance) and 19% (Upbit). That is a reason to avoid newly listed coins, and it can't be traded long-only. Staking ETH inside `crypto_trend_v1` would add only 0.1 to 0.5% a year. |
+| Instagram "tier list" of 15 crypto strategies | 10 | The top tier doesn't replicate. The post's +238% for 4-hour fake breakouts came out at −45% and −70% in our tests. Its +1,206% for Gann angles only reproduces with swing points that are known 5 days late (look-ahead); with honest timing it's +16% on bitcoin. The best of 15 zero-skill random strategies on the same prices has a median result of +208%. Only the trend-following family works, and it overlaps heavily with `crypto_trend_v1` with a lower Sharpe. |
+
+### Data we don't use
+
+Politician and insider research used only public, legally required disclosures: House periodic transaction reports and SEC Form 4 filings. The Senate's eFD system is excluded because its terms bar commercial use of the data (5 U.S.C. § 13107(c)), so the bot holds no Senate data.
+
+## How many ideas we tried, and why that matters
+
+If you test enough strategies, one of them will look good by chance. We logged every crypto variant: about 139 in research/07 and 10, 32 more in research/12 and 29 memecoin trials in research/11, so roughly 200 in all.
+
+The deflated Sharpe ratio (DSR) corrects for that. It asks: given how many strategies were tried and how different their results were, how likely is it that this one's true Sharpe ratio is above zero rather than just the luckiest draw? It runs from 0 to 1, and we want at least 0.95 before calling an edge real. `crypto_trend_v1` scores 0.54 to 0.88 at 171 trials; the range comes from different assumptions about how spread out the trial results were. That's why we describe it as plausible, not proven.
+
+## How to run them
+
+Download each market's data once. `qbot serve` keeps it fresh after that.
+
+```sh
+./target/release/qbot download                    # US: prices, S&P 500 membership, T-bill rate
+./target/release/qbot download --market eu        # Xetra UCITS funds, plus SPY and EUR/USD for signals
+./target/release/qbot download --market crypto    # Coinbase EUR daily candles for BTC and ETH
+```
+
+Backtest from the command line. The result prints as JSON.
+
+```sh
+./target/release/qbot backtest --list                                       # every market's strategies and cost presets
+./target/release/qbot backtest --market crypto --strategy crypto_trend_v1 --start 2017-07-01
+./target/release/qbot backtest --market eu --strategy lrs2x --capital 100000 --start 2011-01-01
+./target/release/qbot backtest --market eu --strategy eu_buy_hold --capital 100 --contribution 50 --broker trading212_eur
+```
+
+Outside the US the default starting sum is €1,000, the default start is the first day with data (for `crypto_trend_v1` the backtest starts once bitcoin has a full year of history, in early 2017, because the trend votes need that much; `--start 2017-07-01` matches the table above), and the default broker is the market's (`ibkr_eu` or `bitvavo`). `--contribution` pays that amount in on the first trading day of each month. `--end` sets an end date, and `--config` takes a JSON request file instead of the flags.
+
+**In the dashboard,** the Backtest tab opens with a market switch at the top: US stocks, EU funds or Crypto. Pick one, choose a strategy, set the starting sum and monthly top-up, and run it. Money is shown in that market's currency and compared with its benchmark.
+
+**Paper trading.** On the Paper trading tab, press New session, pick the market and strategy, and choose a starting sum and broker preset. EU sessions trade at each Xetra open and crypto sessions once a day after 00:05 UTC. Sessions survive restarts like the US ones. There is no live broker connection for the EU or crypto markets yet; see [DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md).

@@ -9,6 +9,8 @@ Read `REPORT.md` first. In short, over 2010 to 2026 the strategy made about half
 - **Account type.** The strategy rebalances weekly and realizes gains every year. In a US taxable account, taxes cut the backtest's 7.0% a year to 5.3%. Run it in an IRA or Roth IRA (US), a Stocks and Shares ISA (UK), a TFSA (Canada, but frequent trading there can be treated as a business), or a country where share gains are taxed at a flat rate.
 - **Money.** Start with an amount you'd be fine losing a fifth of. The backtest's worst loss was 14.6%, and the 1-in-100 Monte Carlo year was about 17%. Live results can be worse.
 
+The EU funds and crypto markets have their own strategies and caveats; read [docs/STRATEGIES.md](docs/STRATEGIES.md) before using them, and section 9 below before trading them with real money.
+
 Trading your own money with your own algorithm needs no registration in the US, UK or EU. Managing anyone else's money, or selling the signals, can.
 
 ## 2. Pick a broker
@@ -53,6 +55,13 @@ cargo build --release
 ./target/release/qbot serve        # dashboard at http://127.0.0.1:8787
 ```
 
+For the EU funds and crypto markets, download their data once as well; `qbot serve` refreshes it from then on:
+
+```sh
+./target/release/qbot download --market eu
+./target/release/qbot download --market crypto
+```
+
 On Windows the program is `target\release\qbot.exe`.
 
 The bot reads `data/`, `reports/` and `dashboard/` relative to the folder it starts in, so always start it from `stock-quant-bot`, or set `QBOT_DATA` and `QBOT_DASHBOARD` to absolute paths.
@@ -61,7 +70,7 @@ If you use the strategy lab's company filings, set `QBOT_SEC_USER_AGENT` (for ex
 
 ## 5. Keep it running
 
-`qbot serve` does everything on a schedule: it downloads prices 20 minutes after each close, records each paper session's new targets, and marks sessions to market every five minutes while the market is open. It works in New York time and knows the NYSE holidays and early closes, so you never adjust for daylight saving.
+`qbot serve` does everything on a schedule: it downloads prices 20 minutes after each close, records each paper session's new targets, and marks sessions to market every five minutes while the market is open. It works in New York time and knows the NYSE holidays and early closes, so you never adjust for daylight saving. If you've downloaded EU or crypto data, it also refreshes those markets on their own schedules: EU funds after the last US close before the next Xetra session (normally 22:20 CET), with orders at the 09:00 Xetra open, and crypto every day at 00:05 UTC.
 
 ### Linux (systemd)
 
@@ -235,19 +244,58 @@ QBOT_ALLOW_LIVE=yes ./target/release/qbot alpaca --session s1a2972e16f6f2a3 --li
 UK and EU retail investors can't buy US-listed ETFs, and the trend sleeve trades eleven of them. Two options:
 
 - **Stocks only.** Turn off the asset-class trend sleeve and run momentum and low volatility on US single stocks, which UK and EU investors can buy. The research table "Without trend" shows that configuration: 9.1% a year with a 20.5% worst loss over 2010 to 2026.
-- **UCITS substitutes.** Swap each US ETF for a UCITS ETF on the same index (for example an S&P 500 UCITS ETF for SPY, or a physical gold ETC for GLD). qbot doesn't do this mapping; you'd need to edit `crates/core/src/data/universe.rs` and accept that the substitutes trade at different times and in other currencies.
+- **UCITS substitutes.** Swap each US ETF for a UCITS ETF on the same index (for example an S&P 500 UCITS ETF for SPY, or a physical gold ETC for GLD). qbot doesn't do this mapping for the US portfolio; you'd need to edit `crates/core/src/data/universe.rs` and accept that the substitutes trade at different times and in other currencies.
+- **The EU market.** qbot's EU market trades UCITS funds on Xetra in euros (`--market eu`). Its strategies are simpler than the US portfolio: an S&P 500 fund held with monthly top-ups, and a paper-only leveraged trend rule. Section 9 covers brokers for it.
 
 Non-US residents usually pay no US capital-gains tax, but US dividends are withheld at 30%, or 15% with a W-8BEN under most tax treaties. Set the dashboard's dividend withholding to match.
 
-## 9. Security checklist
+## 9. EU funds and crypto
 
-- API keys can trade but not withdraw. Turn on two-factor login at the broker.
+### What exists today
+
+EU and crypto strategies run as **paper sessions only**. Start one on the Paper trading tab by picking the market in the New session form. The runner records each session's targets and fills them at the next real open, exactly as it does for US sessions.
+
+There is no live broker connection for these markets. `qbot alpaca` is the only bridge to a real account. It sends orders for US-listed symbols to Alpaca, uses the NYSE calendar, and doesn't check which market a session belongs to, so only ever point it at a US session. To trade an EU or crypto strategy with real money today, you'd place the orders yourself in the broker's app, using the session's queued orders as your list.
+
+`lrs2x` is a paper test by design (see [docs/STRATEGIES.md](docs/STRATEGIES.md)). Don't trade it with real money until the paper record supports it.
+
+### Crypto: Bitvavo
+
+The research (`research/07-crypto.md`, fees checked 21 December 2026) picked Bitvavo, and the `bitvavo` preset uses its costs:
+
+- It's authorised under MiCA, the EU's crypto rules, by the Dutch regulator (AFM) since June 2025. MiCA requires an exchange to keep client coins separate from its own. That helps if the exchange fails, but it isn't deposit insurance.
+- Entry-tier fees are 0.15% for maker orders and 0.25% for taker orders. The backtest assumes every order is a taker order.
+- The minimum order is €5. SEPA deposits and withdrawals in euros are free.
+- Kraken Pro is the alternative (MiCA through the Central Bank of Ireland; `kraken_pro_entry` preset), but its entry-tier fees are 0.40% and 0.80%. Don't use Binance as a trading venue in the EU: it has no MiCA authorisation.
+
+When you create an API key, give it **trade permission only, never withdrawal permission**, and limit it to your PC's IP address if the exchange allows it. Then a stolen key can trade your coins but can't move them out.
+
+### EU funds: Trading 212 or IBKR
+
+- **Trading 212** is zero commission, sells fractional shares, and lists SXR8 in euros, so there's no currency fee. That makes it the only broker the research found that suits €100 (`trading212_eur` preset). Its API is still in beta, and its order endpoints are not idempotent: sending the same request twice can create two orders. Any bridge to it has to check positions and pending orders before every order and must never blindly retry a market order. Orders can only be placed in the account's main currency.
+- **Interactive Brokers** (Ireland) is the more robust choice for larger accounts (`ibkr_eu` preset): 0.05% per Xetra trade with a €1.25 minimum. It has no fractional shares through the API, and the €1.25 minimum is heavy on small orders. IB Gateway restarts daily and needs regular re-login.
+
+### Taxes
+
+This is a sketch, not tax advice, and the rules change. Check your own country's rules, ideally with an adviser, before trading.
+
+- **Germany, funds.** Gains and dividends are taxed at a flat 26.375% (25% plus solidarity surcharge, plus church tax if you pay it), with a €1,000 yearly allowance. Equity ETFs get a partial exemption, and accumulating ETFs pay a yearly advance tax (Vorabpauschale). A flat tax means trading more doesn't raise the rate, but realising gains every year gives up the benefit of deferral. The research found that for a rule like `lrs2x`, which realises gains about once a year, that alone can wipe out a 2-point pre-tax edge.
+- **Germany, crypto.** Coins held more than a year are tax-free. Gains within a year are taxed at your personal income rate, and the €1,000 allowance is a cliff: above it, the whole amount is taxable. `crypto_trend_v1` trades often enough that it gives up the one-year exemption that buy-and-hold keeps. The research's rough illustration: at a 44% rate, a 30% pre-tax return falls to about 17%. In a German taxable account it makes sense mainly as risk control.
+- **Elsewhere.** Belgium charges a transaction tax of 0.12% or more on each ETF trade. Other countries tax crypto in different ways. qbot has no tax model for any EU country, so EU and crypto backtests are before tax.
+
+### Keys
+
+Whatever broker or exchange you use, keep API keys in environment variables (or a file only root can read, as in section 7), never in a file inside the repository. Use separate keys for paper and live trading.
+
+## 10. Security checklist
+
+- API keys can trade but not withdraw. Alpaca's keys work that way already; at a crypto exchange, switch withdrawal permission off yourself. Turn on two-factor login at the broker.
 - Keys live in environment variables or a root-only file, never in the repository, and paper and live keys are separate. Rotate them every few months.
 - The dashboard stays on `127.0.0.1`. Use Tailscale or an SSH tunnel to see it remotely.
 - Run the bot as an ordinary user, not root or Administrator.
 - Back up `data/live.sqlite` now and then; it's the paper sessions' full history.
 
-## 10. Monitoring and when things break
+## 11. Monitoring and when things break
 
 **Health check.** `http://127.0.0.1:8787/api/status` reports whether the runner is alive (`runner_alive`), when prices were last refreshed, and recent messages. A cron job can alert you when it fails:
 
@@ -269,7 +317,7 @@ A free Telegram bot or Discord webhook works too. Check that you receive an aler
 | An order was rejected | Not tradable at Alpaca, halted, or not enough buying power | The command reports each failure and carries on with the others. The next signal tries again. |
 | Positions drift from the session | Partial fills, rejected orders, or deposits and withdrawals | Expected. The next rebalance moves the account back toward the targets. |
 
-## 11. Before the first live trade
+## 12. Before the first live trade
 
 - [ ] The report's numbers make sense to you, including the years it trails the index.
 - [ ] The account is tax-advantaged, or you've accepted the tax drag.

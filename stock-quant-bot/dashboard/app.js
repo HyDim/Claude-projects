@@ -1,6 +1,6 @@
 // qbot control room: vanilla ES module, no build step.
 // All data is inserted with textContent (never innerHTML), since tickers, names and messages come from the API.
-import { lineChart, columnChart, forestSVG, sparkline, parseDay, hideTooltip } from "./charts.js";
+import { lineChart as lineChart0, columnChart as columnChart0, forestSVG as forestSVG0, sparkline as sparkline0, parseDay, hideTooltip } from "./charts.js";
 
 // ============================================================ helpers
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -195,12 +195,26 @@ const brokerName = (id) => allBrokers().find((b) => b.id === id)?.name || id || 
 const marketInfo = (id) => state.meta?.markets?.find((m) => m.id === (id || "us")) || null;
 const brokersFor = (id) => marketInfo(id)?.brokers || state.meta?.brokers || [];
 const strategyName = (id, mk) => marketInfo(mk)?.strategies?.find((s) => s.id === id)?.name || humanize(id);
-/** Format money in another market's currency without changing the current one. */
-function moneyIn(mk, v, opts) {
+/** Run `fn` with money and benchmark labels set to market `mk`, then put the current market back. */
+function inMarket(mk, fn) {
   const prev = { ...MK };
   useMarket(mk);
-  try { return fmt.money(v, opts); } finally { Object.assign(MK, prev); }
+  try { return fn(); } finally { Object.assign(MK, prev); }
 }
+const moneyIn = (mk, v, opts) => inMarket(mk, () => fmt.money(v, opts));
+/** Bind `fn` to the market current now, for code that runs later (chart tooltips and redraws,
+    tables built on click), so it never picks up another view's currency. */
+function atMarket(fn) {
+  const id = MK.id;
+  return (...a) => inMarket(id, () => fn(...a));
+}
+/** Charts call their formatters lazily (hover, resize); bind every function option at creation. */
+const bindChart = (chart) => (host, opts, ...rest) => {
+  const o = { ...opts };
+  for (const [k, v] of Object.entries(o)) if (typeof v === "function") o[k] = atMarket(v);
+  return chart(host, o, ...rest);
+};
+const lineChart = bindChart(lineChart0), columnChart = bindChart(columnChart0), forestSVG = bindChart(forestSVG0), sparkline = bindChart(sparkline0);
 /** Point money formatting and benchmark labels at one market. */
 function useMarket(id) {
   const m = marketInfo(id);
@@ -335,17 +349,18 @@ const PICKS_BY = { us: [1000, 5000, 10000, 25000, 100000], eu: [100, 500, 1000, 
 const MARKET_SHORT = { us: "US stocks", eu: "EU funds", crypto: "Crypto" };
 const marketShort = (id) => MARKET_SHORT[id] || marketInfo(id)?.name || humanize(id || "us");
 /** Quick-pick buttons; `getPicks` is read again on every sync so they follow the market. */
-function buildPicks(container, input, getPicks = () => PICKS_BY.us) {
+function buildPicks(container, input, getMarket = () => "us") {
   let shown = "";
   const sync = () => {
-    const picks = getPicks();
-    const key = MK.sym + picks.join();
+    const mk = getMarket();
+    const picks = PICKS_BY[mk] || PICKS_BY.us;
+    const key = mk + picks.join();
     if (key !== shown) {
       shown = key;
       container.replaceChildren(...picks.map((v) => h("button", {
         type: "button", class: "pick", "data-v": v, "aria-pressed": "false",
         onclick: () => { input.value = v; input.dispatchEvent(new Event("input", { bubbles: true })); },
-      }, fmt.moneyCompact(v))));
+      }, inMarket(mk, () => fmt.moneyCompact(v)))));
     }
     container.querySelectorAll(".pick").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.v === +input.value)));
   };
@@ -521,7 +536,7 @@ function readBacktestForm(mkOverride) {
 }
 
 function initBacktestForm() {
-  syncBtPicks = buildPicks($("#btPicks"), $("#btCapital"), () => PICKS_BY[btMarket()] || PICKS_BY.us);
+  syncBtPicks = buildPicks($("#btPicks"), $("#btCapital"), btMarket);
   let last = null;
   try { last = JSON.parse(localStorage.getItem("qbot-bt-request") || "null"); } catch { last = null; }
   const mk = last?.market && marketInfo(last.market) ? last.market : "us";
@@ -648,6 +663,7 @@ function legend(items) {
 
 /** A "Show as table" toggle that builds its table lazily. */
 function tableToggle(build, label = "Show as table") {
+  build = atMarket(build);
   const holder = h("div", { class: "chart-table", hidden: true });
   const btn = h("button", { type: "button", class: "btn link table-toggle", "aria-expanded": "false" }, label);
   btn.addEventListener("click", () => {
@@ -745,7 +761,7 @@ function renderBacktest(res) {
   const eqHost = h("div");
   let log = localStorage.getItem("qbot-log") !== "0";
   const logToggle = h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: log }), "Log scale");
-  const drawEq = () => {
+  const drawEq = atMarket(() => {
     state.bt.charts = state.bt.charts.filter((c) => c !== drawEq.chart);
     drawEq.chart?.destroy();
     drawEq.chart = lineChart(eqHost, {
@@ -758,7 +774,7 @@ function renderBacktest(res) {
       ],
     });
     state.bt.charts.push(drawEq.chart);
-  };
+  });
   logToggle.querySelector("input").addEventListener("change", (e) => { log = e.target.checked; localStorage.setItem("qbot-log", log ? "1" : "0"); drawEq(); });
 
   // SPY drawdown computed from its curve so both can be compared on one axis
@@ -1139,7 +1155,7 @@ const pnMarket = () => $("#pnMarket input:checked")?.value || "us";
 const pnStrategy = () => $("#pnStrategies input:checked")?.value ?? "";
 function initPaper() {
   const m = state.meta;
-  const syncPicks = buildPicks($("#pnPicks"), $("#pnCapital"), () => PICKS_BY[pnMarket()] || PICKS_BY.us);
+  const syncPicks = buildPicks($("#pnPicks"), $("#pnCapital"), pnMarket);
   const syncForm = () => { syncMarketControls($("#paperNew"), pnMarket(), pnStrategy()); syncPicks(); };
   const fillMarket = (mk) => {
     const d = marketDefaults(mk) || {};
@@ -1403,6 +1419,7 @@ function confirmDelete(d) {
 
 // ============================================================ research
 async function loadResearch() {
+  useMarket("us"); // the research view is US-only
   const el = $("#researchBody");
   el.replaceChildren(h("p", { class: "muted" }, "Loading research results…"));
   let r;
@@ -1410,6 +1427,7 @@ async function loadResearch() {
     if (e.status === 404) r = null;
     else { el.replaceChildren(stateBox({ title: "Couldn’t load the research results", tone: "error", body: [e.message] })); return; }
   }
+  useMarket("us"); // again after the wait: another view may have switched it meanwhile
   const empty = !r || typeof r !== "object" || Object.keys(r).length === 0;
   if (empty) {
     el.replaceChildren(h("h2", null, "Research"), h("div", { style: { marginTop: "1rem" } }, stateBox({ title: "No research results yet",
@@ -1577,6 +1595,7 @@ async function openLab(spec, scroll = true) {
 const tCell = (t) => (isNum(t) ? h("span", { class: Math.abs(t) >= 2 ? "t-strong" : "muted" }, `t = ${fmt.num(t)}`) : "");
 
 function renderLab(doc) {
+  useMarket("us"); // the lab studies US stocks
   for (const c of lab.charts) c.destroy?.();
   lab.charts = [];
   lab.shown = doc.spec;
@@ -1656,6 +1675,7 @@ function renderLab(doc) {
 }
 
 function renderLabTested() {
+  useMarket("us");
   const host = $("#labTested");
   const tested = lab.info?.tested || [];
   if (!tested.length) { host.replaceChildren(h("p", { class: "muted small" }, "Nothing yet. Each test you run is added here.")); return; }

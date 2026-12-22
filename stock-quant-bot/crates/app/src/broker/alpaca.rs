@@ -120,6 +120,10 @@ pub fn run(o: Options) -> Result<()> {
     }
     let journal = Journal::open(&data_dir().join("live.sqlite"))?;
     let session = journal.session(&o.session)?.ok_or_else(|| anyhow!("no paper session with id {}", o.session))?;
+    if session.config.market != qbot_core::market::Market::Us {
+        bail!("session {} trades the {} market; Alpaca only handles US stocks and ETFs, so there is no live broker for it yet (keep it as a paper session)",
+              session.name, session.config.market.id());
+    }
     let rows = journal.targets(&session.id)?;
     let (signal_date, weights) = rows.last().cloned().ok_or_else(|| anyhow!("this session has no targets yet; wait for the runner's first signal"))?;
     let now = cal::now_ny();
