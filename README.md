@@ -2,6 +2,12 @@
 
 This repo is home for my Claude projects. Each project gets its own folder. The repo comes with a set of tools that Claude Code turns on automatically.
 
+## Projects
+
+| Folder | What it is |
+|---|---|
+| [`stock-quant-bot/`](stock-quant-bot/) | qbot: a daily trading bot in Rust for US stocks, EU funds and crypto, with a backtest and paper-trading dashboard. Start with its [README](stock-quant-bot/README.md). |
+
 ## What's set up
 
 | File | What it does |
