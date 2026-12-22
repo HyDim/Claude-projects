@@ -73,7 +73,19 @@ pub static STRATEGIES: &[StrategyDef] = &[
         build: |p, _| hold_fixed(p, &[("SXR8.DE", 1.0)]),
     },
     StrategyDef {
-        id: "crypto_buy_hold_5050", name: "BTC/ETH 50/50 buy & hold", market: Market::Crypto, default_on: true,
+        id: "lrs2x", name: "Trend-gated 2x S&P 500 (LRS)", market: Market::Eu, default_on: false,
+        description: "research/05 §8: when SPY's US close has been above 1.01x its 200-day average for 2 closes, hold the Xtrackers S&P 500 2x daily fund (DBPG, fallback XS2L.MI); after 2 closes below 0.99x, hold the EUR overnight-rate fund (XEON). Starts risk-off. Uses only US closes known before the next Xetra open. Usable from EUR 100 on a zero-commission broker (trading212_eur: still ahead of eu_buy_hold after costs). Paper-trade first: with next-open fills it made 15.8%/yr vs SXR8's 15.3% (2011-06..2026-12), short of the research's 17.9%, which assumed close fills.",
+        hints: super::lrs::HINTS,
+        build: super::lrs::build,
+    },
+    StrategyDef {
+        id: "crypto_trend_v1", name: "BTC/ETH trend ensemble, vol-capped", market: Market::Crypto, default_on: true,
+        description: "research/07 §8 (pre-registered): BTC and ETH half each, scaled by ten trend votes (7 to 365 days, 50/200-day averages) and cut back when 20-day EWMA volatility exceeds 50%/yr; the rest in euros. Daily 00:00 UTC bars, 5% no-trade band, EUR 5 minimum order, all-taker fills.",
+        hints: super::crypto_trend::HINTS,
+        build: super::crypto_trend::build,
+    },
+    StrategyDef {
+        id: "crypto_buy_hold_5050", name: "BTC/ETH 50/50 buy & hold", market: Market::Crypto, default_on: false,
         description: "Half bitcoin, half ether in euros, rebalanced to 50/50 at each month end. Starts once both have prices (ETH-EUR from 2017).",
         hints: EngineHints::NONE,
         build: |p, _| hold_fixed(p, &[("BTC-EUR", 0.5), ("ETH-EUR", 0.5)]),
@@ -136,5 +148,17 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), STRATEGIES.len());
         assert!(resolve("eu_buy_hold", Market::Crypto).is_err());
+    }
+
+    #[test]
+    fn phase3_strategies_are_registered_for_their_markets() {
+        let ids = |m: Market| for_market(m).iter().map(|s| s.id).collect::<Vec<_>>();
+        assert!(ids(Market::Crypto).contains(&"crypto_trend_v1"));
+        assert!(ids(Market::Eu).contains(&"lrs2x"));
+        assert_eq!(default_for(Market::Crypto), Some("crypto_trend_v1"));
+        assert_eq!(default_for(Market::Eu), Some("eu_buy_hold"));
+        assert!(resolve("lrs2x", Market::Crypto).is_err() && resolve("crypto_trend_v1", Market::Eu).is_err());
+        let ct = get("crypto_trend_v1").unwrap().hints;
+        assert_eq!((ct.rebalance_band, ct.rebalance_band_rel, ct.maker_fraction), (Some(0.05), Some(0.0), Some(0.0)));
     }
 }

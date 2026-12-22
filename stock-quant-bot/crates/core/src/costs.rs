@@ -297,7 +297,7 @@ fn crypto_base() -> CostModel {
 
 /// Per-ticker half-spreads for the Xetra lines: the 2x fund is wider (research/05 §8).
 fn eu_spreads(core_bps: f64) -> BTreeMap<String, f64> {
-    [("SXR8.DE", core_bps), ("XEON.DE", core_bps), ("SPYL.DE", core_bps), ("DBPG.DE", 5.0)]
+    [("SXR8.DE", core_bps), ("XEON.DE", core_bps), ("SPYL.DE", core_bps), ("DBPG.DE", 5.0), ("XS2L.MI", 5.0)]
         .into_iter().map(|(t, b)| (t.to_string(), b)).collect()
 }
 

@@ -44,6 +44,7 @@ pub struct Instrument {
 const EU_INSTRUMENTS: &[Instrument] = &[
     Instrument { ticker: "SXR8.DE", name: "iShares Core S&P 500 UCITS ETF (Acc), Xetra", currency: "EUR", since: (2010, 1, 1) },
     Instrument { ticker: "DBPG.DE", name: "Xtrackers S&P 500 2x Leveraged Daily Swap UCITS ETF 1C, Xetra", currency: "EUR", since: (2010, 1, 1) },
+    Instrument { ticker: "XS2L.MI", name: "Xtrackers S&P 500 2x Leveraged Daily Swap UCITS ETF 1C, Borsa Italiana (DBPG fallback)", currency: "EUR", since: (2010, 1, 1) },
     Instrument { ticker: "XEON.DE", name: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C, Xetra", currency: "EUR", since: (2010, 1, 1) },
     Instrument { ticker: "SPYL.DE", name: "SPDR S&P 500 UCITS ETF (Acc), Xetra", currency: "EUR", since: (2023, 10, 1) },
 ];

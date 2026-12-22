@@ -177,3 +177,40 @@ Brief (user): "a strategy with significant leverage over the S&P 500, a strategy
 - Verified: US `qbot backtest` (two configs) and `qbot research` match the pre-change binary on the same data snapshot (only `costs.fx_fee = 0` added; a few sleeve stats differ at 1e-15, the same jitter two runs of the old binary show). 97 tests pass, clippy clean.
 - Sample (buy & hold, to 2026-12-21): EU SXR8 €1,000 ibkr_eu 2010-11..: CAGR 15.0%, Sharpe 0.97, MaxDD -33%. With €100 + €100/month on trading212_eur: TWR 15.2%, MWR 14.9%, €19,300 paid in -> €73,861. Crypto 50/50 €1,000 bitvavo 2017-05..: CAGR 38%, Sharpe 0.81, MaxDD -86%, fees €129; BTC only on kraken_pro_entry: CAGR 53%, MaxDD -83%.
 - Deferred: German tax model (Abgeltungsteuer + Vorabpauschale; non-US runs have taxes off unless asked); EUR risk-free series (EU/crypto use rf 0 in Sharpe; cash proxy XEON earns its own return); withdrawal/network fees; per-market trial logs feed DSR (`reports/<market>/trials.json`, empty so far); `zero_cost` keeps the US 1%-of-ADV cap, which already bites at €10k on Yahoo's Xetra-only volumes (use ibkr_eu); Yahoo has no Xetra bars on Whit Monday/Oct 3 before 2022 and none yet for 2026-12-18; the runner retries a missing bar every 10 minutes, hourly after 6 tries; dashboard market selector.
+
+### Phase 3 strategies: built (2026-12-22)
+Engine runs with `qbot backtest --market <m> --strategy <id>`; data to 2026-12-21 (crypto to 2026-12-20). Benchmarks are run by the same engine with the same preset and hints.
+
+**`crypto_trend_v1`** (`strategies/crypto_trend.rs`, crypto default): research/07 §8 as written; hints band 0.05, rel 0, cash buffer 0, all taker; bitvavo (25 bp + 1 bp spread + 1 bp slip = 27 bp). Targets equal research's `research_targets.csv` to 2e-10 on every day 2017-07..2026-11. **Reproduction: PASS** (CAGR 31.4% vs 31.6%, -0.6% rel; MaxDD -35.8% vs -37.2%, 3.8% rel; Sharpe 1.12 vs 1.12). Gap = engine band rule (entries from 0 and full exits always trade; a cash gap > 5% is deployed) and next-open fills. Engine turnover is one-way on mean equity (7.3) vs research's two-way on daily NAV (11.0); cost drag agrees (3.97% vs 3.96%/yr). €1k and €100k give the same numbers.
+
+| €10k, bitvavo | CAGR | Vol | Sharpe | MaxDD | Worst yr | Turnover | Costs | BTC B&H CAGR / MaxDD | SXR8 B&H CAGR / MaxDD |
+|---|---|---|---|---|---|---|---|---|---|
+| 2017-07..2026-11 (repro) | 31.4% | 27.8% | 1.12 | -35.8% | -23.5% | 7.3 | €25.5k (3.97%/yr) | 41.1% / -83.1% | 14.1% / -33.3% |
+| 2017-07..2026-12 | 31.1% | 27.7% | 1.12 | -35.8% | -23.5% | 7.3 | €25.6k | 37.0% / -83.1% | 14.2% / -33.3% |
+| 2017-07..2018-12 | 18.5% | 19.4% | 0.97 | -28.5% | -23.3% | 3.6 | €0.4k | 32.3% / -83.1% | 2.9% / -15.2% |
+| 2019-01..2026-12 | 33.6% | 29.1% | 1.14 | -35.8% | -23.5% | 7.4 | €19.6k | 37.3% / -73.6% | 16.6% / -33.7% |
+Beats the S&P 500 (SXR8) on CAGR and Sharpe in every window; trails BTC buy-and-hold on CAGR but with under half the drawdown. (BTC/ETH 50/50 B&H: 36.7% / -85.8%, 2017-07..2026-12.) `crypto_buy_hold_5050` is no longer the crypto default.
+
+**`lrs2x`** (`strategies/lrs.rs`, EU, not default): research/05 §8 regime on SPY adjclose via `Panel::visible`; DBPG.DE (fallback XS2L.MI, added to the EU list and downloaded: 4,209 bars 2010-04-27..2026-12-17, clean) / XEON.DE; ibkr_eu, max_leverage 1, cash buffer 0. Registry strategies never pass through `index_filter`/`vol_target` (those live in `portfolio::build_targets`; `report::strategy_bundle` calls `def.build` directly). Kill switches as data checks: SPY bar > 5 calendar days old -> hold; |log return| > 0.5 vs the last good bar on a held fund or on SPY -> hold that day (a bad SPY bar is skipped by the regime machine and replaced in the SMA).
+**Reproduction: FAIL under the spec's execution.** Engine with next-open fills (spec: "Execution::Open of t+1"): 15.8% CAGR, -39.1% MaxDD (2011-06..2026-12) vs target 17.9% / -41.8%: -2.1 pp/yr. Cause found, not tuned: research/05's EU run (`eu2.py`, `mode='close_lag'`) filled at the Xetra *close* of t+1. Engine with `execution: close` gives 17.6% / -34.0% (-0.3 pp, passes); a Python re-run on our data gives 17.8% (close) and 15.9% (open), so the code is right and the target assumed a different fill. On the 35 switch days DBPG moved against the switch between the open and the close by 0.71% on average (sum -25%; exits after big down days rebound intraday, e.g. 2026-11-23 +5.6%, 2022-01-27 +4.7%). Research's vol (27.7%) and DBPG B&H vol (35%) are higher than ours (23.0%, 31.1%) because its data kept DBPG's reverting zero-volume spikes, which the foundation cleaner drops. Choosing close fills now would be a post-hoc change: a new trial for the lead to decide.
+
+| €100k, ibkr_eu, open fills | CAGR | Vol | Sharpe | MaxDD | Worst yr | Turnover | Costs | SXR8 B&H CAGR / Vol / Sharpe / MaxDD / worst yr |
+|---|---|---|---|---|---|---|---|---|
+| 2011-01..2026-12 | 15.4% | 23.0% | 0.74 | -39.1% | -33.4% (2022) | 2.2 | €25.0k (0.36%/yr) | 14.7% / 16.1% / 0.93 / -33.8% / -14.3% |
+| 2011-06..2026-12 (repro window) | 15.8% | 23.0% | 0.75 | -39.1% | -33.4% | 2.2 | €24.0k | 15.3% / 16.2% / 0.96 / -33.8% / -14.3% |
+| 2011-01..2018-12 | 14.3% | 21.9% | 0.72 | -27.2% | -14.3% | 1.7 | €4.5k (0.28%/yr) | 12.7% / 15.2% / 0.86 / -20.0% / -1.0% |
+| 2019-01..2026-12 | 16.5% | 24.1% | 0.76 | -39.1% | -33.4% | 2.3 | €7.0k (0.38%/yr) | 16.6% / 16.9% / 1.00 / -33.8% / -14.3% |
+Edge over SXR8 is small and comes from 2011-2018: +0.5 to +0.7 pp/yr over the full period, -0.1 pp in 2019-2026, with lower Sharpe and a deeper worst year. Paper only.
+
+**`lrs15` dropped**: 50% SXR8 + 50% DBPG when risk-on, 5 pp band checked weekly. 2011-01..2026-12: 12.8% CAGR, 17.6% vol, Sharpe 0.78, MaxDD -30.3%, worst yr -26.0%, turnover 2.2, costs €17.1k vs SXR8 14.7%. 2011-06..: 13.2% (research 15.9%); 2011-2018: 11.7% vs 12.7%; 2019-2026: 14.0% vs 16.6%. With close fills 14.5% (2011-06..), still below SXR8's 15.3%. Code and registry entry deleted.
+
+**€100 case** (trading212_eur, 2010-11-02..2026-12-21, open fills):
+| | lrs2x | eu_buy_hold |
+|---|---|---|
+| €100, no contributions: CAGR / Sharpe / MaxDD / final | 16.6% / 0.78 / -39.0% / €1,212 (costs €25) | 15.4% / 0.97 / -33.8% / €1,017 (costs €0.07) |
+| €100 + €50/month (€9,750 paid in): TWR / MWR / final | 16.5% / 15.6% / €39,914 (costs €736) | 15.3% / 14.9% / €37,456 (costs €7) |
+lrs2x stays ahead at €100 on a zero-commission broker, so its description says so.
+
+**lrs2x state at the 2026-12-21 US close:** risk-off since the 2026-11-20 close (hold XEON.DE). SPY adjclose 728.64 vs SMA200 731.87 (0.996, inside the band); risk-on needs two closes above ~739.2.
+
+- Other changes: `QBOT_USER_AGENT` env override for the Yahoo client; the EU downloader merges `download_status.json` instead of overwriting it with only the files it fetched; the crypto live test pins `crypto_buy_hold_5050`. US `qbot backtest` is unchanged (same metrics as the pre-change binary on today's data, to 1e-15 jitter: CAGR 0.0701, Sharpe 0.678, MaxDD -0.1456; it read 0.0700/0.677 before SPY.csv got the 2026-12-21 bar at 04:30 UTC today). 108 tests pass, clippy clean.
