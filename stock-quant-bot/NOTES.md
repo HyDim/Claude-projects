@@ -285,3 +285,11 @@ Open:
 - Stock-level momentum, value and dividends are untested: the sites with prices disallow automated collection. Expat's daily series must not be committed (its terms).
 - Tax: the law exempts gains on regulated markets (checked in the text of ZDDFL on a private consolidated site); that this covers Xetra is a reading plus a secondary source.
 - Possible later study: Bulgarian tender offers, collected by hand. Only 2 to 3 a year.
+
+## Odd-lot tender offers (research/14), 2026-12-22
+
+- Verdict: no scanner built. The main pre-registered rule (gap ≥15%, 10% US withholding on the gross payment) found 2 trades in 2001–2023 and earns €28 a year on €5,000.
+- Withholding decides it. The 32 trades with a gap ≥5% made +$3,232 with nothing withheld, −$896 at the 10% treaty rate and −$9,151 at 30%. The coordinator recomputed all four totals from the raw prices in the event table and they match.
+- Practicality: Trading 212 staff said in 2024 that it gives no access to tender offers. For IBKR it is unverified whether it submits the odd-lot certification and what it withholds for a Bulgarian W-8BEN holder.
+- Data gap: 178 offers have no validated price, 141 of them listed.
+- Reopen only if a broker confirms it marks odd lots and withholds nothing. Even then expect about €60–110 a year on €1,000–5,000.
