@@ -19,16 +19,21 @@ The key is saved in `.post-everywhere` in your home folder, outside this repo. D
 3. Pause the video on a good frame and press **Use the frame showing now** to set the TikTok and Instagram cover.
 4. Post now, set a time, or save drafts in Buffer.
 
-For your first try, choose **Save as drafts in Buffer**. Nothing goes public, and you can check all three posts in Buffer.
+Until you've posted something, the app starts on **Save as drafts in Buffer**. Nothing goes public, and you can check all three posts in Buffer and publish them there.
 
 ## What it does when something goes wrong
 
 | What happens | What the app does |
 |---|---|
 | One network refuses the video | The other two still go out. You can retry only the one that failed. |
-| You post the same video again | It stops and asks first, even after a restart. |
-| Buffer doesn't answer | It says "Check in Buffer" and never resends by itself, so you don't get two posts. |
+| You post the same video again | It stops and asks first, even after a restart. It also asks if you still have drafts of it. It only knows about posts made with this app. |
+| Buffer doesn't confirm a post | It says "Check in Buffer" and doesn't offer a retry, because the post may already be out. |
+| A set time passes before a post is sent | It asks before posting right away instead. |
 | The connection drops during a big upload | It carries on from where it stopped. |
+
+## Let Claude post for you
+
+Buffer has a [connector for Claude](https://developers.buffer.com/guides/integrations/claude.html). In Claude, open Plugins, add Buffer and approve access. Then you can ask Claude to draft, schedule or publish a video. This app doesn't see those posts, so it can't warn you about repeats.
 
 ## Limits
 
@@ -45,7 +50,7 @@ TikTok only lets apps it has audited post publicly, and its [guidelines](https:/
 ## For developers
 
 ```sh
-npm test       # 16 tests against a pretend Buffer
+npm test       # 33 tests against a pretend Buffer
 npm run demo   # try the page with pretend accounts at http://127.0.0.1:8791
 ```
 

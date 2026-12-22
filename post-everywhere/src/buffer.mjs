@@ -24,30 +24,30 @@ function explain(status, body, retryAfter) {
 export class BufferClient {
   constructor(key, { api = process.env.BUFFER_API_URL || 'https://api.buffer.com', uploads = process.env.BUFFER_UPLOAD_URL || 'https://uploads.buffer.com', retryWait = 3000 } = {}) { Object.assign(this, { key, api, uploads, retryWait }); }
 
-  async gql(query, variables = {}, { writes = false } = {}) {
+  // one request; Buffer reports most errors inside a normal 200 answer
+  async ask(query, variables = {}) {
     let r, body;
     try {
       r = await fetch(this.api, { method: 'POST', headers: { authorization: `Bearer ${this.key}`, 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(60_000) });
       body = await r.text();
-    } catch { throw new BufferError('Could not reach Buffer. Check your internet connection.', { unsure: writes }); }
+    } catch { throw new BufferError('Could not reach Buffer. Check your internet connection.', { unsure: true }); }
     const retryAfter = Number(r.headers.get('retry-after')) || 0;
-    if (!r.ok) throw new BufferError(explain(r.status, body, retryAfter), { status: r.status, retryAfter, unsure: writes && r.status >= 500 });
-    let j; try { j = JSON.parse(body); } catch { throw new BufferError('Buffer sent an answer this app could not read.', { unsure: writes }); }
-    if (j.errors?.length) {
-      const e = j.errors[0], code = e.extensions?.code;
-      if (code === 'UNAUTHENTICATED' || code === 'UNAUTHORIZED') throw new BufferError(explain(401), { status: 401 });
-      throw new BufferError(`Buffer said: ${e.message}`, { unsure: writes && !!j.data });
-    }
-    return j.data;
+    if (!r.ok) throw new BufferError(explain(r.status, body, retryAfter), { status: r.status, retryAfter, unsure: r.status >= 500 || r.status === 408 });
+    let j; try { j = JSON.parse(body); } catch { /* below */ } if (!j || typeof j !== 'object') throw new BufferError('Buffer sent an answer this app could not read.', { unsure: true });
+    const e = j.errors?.[0], code = e?.extensions?.code, status = { UNAUTHENTICATED: 401, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, RATE_LIMIT_EXCEEDED: 429 }[code] || 0, wait = Number(e?.extensions?.retryAfterSeconds) || 0;
+    // turned down before anything ran; every other error may have done something
+    const refused = status || ['BAD_USER_INPUT', 'GRAPHQL_VALIDATION_FAILED', 'GRAPHQL_PARSE_FAILED'].includes(code);
+    return { data: j.data, error: e && new BufferError(status && status !== 404 ? explain(status, '', wait) : `Buffer said: ${e.message}`, { status, retryAfter: wait, unsure: !refused }) };
   }
+  async gql(query, variables) { const { data, error } = await this.ask(query, variables); if (error) throw error; return data; }
 
   // the YouTube, TikTok and Instagram channels this key can use
   async channels() {
     const { account } = await this.gql('query { account { organizations { id name } } }');
-    const out = [];
+    const out = [], many = account.organizations.length > 1;
     for (const org of account.organizations) {
       const d = await this.gql('query($input: ChannelsInput!) { channels(input: $input) { id name displayName service type avatar isDisconnected isLocked hasActiveMemberDevice } }', { input: { organizationId: org.id } });
-      for (const c of d.channels) if (NETWORKS.includes(c.service)) out.push({ ...c, name: c.displayName || c.name, orgId: org.id, reminder: c.service === 'instagram' && c.type === 'profile' });
+      for (const c of d.channels) if (NETWORKS.includes(c.service)) out.push({ ...c, name: (c.displayName || c.name) + (many ? ` (${org.name})` : ''), orgId: org.id, reminder: c.service === 'instagram' && c.type === 'profile' });
     }
     return out.sort((a, b) => NETWORKS.indexOf(a.service) - NETWORKS.indexOf(b.service));
   }
@@ -84,8 +84,8 @@ export class BufferClient {
     for (let at = 0, bad = 0; ;) {
       let r; try { r = await this.send(to, { method: 'PATCH', headers: { 'upload-offset': at, 'content-type': 'application/offset+octet-stream' }, path, start: at, length: Math.min(PART, size - at), onBytes }); } catch (e) { r = { status: 599, error: e }; }
       if (r.status === 200) return asset(r);
-      if (r.status === 204) { at = Number(r.headers['upload-offset']) || at + PART; bad = 0; continue; }
-      if (r.status < 500 && r.status !== 409) fail(r);
+      if (r.status === 204) { const to = Number(r.headers['upload-offset']) || at + PART; if (to > at && to < size) { at = to; bad = 0; continue; } } // no progress counts as a failure
+      else if (r.status < 500 && r.status !== 409) fail(r);
       if (++bad > 3) throw r.error || new BufferError('The upload kept failing. Try again later.');
       await wait(this.retryWait * bad); // ask how much arrived, then carry on from there
       try { const h = await this.send(to, { method: 'HEAD' }); if (h.headers['upload-offset'] !== undefined) at = Number(h.headers['upload-offset']); } catch { /* try the same part again */ }
@@ -93,18 +93,20 @@ export class BufferClient {
   }
 
   async createPost(input) {
-    const d = await this.gql('mutation($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }', { input }, { writes: true });
-    if (d.createPost.post) return d.createPost.post;
-    throw new BufferError(d.createPost.message || 'Buffer refused this post without saying why.');
+    const { data, error } = await this.ask('mutation($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }', { input });
+    const got = data?.createPost; if (got?.post?.id) return got.post; // a warning may come along with a post that was made
+    if (['InvalidInputError', 'LimitReachedError', 'NotFoundError', 'UnauthorizedError'].includes(got?.__typename)) throw new BufferError(got.message || 'Buffer refused this post without saying why.');
+    if (error && !error.unsure) throw error;
+    throw new BufferError(got?.message || error?.message || 'Buffer did not say what happened.', { unsure: true });
   }
 
-  // looks up several posts in one request; a post that is gone comes back as null
+  // looks up several posts in one request; null means Buffer has no such post
   async posts(ids) {
-    const fields = '{ id status externalLink sentAt error { message supportUrl } }', vars = Object.fromEntries(ids.map((id, i) => [`i${i}`, { id }]));
-    let d; try { d = await this.gql(`query(${ids.map((_, i) => `$i${i}: PostInput!`).join(', ')}) { ${ids.map((_, i) => `p${i}: post(input: $i${i}) ${fields}`).join(' ')} }`, vars); } catch (e) {
-      if (e.status || e.message.startsWith('Could not reach')) throw e; // one deleted post spoils the whole answer, so ask for each alone
-      if (ids.length === 1) return [null]; const out = []; for (const id of ids) out.push((await this.posts([id]))[0]); return out;
-    }
-    return ids.map((_, i) => d[`p${i}`]);
+    const fields = '{ id status dueAt externalLink error { message supportUrl } }', vars = Object.fromEntries(ids.map((id, i) => [`i${i}`, { id }]));
+    const { data, error } = await this.ask(`query(${ids.map((_, i) => `$i${i}: PostInput!`).join(', ')}) { ${ids.map((_, i) => `p${i}: post(input: $i${i}) ${fields}`).join(' ')} }`, vars);
+    if (!error) return ids.map((_, i) => data[`p${i}`]);
+    if (error.status !== 404) throw error;
+    if (ids.length === 1) return [null]; // one missing post spoils the whole answer, so ask for each alone
+    const out = []; for (const id of ids) out.push((await this.posts([id]))[0]); return out;
   }
 }

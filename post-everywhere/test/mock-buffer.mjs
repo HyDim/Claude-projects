@@ -20,8 +20,9 @@ export async function mockBuffer(o = {}) {
         const id = String(Object.keys(m.uploads).length + 1); m.uploads[id] = { size, name: meta.filename, buf: [body], at: body.length }; return res.writeHead(201, { location: `/uploads/${id}`, 'upload-offset': body.length }).end();
       }
       const u = m.uploads[req.url.split('/')[2]]; if (!u) return json(404, { error: 'No such upload' }); if (req.method === 'HEAD') return res.writeHead(200, { 'upload-offset': u.at, 'upload-length': u.size }).end();
+      if (!body.length) return res.writeHead(204, { 'upload-offset': u.at }).end();
       if (m.dropParts-- > 0) return req.socket.destroy(); if (+req.headers['upload-offset'] !== u.at) return json(409, { error: 'Wrong offset' });
-      u.buf.push(body); u.at += body.length; return u.at === u.size ? json(200, finish(u.name, Buffer.concat(u.buf))) : res.writeHead(204, { 'upload-offset': u.at }).end();
+      u.buf.push(body); u.at += body.length; if (u.at === u.size && m.loseLast) return req.socket.destroy(); return u.at === u.size ? json(200, finish(u.name, Buffer.concat(u.buf))) : res.writeHead(204, { 'upload-offset': u.at }).end();
     }
     const { query, variables: v } = JSON.parse(body);
     if (query.includes('organizations')) return json(200, { data: { account: { organizations: [{ id: 'org1', name: 'Mine' }] } } });
@@ -29,15 +30,20 @@ export async function mockBuffer(o = {}) {
     if (query.includes('createPost')) {
       const i = v.input, ch = m.channels.find(c => c.id === i.channelId), f = m.fail[ch.service];
       if (f === 'refuse') return json(200, { data: { createPost: { __typename: 'InvalidInputError', message: 'Video is too long for this account.' } } });
+      const made = () => { const p = { id: 'p' + (m.posts.length + 1), input: i, service: ch.service, status: 'sent', asked: 0 }; m.posts.push(p); return p; };
+      if (f === 'unexpected') { made(); return json(200, { data: null, errors: [{ message: 'Something went wrong', extensions: { code: 'UNEXPECTED' } }] }); }
+      if (f === 'proxy' || f === 'typed') { made(); return json(200, { data: { createPost: { __typename: f === 'proxy' ? 'RestProxyError' : 'UnexpectedError', message: 'Hm' } } }); }
+      if (f === 'warning') return json(200, { data: { createPost: { __typename: 'PostActionSuccess', post: { id: made().id, status: 'sending' } } }, errors: [{ message: 'A warning', extensions: { code: 'UNEXPECTED' } }] });
       if (f === 'hang') { m.posts.push({ id: 'p' + (m.posts.length + 1), input: i, status: 'sending', asked: 0 }); return req.socket.destroy(); }
       if (!m.assets[i.assets[0].video.id]) return json(200, { data: { createPost: { __typename: 'InvalidInputError', message: 'Asset not found.' } } });
       const p = { id: 'p' + (m.posts.length + 1), input: i, service: ch.service, status: i.saveToDraft ? 'draft' : i.mode === 'shareNow' ? 'sending' : 'scheduled', asked: 0 }; m.posts.push(p); return json(200, { data: { createPost: { __typename: 'PostActionSuccess', post: { id: p.id, status: p.status } } } });
     }
     if (query.includes('post(input')) {
+      if (m.limited) return json(429, { error: 'Too many' }, { 'retry-after': '2592000' }); if (m.sick) return json(200, { data: null, errors: [{ message: 'Oops', extensions: { code: 'UNEXPECTED' } }] });
       const data = {}; for (const [k, { id }] of Object.entries(v)) {
-        const p = m.posts.find(x => x.id === id); if (!p) return json(200, { data: null, errors: [{ message: 'Post not found' }] });
-        if (p.status !== 'draft' && ++p.asked >= m.sendAfter) p.status = m.fail[p.service] === 'later' ? 'error' : 'sent';
-        data[k.replace('i', 'p')] = { id, status: p.status, sentAt: null, externalLink: p.status === 'sent' ? `https://example.com/${p.service}/${id}` : null, error: p.status === 'error' ? { message: 'TikTok could not process this video.', supportUrl: 'https://support.buffer.com/' } : null };
+        const p = m.posts.find(x => x.id === id); if (!p) return json(200, { data: null, errors: [{ message: 'Post not found', extensions: { code: 'NOT_FOUND' } }] });
+        if (!['draft', 'error', 'sent'].includes(p.status) && !(p.input.mode === 'customScheduled' && Date.parse(p.dueAt || p.input.dueAt) > Date.now()) && ++p.asked >= m.sendAfter) p.status = m.fail[p.service] === 'later' ? 'error' : 'sent';
+        data[k.replace('i', 'p')] = { id, status: p.status, dueAt: p.dueAt || p.input.dueAt || null, externalLink: p.status === 'sent' ? `https://example.com/${p.service}/${id}` : null, error: p.status === 'error' ? { message: 'TikTok could not process this video.', supportUrl: 'https://support.buffer.com/' } : null };
       } return json(200, { data });
     }
     json(400, { error: 'Unknown query' });
