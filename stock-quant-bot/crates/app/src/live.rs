@@ -289,11 +289,14 @@ impl Live {
         let tag = if m == Market::Us { String::new() } else { format!("{} ", m.name()) };
         self.msg("info", &format!("Refreshing {tag}prices for the {} close...", through));
         let (ok, failed) = crate::download::refresh_market(m)?;
+        // same lock as reload_market, so a dashboard reload can't swap an older snapshot back in
+        let load_guard = lock(&self.load_lock);
         let eng = Engine::load_market(m, Some(through))?;
         let got = eng.last_date();
         let missing = eng.missing_last_bar();
         let slot = self.slot(m);
         slot.set(eng);
+        drop(load_guard);
         if missing.acceptable() {
             slot.incomplete_tries.store(0, Ordering::Relaxed);
             slot.data_ok.store(true, Ordering::Relaxed);

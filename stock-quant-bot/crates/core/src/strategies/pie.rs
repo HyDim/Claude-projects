@@ -123,13 +123,18 @@ pub fn first_dates(p: &Panel, spec: &PieSpec) -> Vec<(String, Option<NaiveDate>)
     spec.holdings.iter().map(|(t, _)| (t.clone(), p.col(t).and_then(|c| listing_span(p, c)).map(|(f, _)| p.dates[f]))).collect()
 }
 
-/// Target weights at row `i`: the pie's weights over the holdings that have a close at `i`,
-/// renormalised (a holding not listed yet, or no longer trading, hands its weight to the rest).
-pub fn weights_at(p: &Panel, cols: &[(usize, f64)], i: usize) -> Vec<f64> {
-    let live: Vec<(usize, f64)> = cols.iter().copied().filter(|(c, _)| p.close.get(i, *c).is_finite()).collect();
-    let total: f64 = live.iter().map(|x| x.1).sum();
+/// Target weights at row `i`: the pie's weights over the holdings that have listed by `i`
+/// (`first[k]` is holding k's first row with a price). A holding that has listed but has no
+/// close at `i` (a gap, or a bar not published yet) gets NaN, which the engine reads as
+/// "leave as is", so a drift pie never sells a holding because one bar is missing. Holdings
+/// not listed yet get 0 and their weight goes to the others.
+pub fn weights_at(p: &Panel, cols: &[(usize, f64)], first: &[Option<usize>], i: usize) -> Vec<f64> {
+    let listed: Vec<(usize, f64)> = cols.iter().zip(first).filter(|(_, f)| f.is_some_and(|f| f <= i)).map(|(c, _)| *c).collect();
+    let total: f64 = listed.iter().map(|x| x.1).sum();
     let mut row = vec![0.0; p.n()];
-    if total > 0.0 { for (c, w) in live { row[c] = w / total; } }
+    if total > 0.0 {
+        for (c, w) in listed { row[c] = if p.close.get(i, c).is_finite() { w / total } else { f64::NAN }; }
+    }
     row
 }
 
@@ -149,7 +154,8 @@ pub fn build(p: &Panel, ctx: &StrategyCtx) -> Result<Targets> {
     events.dedup();
     let mut out = Targets::new(p.n());
     for i in events {
-        let row = weights_at(p, &cols, i);
+        let first: Vec<Option<usize>> = spans.iter().map(|s| s.map(|s| s.0)).collect();
+        let row = weights_at(p, &cols, &first, i);
         if row.iter().any(|w| *w > 0.0) { out.set(i, row); }
     }
     Ok(out)
@@ -277,6 +283,28 @@ mod tests {
         assert_eq!(buy.date, p.dates[31]);
         assert!(r.trades.iter().any(|x| x.ticker == "T0" && x.shares < 0.0 && x.date == p.dates[31]), "T0 trimmed to pay for it");
         assert!((buy.notional / r.days[30].equity - 0.4).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_missing_bar_after_listing_never_sells_the_holding() {
+        // T1 lists at 0 but has no close on a month-end row: it must be left as is, not sold
+        let t = 80;
+        let a: Vec<f64> = (0..t).map(|i| 100.0 + i as f64).collect();
+        let ends = period_ends(&panel(std::slice::from_ref(&a)), Freq::Month);
+        let gap = *ends.iter().find(|&&i| i > 5 && i < t - 5).expect("a month end inside the run");
+        let b: Vec<f64> = (0..t).map(|i| if i == gap { f64::NAN } else { 50.0 }).collect();
+        let p = panel(&[a, b]);
+        let ctx = StrategyCtx { capital: 1e4, params: json!({"holdings": {"T0": 0.5, "T1": 0.5}, "rebalance": "monthly"}) };
+        let tg = build(&p, &ctx).unwrap();
+        assert!(tg.rows[&gap][1].is_nan(), "listed holding with a gap gets NaN (leave as is): {:?}", tg.rows[&gap]);
+        assert!((tg.rows[&gap][0] - 0.5).abs() < 1e-12, "the others keep their own target, not a share of the gap's weight");
+        let liq = liquidity(&p);
+        let cfg = BacktestConfig { initial_capital: 10_000.0, costs: preset("zero_cost").unwrap(), cash_buffer: 0.0,
+                                   rebalance_band: 0.0, rebalance_band_rel: 0.0, ..Default::default() };
+        let r = run_backtest(&p, &liq, &tg, &cfg, 1, t - 1, false);
+        // monthly rebalancing trims T1 at other month ends; after the gap row it is left alone
+        assert!(!r.trades.iter().any(|x| x.ticker == "T1" && x.date == p.dates[gap + 1]), "no T1 trade after its missing bar");
+        assert!(r.days.iter().skip(2).all(|d| d.equity > 9_000.0), "never dumped to cash");
     }
 
     #[test]

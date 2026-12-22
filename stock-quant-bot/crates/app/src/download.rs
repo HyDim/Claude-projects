@@ -67,18 +67,12 @@ pub fn parse_tickers<S: AsRef<str>>(items: &[S]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-fn user_tickers_path(dir: &Path) -> std::path::PathBuf { dir.join("user_tickers.json") }
+use qbot_core::data::panel::{user_tickers, user_tickers_path};
 
-/// Tickers fetched on request (`--tickers` / the dashboard), kept so refreshes filter them too.
-pub fn user_tickers(dir: &Path) -> BTreeSet<String> {
-    std::fs::read_to_string(user_tickers_path(dir)).ok()
-        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-        .map(|v| v.into_iter().filter(|t| qbot_core::strategies::pie::valid_ticker(t).is_ok()).collect())
-        .unwrap_or_default()
-}
-
-/// Fetch `tickers` (already checked by [`parse_tickers`]) into `data/prices/`, replacing any
-/// existing file. Returns one status object per ticker:
+/// Fetch `tickers` (already checked by [`parse_tickers`]) into `data/prices/`. A ticker that
+/// already has a price file and wasn't fetched this way (SPY, an S&P 500 stock) is left alone:
+/// the daily refresh keeps those files, and re-cleaning them would change every backtest.
+/// Returns one status object per ticker:
 /// `{ticker, ok, bars?, first?, last?, cleaned?, error?}`.
 pub fn tickers(list: &[String]) -> Result<Vec<serde_json::Value>> {
     let dir = data_dir();
@@ -88,7 +82,12 @@ pub fn tickers(list: &[String]) -> Result<Vec<serde_json::Value>> {
     let start = NaiveDate::from_ymd_opt(1999, 1, 1).unwrap();
     let mut out = Vec::new();
     let mut fetched = Vec::new();
+    let mine = user_tickers(&dir);
     for t in list {
+        if prices.join(format!("{t}.csv")).exists() && !mine.contains(t) {
+            out.push(json!({"ticker": t, "ok": true, "skipped": "already in the data set; the daily refresh keeps it current"}));
+            continue;
+        }
         let res = yahoo::fetch_history(&cl, t, start);
         out.push(match res {
             Ok(Some(mut bars)) => {
@@ -108,11 +107,11 @@ pub fn tickers(list: &[String]) -> Result<Vec<serde_json::Value>> {
         });
     }
     if !fetched.is_empty() {
-        let mut all = user_tickers(&dir);
-        all.extend(fetched);
+        let mut all = mine;
+        for t in fetched { if !all.contains(&t) { all.push(t); } }
         let path = user_tickers_path(&dir);
         let tmp = path.with_extension("json.part");
-        std::fs::write(&tmp, serde_json::to_string_pretty(&all.into_iter().collect::<Vec<_>>())?)?;
+        std::fs::write(&tmp, serde_json::to_string_pretty(&all)?)?;
         std::fs::rename(&tmp, &path)?;
     }
     Ok(out)

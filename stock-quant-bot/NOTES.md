@@ -260,7 +260,7 @@ Example pie results: $10k, `trading212_usd`, drift, no top-ups, 2010-01-04 to 20
 | SPY | 13.6% / 0.74 / −33.7% / −18.2% | 10.5% / 0.42 / −24.5% / −18.6% |
 | QQQ | 18.2% / 0.83 / −35.1% / −32.6% | 11.9% / 0.42 / −34.8% / −33.2% |
 
-- AI Powerhouse by calendar year: 2025 +40.8% (SPY +17.7%, QQQ +20.8%); 2026 to Dec 21 +10.7% (SPY +8.4%, QQQ +10.9%); 2022 −40.2%.
+- AI Powerhouse by calendar year, as years inside the 2010 drift run (weights far from target by then): 2025 +40.8%, 2026 +10.7%, 2022 −40.2%. Bought fresh at today's weights (drift, $10k, T212 costs): 2025 alone +48.1% (SPY +18.0%); 2026-01-01 to Dec 21 +37.3% (SPY +8.2%, QQQ +11.1%); from 2022 +240% (monthly rebalance +257%) vs SPY +64%, QQQ +74%. Matches an independent script check (+47.9%, +38.1%, +260% gross, monthly).
 - Magnificent 7: 2025 +28.1%, 2026 −16.8%. AI megacaps: 2025 +40.3%, 2026 +1.4%.
 - NVDA's share of the gain: 37% (AI Powerhouse), 57% (Mag 7), 43% (AI megacaps). The top three made 62%, 88% and 78%.
 - These numbers carry the hindsight warning: the pies were chosen knowing which stocks won.

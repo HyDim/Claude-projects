@@ -178,7 +178,7 @@ $10,000 on `trading212_usd`, drift, no top-ups, data to 21 December 2026. The wh
 
 All three pies fell harder than QQQ in 2022, between 40% and 56% in the whole run. NVIDIA made most of the money in each: 37% of the AI Powerhouse pie's gain, 43% of the AI megacaps pie's and 57% of the Magnificent 7's. The top three holdings made 62%, 78% and 88%. Over 2010 to 2026 the drifting Magnificent 7 pie ended up more than half NVIDIA.
 
-In calendar years, the AI Powerhouse pie made 40.8% in 2025 (SPY 17.7%, QQQ 20.8%) and 10.7% in 2026 to 21 December (SPY 8.4%, QQQ 10.9%). The Magnificent 7 pie lost 16.8% in 2026.
+Calendar years depend on when the pie was bought. Inside the drifting run that starts in 2010, the AI Powerhouse pie made 40.8% in 2025 and 10.7% in 2026 to 21 December, because by then its weights had drifted far from the targets. Bought fresh at today's weights, it made 48.1% in 2025 alone (SPY 18.0%) and 37.3% from 1 January to 21 December 2026 (SPY 8.2%, QQQ 11.1%). The Magnificent 7 pie lost 16.8% in 2026 inside the long run.
 
 ### Running a pie
 

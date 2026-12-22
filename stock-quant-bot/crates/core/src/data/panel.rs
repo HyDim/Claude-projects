@@ -272,6 +272,21 @@ pub fn load_market_panel(root: &Path, market: Market, start: Option<NaiveDate>, 
     Ok(p)
 }
 
+/// The file listing tickers fetched on request for pies.
+pub fn user_tickers_path(dir: &Path) -> std::path::PathBuf { dir.join("user_tickers.json") }
+
+/// Tickers fetched on request for pies, in the order they were first fetched.
+pub fn user_tickers(dir: &Path) -> Vec<String> {
+    let list: Vec<String> = std::fs::read_to_string(user_tickers_path(dir)).ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for t in list {
+        if crate::strategies::pie::valid_ticker(&t).is_ok() && !out.contains(&t) { out.push(t); }
+    }
+    out
+}
+
 /// All tickers with a price file on disk.
 pub fn available(dir: &Path) -> BTreeSet<String> {
     std::fs::read_dir(dir.join("prices"))
@@ -292,12 +307,11 @@ pub fn load_full_panel(dir: &Path, start: Option<NaiveDate>, end: Option<NaiveDa
             if avail.contains(&t) && !etfs.contains(&t) { names.push(t); }
         }
     }
-    // Any other price file (e.g. a pie's TSM or ASML fetched with `qbot download --tickers`)
-    // joins as an extra column after the universe: never eligible and not an ETF, so the
-    // sleeves can't pick it and the existing columns keep their order.
-    let have: BTreeSet<&String> = names.iter().collect();
-    let extras: Vec<String> = avail.iter().filter(|t| !have.contains(t)).cloned().collect();
-    names.extend(extras);
+    // Tickers fetched on request for pies (`qbot download --tickers`, the dashboard) join as
+    // extra columns after the universe, in the order they were fetched: never eligible and not
+    // ETFs, so the sleeves can't pick them, and a new fetch only appends a column.
+    let have: BTreeSet<String> = names.iter().cloned().collect();
+    names.extend(user_tickers(dir).into_iter().filter(|t| avail.contains(t) && !have.contains(t)));
     let mut p = load_panel(dir, &names, start, end, universe::BENCHMARK)?;
     if let Some(mem) = &membership {
         for (r, d) in p.dates.clone().iter().enumerate() {
