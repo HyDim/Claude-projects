@@ -283,7 +283,7 @@ Open:
 - Verdict: nothing built. 10 pre-registered rules, all fail (23 trials with the post hoc ones). Holding Expat's SOFIX fund (BGX): 7.9% a year after costs from June 2017 vs 13.9% for SXR8, worst drop −48% vs −34%.
 - Closest: SOFIX above its 10-month average, else the S&P 500 fund. BGX version 21.1% vs 15.6% from April 2018, on five trades. Independent re-run by the coordinator with separate code and stricter costs and timing: 19.1% vs 15.6%, but behind until July 2026 (14.1% vs 15.8%).
 - Stock-level momentum, value and dividends are untested: the sites with prices disallow automated collection. Expat's daily series must not be committed (its terms).
-- Tax: the law exempts gains on regulated markets (checked in the text of ZDDFL on a private consolidated site); that this covers Xetra is a reading plus a secondary source.
+- Tax: the law exempts gains on regulated markets (checked in the text of ZDDFL on a private consolidated site); that this covers Xetra is a reading plus a secondary source. CORRECTION (research/18): it depends on where the order is executed; Trading 212's off-exchange sales are reported as taxable, about 9% of gains.
 - Possible later study: Bulgarian tender offers, collected by hand. Only 2 to 3 a year.
 
 ## Odd-lot tender offers (research/14), 2026-12-22
@@ -313,3 +313,11 @@ Open:
 - Lesson: when matching control stocks, measure volatility BEFORE the event. Including the jump made an edge look twice as big.
 - Lesson: the shared Hugging Face price copy lacks companies gone before late 2024 and misses many reverse splits. Report 2025 onwards separately and correct splits.
 - Paper-track only: backlog growth (February 2027), biotech below net cash (March 2027), crypto trend plus SXR8 (dashboard).
+
+## Hands-off income on €300 (research/18), 2026-12-22
+
+- PC rental, yield, digital products, reselling, simple portfolios, floor-plus-boom designs: nothing is hands-off, reliable, hard to lose and better than the S&P 500 at once. Nothing built.
+- Best hands-off option: a monthly fund plan (stocks plus a euro cash fund). The share of stocks sets growth and falls. No bot needed.
+- Floor 90% plus trend coins and SXR8: worst first year −9%, 8 of 96 starts doubled, all in 2020; typical +2% vs +13% since 2022. Dead by its own rule.
+- A PC on 24/7 costs €6–10 a month, more than €300 can earn.
+- Open: the user's graphics card (decides PC rental), and which goal comes first: growth, small losses or boom chance.
