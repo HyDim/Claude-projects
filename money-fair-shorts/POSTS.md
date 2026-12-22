@@ -1,8 +1,36 @@
-# Text to paste under each video
+# Channel and post texts
 
-The voice is computer-generated, so each post says so.
+## The channel
 
-## grid-bot.mp4
+| | |
+|---|---|
+| Name | The Money Fair |
+| Handle | `@themoneyfair`. If it is taken: `@moneyfairshorts` or `@the.money.fair` |
+| Picture | [`brand/icon.png`](brand/icon.png) |
+
+Short bio, 129 characters (Instagram allows 150, TikTok only 80):
+
+> Money ideas, tested with tin toys. We run them on past prices and show the part that usually gets left out. Not financial advice.
+
+TikTok bio:
+
+> Money ideas, tested with tin toys. Not financial advice.
+
+Longer description, for YouTube:
+
+> Welcome to the Money Fair, where a tin robot, a hundred ducks and a cat in a suit test popular money ideas.
+>
+> Trading bots, hot stocks, copying the insiders: we run each one on real past prices, then show what happened in under a minute. Each video ends with a question you can ask the next time someone shows you a sure thing.
+>
+> The numbers come from our own tests on past prices. Nothing here is financial advice. The voice is computer-generated.
+
+## The videos
+
+The voice is computer-generated, so each post says so. Use the title on YouTube and the cover on every app.
+
+### This bot pays you while you lose
+
+Video: [`grid-bot.mp4`](videos/grid-bot.mp4). Cover: [`cover-grid-bot.jpg`](brand/cover-grid-bot.jpg)
 
 > A grid bot can show you a profit every day while your money shrinks.
 >
@@ -14,7 +42,9 @@ The voice is computer-generated, so each post says so.
 >
 > #investing #bitcoin #tradingbot #moneytips #learnontiktok
 
-## hundred-ducks.mp4
+### 100 ducks: how many double, how many sink?
+
+Video: [`hundred-ducks.mp4`](videos/hundred-ducks.mp4). Cover: [`cover-hundred-ducks.jpg`](brand/cover-hundred-ducks.jpg)
 
 > Out of 100 US stocks, about 3 doubled in six months and 5 lost half.
 >
@@ -28,7 +58,9 @@ The voice is computer-generated, so each post says so.
 >
 > #investing #stocks #stockmarket #moneytips #learnontiktok
 
-## copy-the-boss.mp4
+### The boss bought shares. Should you copy?
+
+Video: [`copy-the-boss.mp4`](videos/copy-the-boss.mp4). Cover: [`cover-copy-the-boss.jpg`](brand/cover-copy-the-boss.jpg)
 
 > When a boss buys their own company's stock, should you copy them?
 >
