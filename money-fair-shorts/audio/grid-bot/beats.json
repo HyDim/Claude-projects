@@ -1,0 +1,53 @@
+{
+ "duration": 39.56,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This machine pays you coins all day. And it's quietly eating your money.",
+   "start": 0.25,
+   "end": 3.991
+  },
+  {
+   "id": "how",
+   "text": "It's called a grid bot. It buys every small dip, sells every small bounce, and keeps a little profit each time.",
+   "start": 4.341,
+   "end": 10.723
+  },
+  {
+   "id": "test",
+   "text": "We tested one on a hundred euros of Bitcoin, for the past year.",
+   "start": 11.073,
+   "end": 14.518
+  },
+  {
+   "id": "app",
+   "text": "The app said: up seven euros.",
+   "start": 14.818,
+   "end": 16.661
+  },
+  {
+   "id": "account",
+   "text": "The account said: down thirty-three.",
+   "start": 17.011,
+   "end": 18.914
+  },
+  {
+   "id": "why",
+   "text": "How? The app only counts the trades that won. The coins that sank are still in the tank.",
+   "start": 19.514,
+   "end": 24.24
+  },
+  {
+   "id": "avg",
+   "text": "That year, just holding lost even more. But over a hundred and twenty-two start dates, the bot made twenty-three euros on average. Just holding made a hundred and thirty-five.",
+   "start": 24.64,
+   "end": 34.921
+  },
+  {
+   "id": "ask",
+   "text": "So when a bot shows you a profit, ask: what's still in the tank?",
+   "start": 35.321,
+   "end": 38.361
+  }
+ ]
+}

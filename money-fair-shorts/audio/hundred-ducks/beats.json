@@ -1,0 +1,59 @@
+{
+ "duration": 30.55,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "A hundred ducks. Every duck is a stock. In six months, how many will double?",
+   "start": 0.25,
+   "end": 4.533
+  },
+  {
+   "id": "three",
+   "text": "Three.",
+   "start": 5.233,
+   "end": 5.734
+  },
+  {
+   "id": "five",
+   "text": "And five lose half their value, or more.",
+   "start": 6.334,
+   "end": 8.322
+  },
+  {
+   "id": "wild",
+   "text": "So you go for the wild ones. The stocks that jump around the most.",
+   "start": 8.772,
+   "end": 12.28
+  },
+  {
+   "id": "nine",
+   "text": "Now nine double. Great!",
+   "start": 12.68,
+   "end": 14.248
+  },
+  {
+   "id": "nineteen",
+   "text": "But nineteen lose half.",
+   "start": 14.698,
+   "end": 15.976
+  },
+  {
+   "id": "lesson",
+   "text": "Wild stocks do win big more often. They lose big twice as often as that.",
+   "start": 16.676,
+   "end": 20.947
+  },
+  {
+   "id": "source",
+   "text": "That's from seventy-three thousand real cases, since the end of twenty twenty-four.",
+   "start": 21.347,
+   "end": 25.697
+  },
+  {
+   "id": "ask",
+   "text": "So when someone shows you their golden duck, ask: how many sank?",
+   "start": 26.097,
+   "end": 29.349
+  }
+ ]
+}

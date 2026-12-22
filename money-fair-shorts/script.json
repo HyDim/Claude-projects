@@ -1,0 +1,30 @@
+{
+ "grid-bot": {"voice":"af_heart","speed":1.06,"lines":[
+  ["hook","This machine pays you coins all day. And it's quietly eating your money.",0.35],
+  ["how","It's called a grid bot. It buys every small dip, sells every small bounce, and keeps a little profit each time.",0.35],
+  ["test","We tested one on a hundred euros of Bitcoin, for the past year.",0.3],
+  ["app","The app said: up seven euros.",0.35],
+  ["account","The account said: down thirty-three.",0.6],
+  ["why","How? The app only counts the trades that won. The coins that sank are still in the tank.",0.4],
+  ["avg","That year, just holding lost even more. But over a hundred and twenty-two start dates, the bot made twenty-three euros on average. Just holding made a hundred and thirty-five.",0.4],
+  ["ask","So when a bot shows you a profit, ask: what's still in the tank?",1.2]]},
+ "hundred-ducks": {"voice":"af_heart","speed":1.06,"lines":[
+  ["hook","A hundred ducks. Every duck is a stock. In six months, how many will double?",0.7],
+  ["three","Three.",0.6],
+  ["five","And five lose half their value, or more.",0.45],
+  ["wild","So you go for the wild ones. The stocks that jump around the most.",0.4],
+  ["nine","Now nine double. Great!",0.45],
+  ["nineteen","But nineteen lose half.",0.7],
+  ["lesson","Wild stocks do win big more often. They lose big twice as often as that.",0.4],
+  ["source","That's from seventy-three thousand real cases, since the end of twenty twenty-four.",0.4],
+  ["ask","So when someone shows you their golden duck, ask: how many sank?",1.2]]},
+ "copy-the-boss": {"voice":"af_heart","speed":1.06,"lines":[
+  ["hook","A boss just bought shares in their own company. Should you copy them?",0.4],
+  ["gold","Let's race it. The gold horse is stocks that bosses and directors bought. Nearly fourteen hundred cases, since twenty twenty-five.",0.35],
+  ["blue","The blue horse is similar stocks, on the same day. No boss needed.",0.4],
+  ["race","Six months later...",0.9],
+  ["result","Gold is up twelve point eight percent. And blue is up... twelve point eight percent.",0.6],
+  ["double","About six in a hundred doubled. On both sides.",0.4],
+  ["why","Copying the boss looked smart, because the stocks went up. But so did the ones just like them.",0.4],
+  ["ask","So before you copy anyone, ask: compared to what?",1.2]]}
+}

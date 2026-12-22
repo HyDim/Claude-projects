@@ -7,6 +7,7 @@ This repo is home for my Claude projects. Each project gets its own folder. The 
 | Folder | What it is |
 |---|---|
 | [`stock-quant-bot/`](stock-quant-bot/) | qbot: a daily trading bot in Rust for US stocks, EU funds and crypto, with a backtest and paper-trading dashboard. Start with its [README](stock-quant-bot/README.md). |
+| [`money-fair-shorts/`](money-fair-shorts/) | The Money Fair: three short 3D cartoons for Instagram about what qbot's research found. The finished videos are in [`videos/`](money-fair-shorts/videos/). |
 
 ## What's set up
 
