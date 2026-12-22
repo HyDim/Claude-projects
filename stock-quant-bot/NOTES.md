@@ -293,3 +293,8 @@ Open:
 - Practicality: Trading 212 staff said in 2024 that it gives no access to tender offers. For IBKR it is unverified whether it submits the odd-lot certification and what it withholds for a Bulgarian W-8BEN holder.
 - Data gap: 178 offers have no validated price, 141 of them listed.
 - Reopen only if a broker confirms it marks odd lots and withholds nothing. Even then expect about €60–110 a year on €1,000–5,000.
+
+## Crypto trend with SXR8 as the parking place (research/16), 2026-12-22
+
+- V1 (crypto at most 50%, idle money in SXR8): 23.1% a year vs 14.5% from 2018, worst drop −37.6%, Sharpe 1.05 vs 0.89. Fails the pre-set bar: ahead in only 2 of 4 sub-periods, and 11.2% vs 10.9% from 2022. Not built.
+- It beats both the same rule with idle cash (11.7%) and a fixed 20% slice (Sharpe 0.97), so it is the best use of the trend rule found so far. Candidate for paper trading only; the dashboard can't yet mix crypto and EU funds in one session.
