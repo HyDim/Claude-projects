@@ -220,5 +220,6 @@ lrs2x stays ahead at €100 on a zero-commission broker, so its description says
 - `crypto_trend_v1`: built, crypto default. Beats SXR8 on CAGR and Sharpe in every window.
 - `lrs2x`: kept, EU, not default, PAPER ONLY. At the spec's next-open fills it beats SXR8 on CAGR by only +0.5-0.7 pp/yr (−0.1 pp in 2019-2026) with a lower Sharpe. Not switched to close fills: that would be a post-hoc change (new trial). If six months of paper trading show the open-fill drag holds, delete it.
 - Memecoins (research/11): all 29 trials EXCLUDE; N ≈ 168 trials now. Nothing built.
-- Alt-crypto (research/12): pending.
+- Alt-crypto (research/12): 32 trials, nothing passes; N ≈ 171 (139 + 32; research/11's 29 were counted separately, so ~200 crypto trials in all). Listing effect is strongly negative (Coinbase −16%, Binance −25%, Upbit −19% vs BTC over 30 days): an avoid rule, not a strategy. ETH staking inside v1 adds only +0.1-0.5%/yr: paper only, not built.
+- Honest bar for crypto_trend_v1 (engine, 2018-01..2026-11): 25.9% CAGR / Sharpe 0.96 / MaxDD −36% vs SXR8 14.5% / 0.89 / −34%. Sub-periods: 2018-20 36.7%/1.23 vs 12.5%/0.70; 2021 85%/1.85 vs 41.5%/2.66; 2022 −24% vs −13.7%; 2023-26 21.7%/0.86 vs 17.7%/1.24. It beats the S&P on return in 3 of 4 periods but not reliably on risk-adjusted return; DSR at N≈171 is 0.54-0.88. Kept as the crypto default, described honestly.
 - Known issue: the S&P 500 membership CSV URL (fja05680/sp500) returns 404; the cached copy is used. Fix the URL in download.rs.
