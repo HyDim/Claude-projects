@@ -20,3 +20,7 @@
 - Whisper writes "gridbot", "3." and a capital after "ask,". `tools/words.sh` corrects these.
 - `hyperframes check` reports `Math.random`, `performance.now`, timers and a missing timeline. The first three are inside three.js and are never called while drawing. The scenes listen to `hf-seek`, so they need no timeline.
 - A frame takes 0.4 to 1 second to draw without a graphics card. Look at stills before rendering.
+
+## Posting
+
+`../post-everywhere/` reads `videos/` and takes each title and text from `POSTS.md`. For every new video, add a section there in the same shape: a `###` title, a line with the file name in backticks, then the text as a `>` quote.
