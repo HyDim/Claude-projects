@@ -214,3 +214,11 @@ lrs2x stays ahead at €100 on a zero-commission broker, so its description says
 **lrs2x state at the 2026-12-21 US close:** risk-off since the 2026-11-20 close (hold XEON.DE). SPY adjclose 728.64 vs SMA200 731.87 (0.996, inside the band); risk-on needs two closes above ~739.2.
 
 - Other changes: `QBOT_USER_AGENT` env override for the Yahoo client; the EU downloader merges `download_status.json` instead of overwriting it with only the files it fetched; the crypto live test pins `crypto_buy_hold_5050`. US `qbot backtest` is unchanged (same metrics as the pre-change binary on today's data, to 1e-15 jitter: CAGR 0.0701, Sharpe 0.678, MaxDD -0.1456; it read 0.0700/0.677 before SPY.csv got the 2026-12-21 bar at 04:30 UTC today). 108 tests pass, clippy clean.
+
+### Lead decisions (2026-12-22, after the user's "only build ones that beat the S&P")
+- Dropped without building: rsi2_sxr8 (2.2%/yr), earnings-premium sleeve (expected 0.5-1%/yr net, t≈2 gross), insider "oip" sleeve (+1.5%/yr since 2012), stablecoin shadow tracker. Research docs 06/08/09/10 stay as the record.
+- `crypto_trend_v1`: built, crypto default. Beats SXR8 on CAGR and Sharpe in every window.
+- `lrs2x`: kept, EU, not default, PAPER ONLY. At the spec's next-open fills it beats SXR8 on CAGR by only +0.5-0.7 pp/yr (−0.1 pp in 2019-2026) with a lower Sharpe. Not switched to close fills: that would be a post-hoc change (new trial). If six months of paper trading show the open-fill drag holds, delete it.
+- Memecoins (research/11): all 29 trials EXCLUDE; N ≈ 168 trials now. Nothing built.
+- Alt-crypto (research/12): pending.
+- Known issue: the S&P 500 membership CSV URL (fja05680/sp500) returns 404; the cached copy is used. Fix the URL in download.rs.
