@@ -38,6 +38,7 @@ Each market has its own strategies. [docs/STRATEGIES.md](docs/STRATEGIES.md) exp
 | US stocks (USD, vs SPY) | Sleeve portfolio: built to fall less than the market, not to beat it | `spy_buy_hold` |
 | EU funds (EUR, vs SXR8) | `eu_buy_hold`: S&P 500 fund with monthly top-ups, the answer for €100 | `lrs2x`: trend-gated 2x S&P 500, paper only |
 | Crypto (EUR on Bitvavo, vs Bitcoin) | `crypto_trend_v1`: BTC/ETH trend, sized by volatility | `crypto_buy_hold_btc`, `crypto_buy_hold_5050` |
+| Crypto plus the S&P 500 fund (EUR, vs SXR8), **paper only** | `crypto_over_sp500`: the crypto trend rule on up to 30% (or 50%) of the account, SXR8 on the rest. It failed our own test | none |
 
 Download each market's data once; `qbot serve` keeps it fresh:
 
@@ -56,13 +57,13 @@ In the dashboard, the market switch at the top of the Backtest and Paper trading
 - **Compare starting sums** side by side, from $500 to $1,000,000.
 - **Test your own strategy ideas** in the Strategy lab: pick a signal or combine several, and see in about 20 seconds whether it sorts stocks into better and worse, what it adds to the portfolio after costs, and how likely the result is luck. Adding a signal is one Rust function and one line. [docs/STRATEGY_LAB.md](docs/STRATEGY_LAB.md) explains how, and what the first ten tests found.
 - **Paper trade** in any of the three markets: sessions trade at each real market open, keep running across restarts, and update every five minutes while the market is open.
-- **Mirror a US paper session to an Alpaca account** with `qbot alpaca` (dry run by default). EU and crypto sessions are paper only for now. [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) covers brokers, keeping it running 24/7, security and going live.
+- **Mirror a US paper session to an Alpaca account** with `qbot alpaca` (dry run by default). EU and crypto sessions are paper only for now, and the crypto-plus-fund account always will be. [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) covers brokers, keeping it running 24/7, security and going live.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `qbot download [--market us\|eu\|crypto] [--refresh] [--fundamentals]` | Fetch or refresh market data into `data/`; `--fundamentals` adds SEC filings (US) |
+| `qbot download [--market us\|eu\|crypto\|mixed] [--refresh] [--fundamentals]` | Fetch or refresh market data into `data/`; `--fundamentals` adds SEC filings (US) |
 | `qbot backtest [--market M] [--strategy ID] [--capital N] [--broker ID] [--contribution N] [--start DATE] [--list]` | Print one backtest's metrics as JSON; `--list` shows the strategies and cost presets |
 | `qbot research` | Run the validation study; writes `reports/` |
 | `qbot lab [SIGNAL] [--list] [--start DATE]` | Test a signal or `a+b` combination; writes `reports/lab/` |

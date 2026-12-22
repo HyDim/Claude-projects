@@ -81,6 +81,10 @@ pub struct BacktestConfig {
     /// the conservative default for market and next-open orders). A strategy that works
     /// resting limit orders can set it, e.g. research/07's post-only-then-cross execution.
     pub maker_fraction: f64,
+    /// Holding that absorbs what the others leave (see [`residual_orders`]). None = every
+    /// holding is sized and banded on its own.
+    #[serde(skip)]
+    pub residual: Option<&'static str>,
 }
 
 impl Default for BacktestConfig {
@@ -89,7 +93,7 @@ impl Default for BacktestConfig {
             initial_capital: 100_000.0, costs: crate::costs::preset("alpaca").unwrap(), tax: TaxModel::default(),
             execution: Execution::Open, rebalance_band: 0.005, rebalance_band_rel: 0.25, cash_buffer: 0.005,
             max_leverage: 1.0, allow_short: false, cash_like_col: None, settle_at_end: true,
-            monthly_contribution: 0.0, maker_fraction: 0.0,
+            monthly_contribution: 0.0, maker_fraction: 0.0, residual: None,
         }
     }
 }
@@ -110,13 +114,15 @@ pub struct CostTotals {
     pub cash_interest: f64,
     /// Currency conversion fees (EUR account trading non-EUR lines).
     pub fx_fee: f64,
+    /// Yearly fees taken inside the held products (exchange-traded crypto).
+    pub holding_fee: f64,
 }
 
 impl CostTotals {
     /// Everything paid away (taxes included).
     pub fn total_costs(&self) -> f64 {
         self.commission + self.sec_fee + self.finra_taf + self.spread + self.impact + self.margin_interest
-            + self.borrow_fee + self.fixed_fees + self.dividend_withholding + self.taxes + self.fx_fee
+            + self.borrow_fee + self.fixed_fees + self.dividend_withholding + self.taxes + self.fx_fee + self.holding_fee
     }
     /// Trading costs only (fees + spread + impact).
     pub fn trading_costs(&self) -> f64 {
@@ -128,6 +134,7 @@ impl CostTotals {
         self.borrow_fee += o.borrow_fee; self.fixed_fees += o.fixed_fees;
         self.dividend_withholding += o.dividend_withholding; self.taxes += o.taxes;
         self.dividends += o.dividends; self.cash_interest += o.cash_interest; self.fx_fee += o.fx_fee;
+        self.holding_fee += o.holding_fee;
     }
 }
 
@@ -274,6 +281,8 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
     let mut days = Vec::with_capacity(end + 1 - start);
     let mut trades: Vec<Trade> = Vec::new();
     let mut holdings: Vec<Vec<(usize, f64)>> = Vec::new();
+    let residual = cfg.residual.and_then(|t| panel.col(t));
+    let holding_fee: Vec<f64> = panel.tickers.iter().map(|t| cm.holding_fee_by_ticker.get(t).copied().unwrap_or(0.0)).collect();
     let auction = true; // both modes model auction (MOO / MOC) orders
     // positions held before `start` don't exist; prime last prices
     if start > 0 {
@@ -294,6 +303,15 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         // ---- 1. corporate actions at the open ----------------------------------------
         for c in 0..n {
             if shares[c] == 0.0 { continue; }
+            if holding_fee[c] > 0.0 {
+                // the product sells a sliver of what backs each unit: same cost basis, less of it
+                let days = (d - panel.dates[i - 1]).num_days() as f64;
+                let keep = (1.0 - holding_fee[c]).powf(days / 365.0);
+                let px = panel.raw_close.get(i, c);
+                day.holding_fee += shares[c] * (1.0 - keep) * if px.is_finite() { px } else { last_px[c] };
+                shares[c] *= keep;
+                ledger.split(c, keep);
+            }
             let sp = panel.split.get(i, c);
             if sp.is_finite() && sp > 0.0 && sp != 1.0 {
                 shares[c] *= sp;
@@ -334,6 +352,14 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
         }
 
         // ---- 2. execute pending targets ----------------------------------------------
+        if let (Some(r), Some(w)) = (residual, residual.and_then(|_| pending.take())) {
+            let equity = cash + (0..n).filter(|c| shares[*c] != 0.0).map(|c| shares[c] * px_today[c]).sum::<f64>();
+            let dq = residual_orders(&w, &shares, cash, &px_today, r, &panel.tickers, cfg);
+            if dq.iter().any(|x| *x != 0.0) {
+                cash = execute(&dq, &px_today, liq, i, cm, cfg, &mut shares, cash, equity, &mut ledger, d, panel,
+                               &mut trades, &mut day, &mut traded, auction);
+            }
+        }
         if let Some(w_in) = pending.take() {
             let ok: Vec<bool> = px_today.iter().map(|p| p.is_finite() && *p > 0.0).collect();
             let mark: Vec<f64> = (0..n).map(|c| if ok[c] { px_today[c] } else { last_px[c] }).collect();
@@ -467,6 +493,47 @@ pub fn run_backtest(panel: &Panel, liq: &Liquidity, targets: &Targets, cfg: &Bac
     BacktestResult { days, trades, totals, positions, end: end_state, holdings: record_holdings.then_some(holdings), periods_per_year: ppy }
 }
 
+/// Orders (signed quantities per column) that move an account to `w` when column `r` takes
+/// whatever the other holdings leave (research/16's rule). Another holding trades only when its
+/// target is more than `rebalance_band` of the account away from what is held, or when the target
+/// is zero; `r` then absorbs the difference and every order's cost, and otherwise stays put,
+/// except to invest new cash (the first day, a deposit) or to cover a bill (fixed costs). Nothing trades unless everything held has a
+/// price. The simulator and the paper view's "what to do today" both use this function.
+pub fn residual_orders(w: &[f64], shares: &[f64], cash: f64, px: &[f64], r: usize, tickers: &[String], cfg: &BacktestConfig) -> Vec<f64> {
+    let cm = &cfg.costs;
+    let n = shares.len();
+    let mut dq = vec![0.0; n];
+    let ok = |c: usize| px[c].is_finite() && px[c] > 0.0;
+    if !ok(r) || (0..n).any(|c| shares[c] != 0.0 && !ok(c)) { return dq; }
+    let equity = cash + (0..n).filter(|c| shares[*c] != 0.0).map(|c| shares[c] * px[c]).sum::<f64>();
+    if equity.is_nan() || equity <= 0.0 { return dq; }
+    let band = cfg.rebalance_band * equity;
+    let cost = |c: usize, notional: f64| notional.abs() * cm.spread_frac_for(&tickers[c], f64::NAN, true)
+        + cm.commission.cost_mixed(notional / px[c], notional, cfg.maker_fraction);
+    let mut free = cash;
+    for c in (0..n).filter(|c| *c != r && ok(*c) && w[*c].is_finite()) {
+        let (held, target) = (shares[c] * px[c], w[c].max(0.0) * equity);
+        let exit = target == 0.0 && shares[c] != 0.0;
+        if !exit && (target - held).abs() <= band { continue; }
+        let q = if exit { -shares[c] } else { cm.round_qty(target / px[c]) - shares[c] };
+        if q == 0.0 || (!exit && (q * px[c]).abs() < cm.min_order_notional) { continue; }
+        dq[c] = q;
+        free -= q * px[c] + cost(c, q * px[c]);
+    }
+    let traded = dq.iter().any(|q| *q != 0.0);
+    if !(traded || free.abs() >= cm.min_order_notional) { return dq; }
+    // size the last order so that, after its own cost, cash ends at zero (never below)
+    let mut notional = free;
+    for _ in 0..4 { notional = free - cost(r, notional); }
+    if notional >= cm.min_order_notional {
+        dq[r] = cm.floor_qty(notional * (1.0 - 1e-9) / px[r]);
+    } else if notional < 0.0 {
+        let step = 10f64.powi(-(cm.qty_decimals as i32));
+        dq[r] = -(cm.floor_qty(-notional * (1.0 + 1e-9) / px[r]) + step).min(shares[r]);
+    }
+    dq
+}
+
 /// Fill orders: sells first (raise cash), then buys scaled to available buying power.
 #[allow(clippy::too_many_arguments)]
 fn execute(dq: &[f64], px: &[f64], liq: &Liquidity, i: usize, cm: &CostModel, cfg: &BacktestConfig,
@@ -568,7 +635,7 @@ mod tests {
             dates: dates(t), index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(), tickers,
             open: m.clone(), close: m.clone(), tr: m.clone(), raw_open: m.clone(), raw_close: m,
             raw_div: Mat::new(t, n, 0.0), split: Mat::new(t, n, 1.0), volume, rf: vec![0.0; t], next_session: None, fund: Default::default(),
-            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(),
+            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(), final_bars: Vec::new(), linked: None,
             eligible: vec![vec![true; t]; n], is_etf: vec![false; n], coverage: vec![1.0; t],
         }
     }
@@ -588,6 +655,57 @@ mod tests {
     }
 
     fn close(a: f64, b: f64, tol: f64) -> bool { (a - b).abs() <= tol * (1.0 + a.abs().max(b.abs())) }
+
+    /// The residual rule: only the fund is without a band, and cash never goes negative.
+    #[test]
+    fn residual_holding_takes_what_the_others_leave() {
+        let tickers: Vec<String> = ["SXR8.DE", "BTC-EUR", "ETH-EUR"].map(String::from).into();
+        let cfg = BacktestConfig { rebalance_band: 0.05, residual: Some("SXR8.DE"), ..cfg("etp_xetra", 300.0) };
+        let px = [600.0, 60_000.0, 2_000.0];
+        let orders = |w: [f64; 3], held: [f64; 3], cash: f64| residual_orders(&w, &held, cash, &px, 0, &tickers, &cfg);
+        let euros = |dq: &[f64]| -> Vec<f64> { dq.iter().zip(&px).map(|(q, p)| q * p).collect() };
+        // day one: 20% BTC, nothing in ETH, the rest (less 0.20% and 0.05%) in the fund
+        let e = euros(&orders([0.8, 0.2, 0.0], [0.0; 3], 300.0));
+        assert!((e[1] - 60.0).abs() < 0.01 && e[2] == 0.0, "{e:?}");
+        assert!((e[0] * 1.0005 + 60.0 * 1.002 - 300.0).abs() < 0.01, "{e:?}");
+        // an entry of exactly the band or less is skipped: all of it goes to the fund
+        let e = euros(&orders([0.96, 0.04, 0.0], [0.0; 3], 300.0));
+        assert!(e[1] == 0.0 && (e[0] - 299.85).abs() < 0.01, "{e:?}");
+        // 20% held, target 24%: inside the band, so nothing trades, the fund included
+        let held = [240.0 / 600.0, 60.0 / 60_000.0, 0.0];
+        assert_eq!(orders([0.76, 0.24, 0.0], held, 0.0), vec![0.0; 3]);
+        // target 0 always sells everything, and the fund buys with the proceeds
+        let small = [297.0 / 600.0, 3.0 / 60_000.0, 0.0];
+        let dq = orders([1.0, 0.0, 0.0], small, 0.0);
+        assert_eq!(dq[1], -small[1]);
+        assert!((dq[0] * 600.0 - 3.0 * 0.998 / 1.0005).abs() < 0.001, "{dq:?}");
+        // buying crypto sells just enough of the fund to pay for it and both costs
+        let e = euros(&orders([0.7, 0.3, 0.0], held, 0.0));
+        let left = -e[0] * 0.9995 - e[1] * 1.002;
+        assert!((e[1] - 30.0).abs() < 0.01 && (0.0..0.001).contains(&left), "{e:?} leaves {left}");
+        // no price for something held: wait
+        assert_eq!(residual_orders(&[1.0, 0.0, 0.0], &held, 0.0, &[600.0, f64::NAN, 1.0], 0, &tickers, &cfg), vec![0.0; 3]);
+        // a deposit is invested without waiting for a crypto trade
+        assert!(orders([0.8, 0.2, 0.0], held, 10.0)[0] > 0.0);
+        // and a bill is paid from the fund
+        assert!(orders([0.8, 0.2, 0.0], held, -5.0)[0] < 0.0);
+    }
+
+    #[test]
+    fn holding_fee_accrues_on_the_calendar() {
+        let mut p = panel(&[vec![100.0; T]]);
+        p.tickers[0] = "BTC-EUR".into();
+        p.index = [("BTC-EUR".to_string(), 0)].into();
+        let mut c = cfg("zero_cost", 1_000.0);
+        c.costs.holding_fee_by_ticker = [("BTC-EUR".to_string(), 0.015)].into();
+        let r = run(&p, &targets(1, &[(0, vec![1.0])]), &c, 1);
+        let days = (p.dates[T - 1] - p.dates[1]).num_days() as f64;
+        let want = 1_000.0 * 0.985f64.powf(days / 365.0);
+        let end = r.days.last().unwrap().equity;
+        assert!((end - want).abs() < 1e-6, "{end} vs {want}");
+        assert!((r.totals.holding_fee - (1_000.0 - want)).abs() < 0.01, "{}", r.totals.holding_fee);
+        assert!((r.totals.total_costs() - r.totals.holding_fee).abs() < 1e-9);
+    }
 
     #[test]
     fn buy_and_hold_zero_cost_tracks_price() {

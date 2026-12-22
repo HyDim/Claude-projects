@@ -306,7 +306,7 @@ mod tests {
             open: m.clone(), close: m.clone(), tr: m.clone(), raw_open: m.clone(), raw_close: m.clone(),
             raw_div: Mat::new(T, n, 0.0), split: Mat::new(T, n, 1.0), volume: m.map(|_| 1e7), rf: vec![0.0; T], next_session: None,
             fund: std::sync::Arc::new(Fundamentals { by_col: fund }),
-            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(),
+            market: Default::default(), periods_per_year: 252.0, foreign_ccy: vec![false; n], signals: Default::default(), final_bars: Vec::new(), linked: None,
             eligible: vec![vec![true; T]; n], is_etf: vec![false; n], coverage: vec![1.0; T],
         }
     }

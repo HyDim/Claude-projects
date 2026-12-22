@@ -1,6 +1,6 @@
 //! qbot: research-backed daily stock/ETF trading bot.
 //!
-//!   qbot download [--refresh] [--market us|eu|crypto]   fetch prices (US: + S&P 500 membership, risk-free rate)
+//!   qbot download [--refresh] [--market us|eu|crypto|mixed]   fetch prices (US: + S&P 500 membership, risk-free rate)
 //!   qbot download --tickers TSM,ASML  fetch extra US tickers (for pies) into data/prices
 //!   qbot backtest [--market ..] [--strategy ..] [--capital ..]   run a strategy and print a summary
 //!   qbot research                  full validation run -> reports/research_results.json
@@ -39,7 +39,8 @@ enum Cmd {
         /// Set QBOT_SEC_USER_AGENT to "qbot your@email" first: SEC asks for a contact.
         #[arg(long)]
         fundamentals: bool,
-        /// us (default), eu (Xetra UCITS ETFs + SPY signal) or crypto (Coinbase EUR candles)
+        /// us (default), eu (Xetra UCITS ETFs + SPY signal), crypto (Coinbase EUR candles) or
+        /// mixed (both of the last two)
         #[arg(long, default_value = "us")]
         market: qbot_core::market::Market,
         /// Fetch only these US tickers (comma-separated, e.g. TSM,ASML) into data/prices, for pies
@@ -48,7 +49,7 @@ enum Cmd {
     },
     /// Backtest a strategy (US default: the sleeve portfolio)
     Backtest {
-        /// us (default), eu or crypto
+        /// us (default), eu, crypto or mixed (crypto plus the S&P 500 fund, paper only)
         #[arg(long, default_value = "us")]
         market: qbot_core::market::Market,
         /// Strategy id from the registry (non-US default: the market's buy & hold). `--list` shows them.
@@ -77,6 +78,9 @@ enum Cmd {
         /// For --strategy pie: the holdings, e.g. "NVDA=20,MSFT=15,AAPL=10" (weights are normalised)
         #[arg(long)]
         holdings: Option<String>,
+        /// For --market mixed: the most crypto to hold, 0.3 (default) or 0.5
+        #[arg(long)]
+        crypto_cap: Option<f64>,
         /// For --strategy pie: drift (default), monthly or none
         #[arg(long)]
         rebalance: Option<String>,
@@ -167,7 +171,7 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Backtest { market, strategy, capital, start, end, broker, contribution, config, holdings, rebalance, .. } => {
+        Cmd::Backtest { market, strategy, capital, start, end, broker, contribution, config, holdings, rebalance, crypto_cap, .. } => {
             let mut req: report::BacktestRequest = match config {
                 Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)?,
                 None => {
@@ -187,6 +191,10 @@ fn main() -> anyhow::Result<()> {
                             h.insert(t.trim().to_string(), serde_json::json!(w.trim().parse::<f64>().map_err(|_| anyhow::anyhow!("bad weight in '{part}'"))?));
                         }
                         r.params = serde_json::json!({"holdings": h, "rebalance": rebalance.as_deref().unwrap_or("drift")});
+                    }
+                    if let Some(c) = crypto_cap {
+                        anyhow::ensure!(market == qbot_core::market::Market::Mixed, "--crypto-cap is for --market mixed");
+                        r.params = serde_json::json!({"crypto_cap": c});
                     }
                     r.monthly_contribution = contribution;
                     r

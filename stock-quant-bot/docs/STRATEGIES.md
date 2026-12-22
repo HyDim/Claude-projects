@@ -110,6 +110,22 @@ What the strategy does reliably is avoid the worst of crypto crashes. Bitcoin fe
 
 **State today.** After the 21 December 2026 bar the backtest holds roughly a tenth of the account in crypto (more ether than bitcoin) and the rest in euros.
 
+### `crypto_over_sp500`: crypto and the S&P 500 fund in one account (paper only)
+
+**This strategy failed our own test.** The main version (up to 50% crypto) beat the S&P 500 fund in only 2 of 4 periods, and most of its lead came from 2020 and 2021. You can backtest it and follow it with pretend money. The code won't send it to a broker.
+
+It runs `crypto_trend_v1` unchanged, multiplies the result by a cap (30% of the account, or 50%) and keeps everything else in SXR8. The decision uses the 00:00 UTC crypto close. Trades fill at the Xetra close that same day, and a coin trades only when it's more than 5% of the account off target or its target is zero. Costs are 0.20% of each crypto trade, 0.05% of each fund trade and 1.5% a year inside the crypto products.
+
+| 2 Jan 2018 to 17 Dec 2026 | Per year | Sharpe | Worst loss | Average in crypto |
+|---|---|---|---|---|
+| Cap 30% | 19.4% | 1.04 | −35.8% | 12% |
+| Cap 50% | 23.0% | 1.05 | −37.6% | 20% |
+| SXR8 alone | 14.5% | 0.89 | −33.8% | 0% |
+
+These match research/16 (which rounds the second row to 23.1%). Crypto is priced at the BTC-EUR and ETH-EUR closes, not at the quotes of a real listed product.
+
+To follow it, press New session on the Paper trading tab and pick Crypto + S&P 500. The session starts with €300 unless you change it. Each Xetra day it lists what to buy, sell or keep in euros, from about 01:05 Frankfurt time (02:05 in summer), and compares the account with €300 in SXR8 alone. The runner has to be running before Xetra closes (17:30, or 14:00 on the last trading day of the year); a day it misses is not traded. A day is booked only once the fund and both coins have a closing price for it. Until then the page lists that day's orders as not booked and says which price is missing. If the price still comes, the day is booked at its own close; if not, its orders lapse and nothing carries over. The next day's list is worked out from what the paper account really holds, so an order you already placed yourself can show up again: don't repeat it.
+
 ### Crypto buy-and-hold references
 
 - `crypto_buy_hold_btc` holds bitcoin. It's the crypto benchmark. With the Kraken Pro preset it made 53% a year with a worst loss of 83%.
@@ -244,12 +260,13 @@ Backtest from the command line. The result prints as JSON.
 ./target/release/qbot backtest --list                                       # every market's strategies and cost presets
 ./target/release/qbot backtest --market crypto --strategy crypto_trend_v1 --start 2017-07-01
 ./target/release/qbot backtest --market eu --strategy lrs2x --capital 100000 --start 2011-01-01
+./target/release/qbot backtest --market mixed --crypto-cap 0.5             # needs the eu and crypto downloads
 ./target/release/qbot backtest --market eu --strategy eu_buy_hold --capital 100 --contribution 50 --broker trading212_eur
 ```
 
 Outside the US the default starting sum is €1,000, the default start is the first day with data (for `crypto_trend_v1` the backtest starts once bitcoin has a full year of history, in early 2017, because the trend votes need that much; `--start 2017-07-01` matches the table above), and the default broker is the market's (`ibkr_eu` or `bitvavo`). `--contribution` pays that amount in on the first trading day of each month. `--end` sets an end date, and `--config` takes a JSON request file instead of the flags.
 
-**In the dashboard,** the Backtest tab opens with a market switch at the top: US stocks, EU funds or Crypto. Pick one, choose a strategy, set the starting sum and monthly top-up, and run it. Money is shown in that market's currency and compared with its benchmark.
+**In the dashboard,** the Backtest tab opens with a market switch at the top: US stocks, EU funds, Crypto, or Crypto + S&P 500. Pick one, choose a strategy, set the starting sum and monthly top-up, and run it. Money is shown in that market's currency and compared with its benchmark.
 
 **Paper trading.** On the Paper trading tab, press New session, pick the market and strategy, and choose a starting sum and broker preset. EU sessions trade at each Xetra open and crypto sessions once a day after 00:05 UTC. Sessions survive restarts like the US ones. There is no live broker connection for the EU or crypto markets yet; see [DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md).
 

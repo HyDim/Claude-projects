@@ -165,7 +165,7 @@ pub fn build(p: &Panel, ctx: &StrategyCtx) -> Result<Targets> {
 pub fn hints(params: &Value) -> Result<EngineHints> {
     let spec = parse(params)?;
     let rel = match spec.rebalance { Rebalance::Monthly => 0.0, Rebalance::Drift | Rebalance::None => NO_REBALANCE_BAND };
-    Ok(EngineHints { rebalance_band: Some(0.0), rebalance_band_rel: Some(rel), cash_buffer: Some(0.0), maker_fraction: None })
+    Ok(EngineHints { rebalance_band: Some(0.0), rebalance_band_rel: Some(rel), cash_buffer: Some(0.0), ..EngineHints::NONE })
 }
 
 /// A pie the dashboard offers as a starting point.

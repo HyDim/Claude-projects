@@ -13,7 +13,7 @@ use qbot_core::costs;
 use qbot_core::data::{data_dir, panel::{load_market_panel, Panel}};
 use qbot_core::engine::{liquidity, run_backtest, BacktestConfig, BacktestResult, Execution, Liquidity, Targets};
 use qbot_core::market::Market;
-use qbot_core::strategies::{benchmarks, common::paper_returns, portfolio::{self, SleeveCache, StrategyConfig}, registry};
+use qbot_core::strategies::{benchmarks, common::paper_returns, crypto_over_fund, portfolio::{self, SleeveCache, StrategyConfig}, registry};
 use qbot_core::tax::TaxModel;
 use qbot_stats::{metrics, validation};
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ pub struct BacktestRequest {
     pub overlays: BTreeMap<String, bool>,
     pub max_leverage: f64,
     pub capitals: Option<Vec<f64>>,
-    /// us (default), eu or crypto.
+    /// us (default), eu, crypto or mixed.
     pub market: Market,
     /// Strategy id from `strategies::registry`. None: the US sleeve portfolio, or the market's
     /// default strategy elsewhere.
@@ -91,6 +91,11 @@ impl BacktestRequest {
             r.capital = 1_000.0;
             r.start = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
         }
+        if m == Market::Mixed {
+            r.capital = 300.0;
+            r.start = NaiveDate::from_ymd_opt(2018, 1, 2).unwrap(); // the period research/16 tested
+            r.params = json!({"crypto_cap": crypto_over_fund::DEFAULT_CAP});
+        }
         r
     }
     /// Fill in market defaults: a non-US request that kept the US default broker ("alpaca")
@@ -100,6 +105,10 @@ impl BacktestRequest {
             if self.broker == "alpaca" { self.broker = self.market.default_cost_preset().into(); }
             if self.strategy.is_none() { self.strategy = registry::default_for(self.market).map(String::from); }
         }
+        // write the cap down, so a saved session keeps it whatever the default becomes
+        if self.market == Market::Mixed && self.params.is_null() { self.params = json!({"crypto_cap": crypto_over_fund::DEFAULT_CAP}); }
+        // a strategy that fixes its fill time wins over the request, so the echo is right too
+        if let Ok(Some(def)) = self.strategy_def() { if let Some(x) = def.hints.execution { self.execution = x; } }
     }
     /// The registry strategy this request runs (None = US sleeve portfolio).
     pub fn strategy_def(&self) -> Result<Option<&'static registry::StrategyDef>> {
@@ -146,16 +155,14 @@ impl BacktestRequest {
         };
         // engine settings: the strategy's spec, then explicit request overrides
         if let Ok(Some(def)) = self.strategy_def() {
-            let h = def.hints;
-            if let Some(x) = h.rebalance_band { cfg.rebalance_band = x; }
-            if let Some(x) = h.rebalance_band_rel { cfg.rebalance_band_rel = x; }
-            if let Some(x) = h.cash_buffer { cfg.cash_buffer = x; }
-            if let Some(x) = h.maker_fraction { cfg.maker_fraction = x; }
-            if let Some(h) = def.param_hints.and_then(|ph| ph(&self.params).ok()) {
+            let of_params = def.param_hints.and_then(|ph| ph(&self.params).ok());
+            for h in [Some(def.hints), of_params].into_iter().flatten() {
                 if let Some(x) = h.rebalance_band { cfg.rebalance_band = x; }
                 if let Some(x) = h.rebalance_band_rel { cfg.rebalance_band_rel = x; }
                 if let Some(x) = h.cash_buffer { cfg.cash_buffer = x; }
                 if let Some(x) = h.maker_fraction { cfg.maker_fraction = x; }
+                if let Some(x) = h.execution { cfg.execution = x; }
+                if h.residual.is_some() { cfg.residual = h.residual; }
             }
         }
         if let Some(x) = self.rebalance_band { cfg.rebalance_band = x.max(0.0); }
@@ -268,7 +275,12 @@ pub fn bundle_for(p: &Panel, req: &BacktestRequest, capital: f64, cache: &mut Sl
 pub fn strategy_bundle(p: &Panel, def: &registry::StrategyDef, req: &BacktestRequest) -> Result<portfolio::Bundle> {
     let targets = (def.build)(p, &registry::StrategyCtx { capital: req.capital, params: req.params.clone() })?;
     let first_index = *targets.rows.keys().next().ok_or_else(|| anyhow!("strategy '{}' produced no targets on this data", def.id))?;
-    let rets = paper_returns(p, &p.returns(), &targets);
+    // a target that fills at the next close starts earning one bar later
+    let rets = if def.hints.execution == Some(Execution::Close) {
+        let mut later = Targets::new(p.n());
+        for (i, w) in targets.rows.range(..p.t() - 1) { later.set(i + 1, w.clone()); }
+        paper_returns(p, &p.returns(), &later)
+    } else { paper_returns(p, &p.returns(), &targets) };
     let alloc = (0..p.t()).map(|i| (i, vec![if i >= first_index { 1.0 } else { 0.0 }])).collect();
     Ok(portfolio::Bundle { targets, sleeve_ids: vec![def.id.to_string()], alloc, sleeve_returns: vec![rets], first_index })
 }
@@ -281,7 +293,7 @@ fn years(dates: &[NaiveDate]) -> Vec<i32> { dates.iter().map(|d| d.year()).colle
 pub fn perf(res: &BacktestResult, rf: &[f64], bench: Option<&BacktestResult>) -> metrics::PerfMetrics {
     let eq = res.nav();
     let traded: Vec<f64> = res.days.iter().map(|d| d.traded).collect();
-    let costs: Vec<f64> = res.days.iter().map(|d| d.costs.trading_costs() + d.costs.margin_interest + d.costs.borrow_fee + d.costs.fixed_fees).collect();
+    let costs: Vec<f64> = res.days.iter().map(|d| d.costs.trading_costs() + d.costs.margin_interest + d.costs.borrow_fee + d.costs.fixed_fees + d.costs.holding_fee).collect();
     let yrs = years(&res.dates());
     let beq = bench.map(|b| b.nav());
     let ppy = res.periods_per_year;
@@ -322,7 +334,8 @@ pub fn trial_sharpes_for(m: Market) -> Vec<f64> {
 pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progress: &dyn Fn(f64)) -> Result<Output> {
     progress(0.05);
     let is_pie = req.strategy.as_deref() == Some("pie");
-    let raw = simulate_opts(ctx, req, cache, &|_| {}, is_pie)?;
+    let is_mixed = ctx.market == Market::Mixed;
+    let raw = simulate_opts(ctx, req, cache, &|_| {}, is_pie || is_mixed)?;
     progress(0.6);
     let p = &ctx.panel;
     let ppy = p.periods_per_year;
@@ -353,6 +366,14 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     obj.insert("expected_live_sharpe".into(), json!({"realistic": f(live.realistic), "pessimistic": f(live.pessimistic)}));
     let exposure: Vec<f64> = raw.result.days.iter().map(|d| if d.equity > 0.0 { (d.long_value - d.cash_like - d.short_value.min(0.0)) / d.equity } else { 0.0 }).collect();
     obj.insert("exposure".into(), f(exposure.iter().sum::<f64>() / exposure.len().max(1) as f64));
+    if is_mixed {
+        let fund = p.col(ctx.market.benchmark());
+        let share: f64 = raw.result.holdings.iter().flatten().zip(&raw.result.days)
+            .map(|(h, d)| h.iter().filter(|x| Some(x.0) != fund).map(|x| x.1).sum::<f64>() / d.equity).sum();
+        obj.insert("crypto_share_avg".into(), f(share / raw.result.days.len() as f64));
+        // no trial log for this market: a "deflated" figure that counts none would flatter it
+        if trials.is_empty() { obj.remove("dsr"); obj.remove("dsr_trials"); }
+    }
     if raw.result.contributions() > 0.0 {
         obj.insert("contributions".into(), f(raw.result.contributions()));
         obj.insert("money_weighted_return".into(), f(raw.result.money_weighted_return(req.capital, ppy)));
@@ -381,7 +402,7 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
 
     let t = &raw.result.totals;
     let total = t.total_costs();
-    let costs = json!({
+    let mut costs = json!({
         "commission": t.commission, "sec_fee": t.sec_fee, "finra_taf": t.finra_taf, "spread": t.spread, "impact": t.impact,
         "margin_interest": t.margin_interest, "borrow_fee": t.borrow_fee, "fixed_fees": t.fixed_fees,
         "dividend_withholding": t.dividend_withholding, "taxes": t.taxes, "dividends": t.dividends, "cash_interest": t.cash_interest,
@@ -390,6 +411,7 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
         "wash_sale_disallowed": raw.result.end.wash_sale_disallowed,
         "benchmark_total_costs": raw.bench.totals.total_costs(),
     });
+    if is_mixed { costs["holding_fee"] = json!(t.holding_fee); }
 
     // sleeves: average capital share and frictionless performance over the window
     let sleeves = raw.bundle.sleeve_ids.iter().enumerate().map(|(j, id)| {
@@ -419,6 +441,10 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     if (raw.result.days.len() as f64) < ppy * 3.0 { notes.push("Less than three years of data: treat every statistic as very noisy.".into()); }
     if ctx.market != Market::Us && req.taxes.enabled {
         notes.push("Taxes use the US model (FIFO lots, wash sales, short/long-term rates); for an EU account treat them as illustrative only.".into());
+    }
+    if is_mixed {
+        notes.push(crypto_over_fund::VERDICT.into());
+        notes.push("Crypto is priced at the BTC-EUR and ETH-EUR closes, not at the quotes of a listed product, whose price can differ.".into());
     }
     let pie = if is_pie {
         progress(0.9);
@@ -467,4 +493,45 @@ pub fn capital_sweep(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCac
     }
     rows.sort_by(|a, b| a["capital"].as_f64().partial_cmp(&b["capital"].as_f64()).unwrap());
     Ok(json!({ "rows": rows }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mixed(cap: f64) -> BacktestRequest {
+        let mut r = BacktestRequest::for_market(Market::Mixed);
+        r.end = NaiveDate::from_ymd_opt(2026, 12, 17);
+        r.params = json!({"crypto_cap": cap});
+        r
+    }
+
+    /// research/16's table, from its own reference script: CAGR, Sharpe, worst drop, average
+    /// crypto share and trades. Skipped where the price files aren't downloaded.
+    #[test]
+    fn mixed_backtest_reproduces_research_16() {
+        if std::env::var("QBOT_DATA").is_err() && std::path::Path::new("../../data/prices").exists() {
+            std::env::set_var("QBOT_DATA", "../../data");
+        }
+        if !crate::download::has_data(Market::Mixed) { eprintln!("skipped: no price data"); return; }
+        let ctx = Context::load_market(Market::Mixed, None).unwrap();
+        for (cap, cagr, sharpe, dd, share, trades) in [(0.3, 0.194, 1.04, -0.358, 0.12, 175), (0.5, 0.231, 1.05, -0.376, 0.20, 409)] {
+            let raw = simulate_opts(&ctx, &mixed(cap), &mut Default::default(), &|_| {}, true).unwrap();
+            let rf = &ctx.panel.rf[raw.start..=raw.end];
+            let (m, b) = (perf(&raw.result, rf, None), perf(&raw.bench, rf, None));
+            let fund = ctx.panel.col("SXR8.DE").unwrap();
+            let crypto_trades = raw.result.trades.iter().filter(|t| t.ticker != "SXR8.DE").count();
+            let avg = raw.result.holdings.as_ref().unwrap().iter().zip(&raw.result.days)
+                .map(|(h, d)| h.iter().filter(|x| x.0 != fund).map(|x| x.1).sum::<f64>() / d.equity).sum::<f64>() / raw.result.days.len() as f64;
+            println!("cap {cap}: cagr {:.4} sharpe {:.3} max drop {:.4} crypto {avg:.3} crypto trades {crypto_trades}; SXR8 {:.4} {:.3} {:.4}; {} .. {}",
+                     m.cagr, m.sharpe, m.max_drawdown, b.cagr, b.sharpe, b.max_drawdown, ctx.panel.dates[raw.start], ctx.panel.dates[raw.end]);
+            assert_eq!((ctx.panel.dates[raw.start].to_string(), ctx.panel.dates[raw.end].to_string()), ("2018-01-02".into(), "2026-12-17".into()));
+            assert!((m.cagr - cagr).abs() < 0.0015, "cap {cap}: CAGR {}", m.cagr);
+            assert!((m.sharpe - sharpe).abs() < 0.015, "cap {cap}: Sharpe {}", m.sharpe);
+            assert!((m.max_drawdown - dd).abs() < 0.0015, "cap {cap}: worst drop {}", m.max_drawdown);
+            assert!((avg - share).abs() < 0.006, "cap {cap}: crypto share {avg}");
+            assert!((crypto_trades as i64 - trades).abs() <= 3, "cap {cap}: {crypto_trades} trades");
+            assert!((b.cagr - 0.145).abs() < 0.0015 && (b.sharpe - 0.89).abs() < 0.015 && (b.max_drawdown + 0.338).abs() < 0.0015);
+        }
+    }
 }

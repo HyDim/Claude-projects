@@ -14,13 +14,20 @@
 //! US 20 minutes after the NYSE close, EU after the US close that EU signals read (orders at
 //! the next Xetra open), crypto at 00:05 UTC (orders at that day's bar open). EU and crypto
 //! are only loaded once their data has been downloaded (`qbot download --market eu|crypto`).
+//!
+//! The mixed account (crypto plus the S&P 500 fund, paper only) works from the clock, not from
+//! the last SXR8 bar, because Yahoo sometimes skips one: at 00:05 UTC on a Xetra day T its
+//! targets are computed from the crypto bars dated T-1 and journaled under the session before T;
+//! they fill at T's close and are booked after midnight UTC, when both prices for T are final.
+//! Nothing is journaled without both coins' bars, or once T's close has passed.
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use chrono_tz::America::New_York;
 use qbot_core::data::yahoo;
-use qbot_core::engine::{run_backtest, BacktestConfig, BacktestResult, Targets};
+use qbot_core::engine::{residual_orders, run_backtest, BacktestConfig, BacktestResult, Targets};
+use qbot_core::data::panel::Panel;
 use qbot_core::market::Market;
-use qbot_core::strategies::portfolio::SleeveCache;
+use qbot_core::strategies::{crypto_over_fund, portfolio::SleeveCache};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
@@ -44,18 +51,37 @@ impl Engine {
         // is, so a mid-week close isn't taken for a week end (and taxes aren't settled mid-year).
         let last = *ctx.panel.dates.last().ok_or_else(|| anyhow!("no price data loaded"))?;
         ctx.panel.next_session = Some(cal::next_trading_day(last));
-        Ok(Engine { ctx, cache: Mutex::new(SleeveCache::default()), loaded_at: Utc::now() })
+        Ok(Self::from_context(ctx))
     }
+    fn from_context(ctx: Context) -> Self { Engine { ctx, cache: Mutex::new(SleeveCache::default()), loaded_at: Utc::now() } }
     /// Load any market's data up to `end` (US: exactly [`Engine::load`]).
     pub fn load_market(m: Market, end: Option<NaiveDate>) -> Result<Self> {
         if m == Market::Us { return Self::load(end); }
         let mut ctx = Context::load_market(m, end)?;
         let last = *ctx.panel.dates.last().ok_or_else(|| anyhow!("no {m} price data loaded"))?;
-        ctx.panel.next_session = Some(cal::m_next_session(m, last));
-        Ok(Engine { ctx, cache: Mutex::new(SleeveCache::default()), loaded_at: Utc::now() })
+        // mixed: the session after `end`, even if the fund's latest bars are missing
+        let through = if m == Market::Mixed { end.map_or(last, |e| e.max(last)) } else { last };
+        ctx.panel.next_session = Some(cal::m_next_session(m, through));
+        Ok(Self::from_context(ctx))
     }
     pub fn market(&self) -> Market { self.ctx.market }
     pub fn last_date(&self) -> NaiveDate { *self.ctx.panel.dates.last().expect("non-empty panel") }
+
+    /// Mixed only: the last date on which every coin has its final bar.
+    fn crypto_through(&self) -> Option<NaiveDate> {
+        let c = self.ctx.panel.linked.as_ref()?;
+        c.dates.iter().rev().find(|d| c.missing_on(**d).is_empty()).copied()
+    }
+    /// Whether bar `d` is still missing at `now`; mixed also needs every coin's last settled day.
+    fn behind(&self, d: NaiveDate, now: DateTime<Utc>) -> bool {
+        self.last_date() < d
+            || (self.market() == Market::Mixed && self.crypto_through() < Some(cal::m_last_settled(Market::Crypto, now)))
+    }
+    /// Mixed only: the session the current targets trade on, once the crypto bars before it are in.
+    fn mixed_trade_day(&self) -> Option<NaiveDate> {
+        let day = self.ctx.panel.next_session?;
+        (self.crypto_through()? >= day - Duration::days(1)).then_some(day)
+    }
 
     /// ETFs and current index members that traded the day before the last date but have no bar
     /// on it: usually a download that failed or lagged, occasionally a real delisting.
@@ -190,7 +216,7 @@ impl Live {
     fn from_parts(us: Engine, journal: Journal, runner_enabled: bool) -> Self {
         let mut slots = BTreeMap::new();
         slots.insert(Market::Us, Slot::new(Some(us)));
-        for m in [Market::Eu, Market::Crypto] { slots.insert(m, Slot::new(None)); }
+        for m in [Market::Eu, Market::Crypto, Market::Mixed] { slots.insert(m, Slot::new(None)); }
         Live { slots, journal: Mutex::new(journal), heartbeat: AtomicI64::new(0), runner_enabled,
                signal_lock: Mutex::new(()), load_lock: Mutex::new(()) }
     }
@@ -244,13 +270,14 @@ impl Live {
                     let wait = Duration::minutes(self.slot(m).retry_minutes(d));
                     let due = last_refresh_try.get(&m).is_none_or(|t| Utc::now() - *t > wait);
                     let eng = self.engine_for(m)?;
-                    let stale = eng.last_date() < d || !self.slot(m).data_ok.load(Ordering::Relaxed);
+                    let stale = eng.behind(d, now) || !self.slot(m).data_ok.load(Ordering::Relaxed);
                     if stale && due {
                         last_refresh_try.insert(m, Utc::now());
                         self.refresh_market(m, d)?;
                     }
                     self.compute_signals_for(m)?;
-                    if cal::m_is_open(m, now) && last_mark.get(&m).is_none_or(|t| Utc::now() - *t >= Duration::minutes(5)) {
+                    // the mixed account is valued once a day, when both of its prices are final
+                    if m != Market::Mixed && cal::m_is_open(m, now) && last_mark.get(&m).is_none_or(|t| Utc::now() - *t >= Duration::minutes(5)) {
                         last_mark.insert(m, Utc::now());
                         self.mark_market(m)?;
                     }
@@ -277,7 +304,7 @@ impl Live {
         let _g = lock(&self.load_lock);
         let through = cal::m_last_settled(m, Utc::now());
         // never move the snapshot forward past what the runner has checked: keep its last date
-        let end = self.slot(m).get().map_or(through, |e| e.last_date().min(through));
+        let end = if m == Market::Mixed { through } else { self.slot(m).get().map_or(through, |e| e.last_date().min(through)) };
         let eng = Engine::load_market(m, Some(end))?;
         tracing::info!("{m} data reloaded: {} instruments through {}", eng.ctx.panel.n(), eng.last_date());
         self.slot(m).set(eng);
@@ -293,6 +320,7 @@ impl Live {
         let load_guard = lock(&self.load_lock);
         let eng = Engine::load_market(m, Some(through))?;
         let got = eng.last_date();
+        let behind = eng.behind(through, Utc::now());
         let missing = eng.missing_last_bar();
         let slot = self.slot(m);
         slot.set(eng);
@@ -319,10 +347,13 @@ impl Live {
         j.set(&key(m, "last_data_refresh"), &Utc::now().to_rfc3339())?;
         j.set(&key(m, "last_data_date"), &got.to_string())?;
         drop(j);
-        if got < through {
+        if behind {
             let src = if m == Market::Crypto { "Coinbase" } else { "Yahoo" };
             let n = slot.note_unpublished(through);
-            if n < MAX_INCOMPLETE_TRIES {
+            if m == Market::Mixed {
+                // the same files as the EU and crypto markets, which already say so
+                tracing::info!("not every {tag}price for {through} is final yet (complete through {got}, try {n})");
+            } else if n < MAX_INCOMPLETE_TRIES {
                 self.msg("warning", &format!("{src} hasn't published the {tag}{through} bars yet (have {got}); retrying in 10 minutes."));
             } else if n == MAX_INCOMPLETE_TRIES {
                 self.msg("warning", &format!("{src} still has no {tag}{through} bars after {n} tries (have {got}); retrying hourly until the next session."));
@@ -345,13 +376,19 @@ impl Live {
     }
 
     /// [`Live::compute_signals`] for the sessions of one market.
-    pub fn compute_signals_for(&self, m: Market) -> Result<()> {
+    pub fn compute_signals_for(&self, m: Market) -> Result<()> { self.compute_signals_at(m, Utc::now()) }
+
+    fn compute_signals_at(&self, m: Market, now: DateTime<Utc>) -> Result<()> {
         let _g = lock(&self.signal_lock);
         if !self.slot(m).data_ok.load(Ordering::Relaxed) { return Ok(()); }
         let Some(eng) = self.slot(m).get() else { return Ok(()) };
         let p = &eng.ctx.panel;
         let i = p.t() - 1;
-        let d = p.dates[i];
+        let d = if m == Market::Mixed {
+            let Some(day) = eng.mixed_trade_day() else { return Ok(()) };
+            if now >= cal::m_trade_time(m, day) { return Ok(()); }
+            cal::m_prev_session(m, day)
+        } else { p.dates[i] };
         let sessions = self.journal().sessions()?;
         for s in sessions.iter().filter(|s| s.status == "active" && s.config.market == m && d >= s.first_signal) {
             let last = self.journal().last_signal(&s.id)?;
@@ -366,14 +403,21 @@ impl Live {
             };
             let Some((&ri, w)) = bundle.targets.rows.range(..=i).next_back() else { continue };
             // strategies rebalance weekly or monthly; only journal a row we haven't acted on yet
-            if last.is_some_and(|l| p.dates[ri] <= l) { continue; }
+            // (mixed: a row a day, and the fund's last bar can be older than the signal date)
+            let old = if m == Market::Mixed { ri != i } else { last.is_some_and(|l| p.dates[ri] <= l) };
+            if old { continue; }
             let weights: BTreeMap<String, f64> = w.iter().enumerate()
                 .filter(|(_, x)| x.is_finite() && x.abs() > 1e-9)
                 .map(|(c, x)| (p.tickers[c].clone(), (x * 1e8).round() / 1e8)).collect();
             if self.journal().record_targets(&s.id, d, &weights)? {
                 self.journal().set(&key(m, "last_signal_date"), &d.to_string())?;
-                self.msg("info", &format!("{}: new targets from the {} close ({} holdings); orders go in at the next open.",
-                                          s.name, d, weights.len()));
+                let text = if m == Market::Mixed {
+                    let day = cal::m_next_session(m, d);
+                    format!("{}: targets for {day} are in; they trade at that day's Xetra close.", s.name)
+                } else {
+                    format!("{}: new targets from the {} close ({} holdings); orders go in at the next open.", s.name, d, weights.len())
+                };
+                self.msg("info", &text);
             }
         }
         Ok(())
@@ -381,7 +425,7 @@ impl Live {
 
     // ---- replay ----------------------------------------------------------------------
     fn replay(&self, eng: &Engine, s: &Session) -> Result<Replay> {
-        let p = &eng.ctx.panel;
+        let Context { panel: p, liq, .. } = &eng.ctx;
         let n = p.n();
         let last = p.t() - 1;
         let m = eng.market();
@@ -391,27 +435,32 @@ impl Live {
         cfg.cash_like_col = m.cash_proxy().and_then(|t| p.col(t));
         cfg.settle_at_end = false;
         let mut targets = Targets::new(n);
+        // mixed: the journal key of the targets still to be traded
+        let due = p.next_session.filter(|_| m == Market::Mixed).map(|day| cal::m_prev_session(m, day));
+        let mut due_row = None;
         for (d, w) in self.journal().targets(&s.id)? {
-            // a signal date missing from the panel means the data was revised; skip it
-            let Some(i) = p.date_index(d) else { continue };
             let mut row = vec![0.0; n];
             for (t, x) in &w { if let Some(c) = p.col(t) { row[c] = *x; } }
-            targets.set(i, row);
+            if due == Some(d) { due_row = Some(row.clone()); }
+            // a signal date missing from the panel means the data was revised; skip it. Mixed: the
+            // orders are for the session after `d` only, and lapse if it has no row (a price is missing)
+            let i = if m == Market::Mixed { p.date_index(cal::m_next_session(m, d)).and_then(|i| i.checked_sub(1)) } else { p.date_index(d) };
+            if let Some(i) = i { targets.set(i, row); }
         }
         let first_idx = targets.rows.keys().next().copied();
-        let last_row = targets.rows.get(&last).cloned();
+        let last_row = if m == Market::Mixed { due_row } else { targets.rows.get(&last).cloned() };
         let mut rep = Replay { cfg, first_idx, run: None, last_row, shares: vec![0.0; n], cash: s.capital, equity: s.capital };
         if let Some(fi) = first_idx {
             let start = fi + 1;
             if start <= last {
-                let res = run_backtest(p, &eng.ctx.liq, &targets, &rep.cfg, start, last, false);
+                let res = run_backtest(p, liq, &targets, &rep.cfg, start, last, false);
                 let mut spy = Targets::new(n);
                 if let Some(c) = p.col(m.benchmark()) {
                     let mut row = vec![0.0; n];
                     row[c] = 1.0;
                     spy.set(fi, row);
                 }
-                let bench = run_backtest(p, &eng.ctx.liq, &spy, &rep.cfg, start, last, false);
+                let bench = run_backtest(p, liq, &spy, &rep.cfg, start, last, false);
                 for pos in &res.positions { if let Some(c) = p.col(&pos.ticker) { rep.shares[c] = pos.shares; } }
                 let day = res.days.last().expect("at least one day");
                 rep.cash = day.cash;
@@ -429,6 +478,7 @@ impl Live {
         let p = &eng.ctx.panel;
         let last = p.t() - 1;
         let cfg = &rep.cfg;
+        if eng.market() == Market::Mixed { return mixed_orders(p, rep, w, &mixed_prices(p, None)); }
         let investable = rep.equity.max(0.0) * (1.0 - cfg.cash_buffer);
         let gross: f64 = w.iter().map(|x| x.abs()).sum();
         let scale = if gross > cfg.max_leverage && cfg.max_leverage > 0.0 { cfg.max_leverage / gross } else { 1.0 };
@@ -450,6 +500,34 @@ impl Live {
         }
         out.sort_by(|a, b| (b.shares * b.price).abs().partial_cmp(&(a.shares * a.price).abs()).unwrap_or(std::cmp::Ordering::Equal));
         out
+    }
+
+    /// Mixed only: the trading days since the last booked one that are over but not booked, because
+    /// the fund or a coin has no final price for them, with those prices and the day's orders. They
+    /// are booked if the price still comes; they never carry over to a later day.
+    fn unbooked(&self, eng: &Engine, s: &Session, rep: &Replay, now: DateTime<Utc>) -> Result<Vec<Value>> {
+        let m = Market::Mixed;
+        let p = &eng.ctx.panel;
+        let targets: BTreeMap<NaiveDate, BTreeMap<String, f64>> = self.journal().targets(&s.id)?.into_iter().collect();
+        let through = cal::m_last_settled(m, now);
+        let mut out = Vec::new();
+        let mut day = eng.last_date().max(s.first_signal);
+        loop {
+            day = cal::m_next_session(m, day);
+            if day > through { return Ok(out); }
+            let missing: Vec<&str> = p.missing_on(day).into_iter().map(|c| p.tickers[c].as_str()).collect();
+            if missing.is_empty() { continue; } // every price is there, only not loaded yet
+            let orders = targets.get(&cal::m_prev_session(m, day)).map(|w| {
+                let w: Vec<f64> = p.tickers.iter().map(|t| w.get(t).copied().unwrap_or(0.0)).collect();
+                mixed_orders(p, rep, &w, &mixed_prices(p, Some(day)))
+            }).unwrap_or_default();
+            out.push(json!({
+                "day": day.to_string(), "missing": missing,
+                "orders": orders.iter().map(|o| json!({
+                    "ticker": p.tickers[o.col], "side": if o.shares > 0.0 { "buy" } else { "sell" }, "amount": round2((o.shares * o.price).abs()),
+                })).collect::<Vec<_>>(),
+            }));
+        }
     }
 
     // ---- intraday marks ----------------------------------------------------------------
@@ -504,7 +582,8 @@ impl Live {
         if cfg.strategy_def()?.is_none() && !cfg.strategy().sleeves.values().any(|v| *v) { return Err(anyhow!("turn on at least one strategy sleeve")); }
         if m != Market::Us { self.engine_for(m)?; }
         // first trade at the next regular open; its signal is the close before that open
-        let first_open = if m == Market::Us { cal::next_open(cal::now_ny()).date_naive() }
+        let first_open = if m == Market::Mixed { cal::m_next_trade_day(m, Utc::now()) }
+                         else if m == Market::Us { cal::next_open(cal::now_ny()).date_naive() }
                          else { cal::m_next_open(m, Utc::now()).with_timezone(&cal::tz(m)).date_naive() };
         let broker = cfg.broker.clone();
         let s = Session {
@@ -513,7 +592,8 @@ impl Live {
         };
         self.journal().insert_session(&s)?;
         let what = if m == Market::Us { String::new() } else { format!(" ({})", m.name()) };
-        self.msg("info", &format!("Paper session \"{}\"{what} created with {sym}{}; it trades from the {} open.", s.name, thousands(capital), first_open));
+        self.msg("info", &format!("Paper session \"{}\"{what} created with {sym}{}; it trades from the {} {}.", s.name, thousands(capital), first_open,
+                                  if m == Market::Mixed { "Xetra close" } else { "open" }));
         Ok(s)
     }
 
@@ -523,14 +603,28 @@ impl Live {
         Ok(ok)
     }
 
+    /// [`Live::view`], or what is left of a session that can't be shown, so the dashboard can
+    /// still name it, say why and delete it.
+    pub fn view_or_error(&self, s: &Session, detail: bool) -> Value {
+        self.view(s, detail).unwrap_or_else(|e| json!({
+            "id": s.id, "name": s.name, "capital": s.capital, "broker": s.broker,
+            // unreadable settings: the market is unknown, not the default one
+            "market": (s.status != "error").then(|| s.config.market.id()),
+            "created": s.created.with_timezone(&cal::tz(s.config.market)).date_naive().to_string(),
+            "status": "error", "error": format!("{e:#}"),
+        }))
+    }
+
     /// Summary row for the session list, or the full detail view.
-    pub fn view(&self, s: &Session, detail: bool) -> Result<Value> {
+    pub fn view(&self, s: &Session, detail: bool) -> Result<Value> { self.view_at(s, detail, Utc::now()) }
+
+    fn view_at(&self, s: &Session, detail: bool, now: DateTime<Utc>) -> Result<Value> {
+        if s.status == "error" { return Err(anyhow!("this session's saved settings can't be read, so it is paused")); }
         let m = s.config.market;
         let tz = cal::tz(m);
         let eng = self.engine_for(m)?;
         let p = &eng.ctx.panel;
         let rep = self.replay(&eng, s)?;
-        let now = Utc::now();
         let today = cal::m_today(m, now);
         let today_open = cal::m_open(m, today);
         let marks = self.journal().marks_since(&s.id, today_open)?;
@@ -594,6 +688,7 @@ impl Live {
             if m != Market::Us {
                 let c = o.get_mut("costs").and_then(Value::as_object_mut).unwrap();
                 c.insert("fx_fee".into(), json!(t.fx_fee));
+                if m == Market::Mixed { c.insert("holding_fee".into(), json!(t.holding_fee)); }
                 if res.contributions() != 0.0 { c.insert("contributions".into(), json!(res.contributions())); }
             }
             o.insert("positions".into(), Value::Array(res.positions.iter().map(|pp| json!({
@@ -613,10 +708,20 @@ impl Live {
         }
         // orders for the next open (or this morning's, until today's bar is booked)
         let last_d = p.dates[p.t() - 1];
-        let exec_day = cal::m_next_session(m, last_d);
-        let filled_today = Utc::now() >= cal::m_open(m, exec_day);
-        let when = if filled_today { format!("{exec_day} open (booked after the close)") } else { format!("{exec_day} open") };
+        let exec_day = if m == Market::Mixed { p.next_session.unwrap_or(last_d) } else { cal::m_next_session(m, last_d) };
+        let filled_today = now >= cal::m_trade_time(m, exec_day);
+        let when = match (m == Market::Mixed, filled_today) {
+            (true, true) => format!("{exec_day} Xetra close (booked after midnight UTC)"),
+            (true, false) => format!("{exec_day} Xetra close"),
+            (_, true) => format!("{exec_day} open (booked after the close)"),
+            _ => format!("{exec_day} open"),
+        };
         let orders = self.pending(&eng, &rep);
+        if m == Market::Mixed {
+            let mut plan = mixed_plan(&eng, s, &rep, &orders, now)?;
+            plan["unbooked"] = Value::Array(self.unbooked(&eng, s, &rep, now)?);
+            o.insert("plan".into(), plan);
+        }
         o.insert("pending_orders".into(), Value::Array(orders.iter().map(|od| json!({
             "ticker": p.tickers[od.col], "side": if od.shares > 0.0 { "buy" } else { "sell" },
             "shares": (od.shares.abs() * 1e6).round() / 1e6, "est_price": round2(od.price),
@@ -651,7 +756,8 @@ impl Live {
             let loaded = self.slot(m).get();
             let d = cal::m_last_settled(m, unow);
             if let Some(e) = &loaded {
-                if e.last_date() < d && self.runner_alive() {
+                // (mixed reads the EU and crypto files, whose own warnings cover it)
+                if e.last_date() < d && m != Market::Mixed && self.runner_alive() {
                     msgs.insert(0, json!({"level": "warning", "text": format!("{} price data ends {}; the {} bar hasn't been downloaded yet.", m.name(), e.last_date(), d)}));
                 }
             }
@@ -677,6 +783,71 @@ impl Live {
             "markets": markets,
         }))
     }
+}
+
+/// Mixed: every holding's latest close, or its latest before `before`. The crypto closes are
+/// newer than the fund's last bar.
+fn mixed_prices(p: &Panel, before: Option<NaiveDate>) -> Vec<f64> {
+    let latest = |q: &Panel, k: usize| (0..q.t()).rev().filter(|&i| before.is_none_or(|b| q.dates[i] < b))
+        .map(|i| q.raw_close.get(i, k)).find(|x| x.is_finite()).unwrap_or(f64::NAN);
+    (0..p.n()).map(|c| match p.linked.as_ref().and_then(|l| Some((l, l.col(&p.tickers[c])?))) {
+        Some((l, k)) => latest(l, k),
+        None => latest(p, c),
+    }).collect()
+}
+
+/// Mixed: the orders that take the replayed account to the weights `w` at the prices `px`.
+fn mixed_orders(p: &Panel, rep: &Replay, w: &[f64], px: &[f64]) -> Vec<Order> {
+    let Some(r) = rep.cfg.residual.and_then(|t| p.col(t)) else { return Vec::new() };
+    residual_orders(w, &rep.shares, rep.cash, px, r, &p.tickers, &rep.cfg).into_iter().enumerate()
+        .filter(|(_, q)| *q != 0.0).map(|(col, shares)| Order { col, shares, price: px[col] }).collect()
+}
+
+/// What to do today in the mixed account: the trading day, whether its targets are in, and per
+/// holding the target, what is held now and the order in euros.
+fn mixed_plan(eng: &Engine, s: &Session, rep: &Replay, orders: &[Order], now: DateTime<Utc>) -> Result<Value> {
+    let m = Market::Mixed;
+    let p = &eng.ctx.panel;
+    let tz = cal::tz(m);
+    // the clock decides the day, so a runner that is behind can't show yesterday's plan as today's
+    let day = cal::m_next_session(m, cal::m_last_settled(m, now));
+    let signal_at = cal::m_settled_at(Market::Crypto, day - Duration::days(1));
+    let (key, closes) = (cal::m_prev_session(m, day), cal::m_trade_time(m, day));
+    let target = rep.last_row.as_ref().filter(|_| p.next_session == Some(day));
+    let starts_later = key < s.first_signal;
+    let state = match target {
+        Some(_) if now < closes => "trade",
+        Some(_) => "closed",
+        None if now < signal_at => "waiting",
+        None if starts_later => "not_started",
+        None if now < closes => "no_signal",
+        None => "missed",
+    };
+    let px = mixed_prices(p, None);
+    let equity = rep.cash + (0..p.n()).filter(|c| rep.shares[*c] != 0.0).map(|c| rep.shares[c] * px[c]).sum::<f64>();
+    let row = |c: usize| {
+        let held = if rep.shares[c] != 0.0 { rep.shares[c] * px[c] } else { 0.0 };
+        let order = orders.iter().find(|o| o.col == c).filter(|_| target.is_some()).map_or(0.0, |o| o.shares * o.price);
+        let w = target.map(|w| w[c]);
+        json!({
+            "ticker": p.tickers[c], "weight": w, "target_value": w.map(|w| round2(w * equity)), "now_value": round2(held),
+            "now_weight": if equity > 0.0 { held / equity } else { 0.0 },
+            "action": if order > 0.0 { "buy" } else if order < 0.0 { "sell" } else { "keep" }, "amount": round2(order.abs()),
+        })
+    };
+    let next = cal::m_next_session(m, day);
+    Ok(json!({
+        "trade_day": day.to_string(), "trade_at": closes.with_timezone(&tz).to_rfc3339(), "state": state,
+        "early_close": cal::xetra_early_close(day),
+        "signal_at": signal_at.with_timezone(&tz).to_rfc3339(),
+        "next_trade_day": next.to_string(),
+        "next_signal_at": cal::m_settled_at(Market::Crypto, next - Duration::days(1)).with_timezone(&tz).to_rfc3339(),
+        "cap": crypto_over_fund::cap(&s.config.params)?, "band": rep.cfg.rebalance_band,
+        "equity": round2(equity), "cash": round2(rep.cash),
+        "priced": {"fund": eng.last_date().to_string(), "crypto": eng.crypto_through().map(|d| d.to_string())},
+        "targets": (0..p.n()).map(row).collect::<Vec<_>>(),
+        "paper_only": true, "verdict": crypto_over_fund::VERDICT,
+    }))
 }
 
 /// Holdings and cash after the queued orders fill at the last close price (estimate).
@@ -717,7 +888,7 @@ mod rand_like {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The paper path (journal -> replay) must reproduce a direct backtest of the same targets.
@@ -846,5 +1017,315 @@ mod tests {
         assert_eq!(rows[0].1.len(), 2);
         let ec = back.config.engine_config().unwrap();
         assert!(ec.rebalance_band_rel > 1e3 && ec.cash_buffer == 0.0 && ec.costs.id == "trading212_usd");
+    }
+
+    // ---- the mixed account, on synthetic prices ---------------------------------------
+    pub(crate) fn day(s: &str) -> NaiveDate { s.parse().unwrap() }
+    fn utc(s: &str) -> DateTime<Utc> { format!("{s}:00Z").parse().unwrap() }
+
+    /// A mixed engine as the runner would load it: the fund's bars on `xetra` dates (100 a
+    /// share), crypto through `crypto_last`, data settled through `through`.
+    pub(crate) fn mixed_engine(xetra: &[NaiveDate], crypto_last: NaiveDate, through: NaiveDate) -> Engine {
+        mixed_engine_with(xetra, crypto_last, through, &[])
+    }
+    /// The same, without ether's bars on the `no_eth` days.
+    fn mixed_engine_with(xetra: &[NaiveDate], crypto_last: NaiveDate, through: NaiveDate, no_eth: &[NaiveDate]) -> Engine {
+        use qbot_core::mat::Mat;
+        let d0 = day("2025-01-01");
+        let days = (crypto_last - d0).num_days() as usize + 1;
+        let mut px = Mat::nan(days, 2);
+        for k in 0..days {
+            let x = k as f64;
+            px.set(k, 0, 50_000.0 * 1.002f64.powf(x) * (1.0 + 0.01 * (x * 0.9).sin()));
+            px.set(k, 1, 2_000.0 * 1.001f64.powf(x) * (1.0 + 0.02 * (x * 0.8).sin()));
+        }
+        for d in no_eth { px.set((*d - d0).num_days() as usize, 1, f64::NAN); }
+        let crypto = Panel::from_prices(Market::Crypto, (0..days).map(|k| d0 + Duration::days(k as i64)).collect(), vec!["BTC-EUR".into(), "ETH-EUR".into()], px);
+        let mut panel = Panel::from_prices(Market::Mixed, xetra.to_vec(), vec!["SXR8.DE".into()], Mat::new(xetra.len(), 1, 100.0)).link(crypto);
+        panel.next_session = Some(cal::m_next_session(Market::Mixed, through));
+        let liq = qbot_core::engine::liquidity(&panel);
+        let spy_targets = Targets::new(panel.n());
+        Engine::from_context(Context { market: Market::Mixed, panel, liq, spy_targets })
+    }
+    pub(crate) fn sessions_until(last: NaiveDate) -> Vec<NaiveDate> {
+        let mut out = vec![day("2026-06-01")];
+        while *out.last().unwrap() < last { out.push(cal::m_next_session(Market::Mixed, *out.last().unwrap())); }
+        out
+    }
+    #[test]
+    fn a_late_coin_keeps_the_mixed_prices_behind() {
+        let (fri, sat) = (day("2026-12-18"), day("2026-12-19"));
+        let sunday = sat.and_hms_opt(12, 0, 0).unwrap().and_utc() + Duration::days(1);
+        let ok = mixed_engine_with(&sessions_until(fri), sat, fri, &[]);
+        assert!(!ok.behind(fri, sunday));
+        // the fund is complete through Friday, but Saturday's ether bar is missing
+        let late = mixed_engine_with(&sessions_until(fri), sat, fri, &[sat]);
+        assert_eq!(late.last_date(), fri);
+        assert!(late.behind(fri, sunday), "so the refresh counts as unfinished and backs off to hourly");
+    }
+    pub(crate) fn mixed_live(e: Engine, j: Journal) -> Live {
+        let m = Panel::from_prices(Market::Us, vec![day("2026-06-01")], vec!["SPY".into()], qbot_core::mat::Mat::new(1, 1, 1.0));
+        let us = Engine::from_context(Context { market: Market::Us, liq: qbot_core::engine::liquidity(&m), panel: m, spy_targets: Targets::new(1) });
+        let live = Live::from_parts(us, j, false);
+        live.slot(Market::Mixed).set(e);
+        live
+    }
+    pub(crate) fn mixed_session(first_signal: NaiveDate, cap: f64) -> Session {
+        let mut config = BacktestRequest::for_market(Market::Mixed);
+        config.params = json!({"crypto_cap": cap});
+        Session { id: "m".into(), name: "m".into(), capital: 300.0, broker: config.broker.clone(), config, created: Utc::now(), first_signal, status: "active".into() }
+    }
+
+    /// Two days of the mixed account across a restart: the signal waits for Sunday's crypto
+    /// bar, is journaled once, fills at the Xetra close, and a server that starts again from the
+    /// same file shows the same account.
+    #[test]
+    fn mixed_session_trades_at_the_close_and_survives_a_restart() {
+        let path = std::env::temp_dir().join(format!("qbot-mixed-{}.sqlite", new_id()));
+        let m = Market::Mixed;
+        let (fri, mon, tue) = (day("2026-12-11"), day("2026-12-14"), day("2026-12-15"));
+        let s = mixed_session(fri, 0.5);
+        let before = {
+            let live = mixed_live(mixed_engine(&sessions_until(fri), day("2026-12-12"), fri), Journal::open(&path).unwrap());
+            live.journal().insert_session(&s).unwrap();
+            // Sunday: Sunday's bar isn't there, so there is nothing to trade on yet
+            live.compute_signals_at(m, utc("2026-12-13T12:00")).unwrap();
+            assert!(live.journal().targets("m").unwrap().is_empty());
+            // Monday 00:06 UTC: it is
+            live.slot(m).set(mixed_engine(&sessions_until(fri), day("2026-12-13"), fri));
+            live.compute_signals_at(m, utc("2026-12-14T00:06")).unwrap();
+            live.compute_signals_at(m, utc("2026-12-14T09:00")).unwrap();
+            let rows = live.journal().targets("m").unwrap();
+            assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), vec![fri]);
+            assert!(rows[0].1["BTC-EUR"] > 0.05, "{:?}", rows[0].1);
+            assert!((rows[0].1.values().sum::<f64>() - 1.0).abs() < 1e-6);
+            // today's plan: buy crypto and the fund for 300 euros in all, costs included
+            let eng = live.engine_for(m).unwrap();
+            let rep = live.replay(&eng, &s).unwrap();
+            let orders = live.pending(&eng, &rep);
+            let plan = mixed_plan(&eng, &s, &rep, &orders, utc("2026-12-14T09:00")).unwrap();
+            assert_eq!((plan["trade_day"].as_str(), plan["state"].as_str()), (Some("2026-12-14"), Some("trade")));
+            assert_eq!(plan["trade_at"], "2026-12-14T17:30:00+01:00");
+            let spent: f64 = plan["targets"].as_array().unwrap().iter().map(|t| t["amount"].as_f64().unwrap()).sum();
+            assert!((299.0..300.0).contains(&spent), "{plan}");
+            assert_eq!(mixed_plan(&eng, &s, &rep, &orders, utc("2026-12-14T17:00")).unwrap()["state"], "closed");
+            // booked on Tuesday: filled at Monday's fund close and Monday's crypto close
+            live.slot(m).set(mixed_engine(&sessions_until(mon), mon, mon));
+            live.compute_signals_at(m, utc("2026-12-15T00:06")).unwrap();
+            live.view(&s, true).unwrap()
+        };
+        assert_eq!(before["series"]["dates"], json!(["2026-12-14"]));
+        assert_eq!(before["trades"].as_array().unwrap().iter().map(|t| t["date"].as_str().unwrap()).collect::<std::collections::BTreeSet<_>>(), ["2026-12-14"].into());
+        assert!((before["series"]["benchmark"][0].as_f64().unwrap() - 299.85).abs() < 0.011, "SXR8 alone pays one 0.05% trade");
+        let coin = before["positions"].as_array().unwrap().iter().find(|p| p["ticker"] == "BTC-EUR").unwrap().clone();
+        let eng = mixed_engine(&sessions_until(mon), mon, mon);
+        let c = eng.ctx.panel.linked.clone().unwrap();
+        assert_eq!(coin["price"].as_f64().unwrap(), c.close.get(c.date_index(mon).unwrap(), 0));
+
+        // a new process: only the file is left
+        let live = mixed_live(eng, Journal::open(&path).unwrap());
+        let back = live.journal().session("m").unwrap().unwrap();
+        assert_eq!(back.config.params, json!({"crypto_cap": 0.5}));
+        let mut after = live.view(&back, true).unwrap();
+        let mut want = before.clone();
+        for v in [&mut after, &mut want] { v.as_object_mut().unwrap().remove("created_at"); }
+        assert_eq!(after, want);
+        // and it carries on: Tuesday's targets are in the journal once, whoever computes them
+        live.compute_signals_at(m, utc("2026-12-15T08:00")).unwrap();
+        assert_eq!(live.journal().targets("m").unwrap().iter().map(|r| r.0).collect::<Vec<_>>(), vec![fri, mon]);
+        assert_eq!(live.engine_for(m).unwrap().mixed_trade_day(), Some(tue));
+        drop(live);
+        for ext in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{}{ext}", path.display())); }
+    }
+
+    /// Yahoo skips fund bars at times. The day's targets still come out, and wait for the fund's
+    /// next bar; a runner that starts after the close doesn't book a trade nobody could follow.
+    #[test]
+    fn mixed_session_copes_with_missing_fund_bars_and_late_starts() {
+        let m = Market::Mixed;
+        let (thu, fri, mon, tue) = (day("2026-12-17"), day("2026-12-18"), day("2026-12-21"), day("2026-12-22"));
+        // settled through Monday, but the fund's last bar is Thursday's
+        let live = mixed_live(mixed_engine(&sessions_until(thu), mon, mon), Journal::in_memory().unwrap());
+        let s = mixed_session(mon, 0.3);
+        live.journal().insert_session(&s).unwrap();
+        live.compute_signals_at(m, utc("2026-12-22T17:00")).unwrap(); // 18:00 in Berlin: too late
+        assert!(live.journal().targets("m").unwrap().is_empty());
+        live.compute_signals_at(m, utc("2026-12-22T09:00")).unwrap();
+        assert_eq!(live.journal().targets("m").unwrap()[0].0, mon);
+        let eng = live.engine_for(m).unwrap();
+        let rep = live.replay(&eng, &s).unwrap();
+        assert!(rep.run.is_none() && !live.pending(&eng, &rep).is_empty(), "orders are known, nothing is booked");
+        // Tuesday's bar arrives, with or without the missing ones: one fill, on Tuesday
+        let mut gap = sessions_until(thu);
+        gap.push(tue);
+        for dates in [gap, sessions_until(tue)] {
+            assert_eq!(dates.contains(&fri), dates.contains(&mon));
+            live.slot(m).set(mixed_engine(&dates, tue, tue));
+            let v = live.view(&s, true).unwrap();
+            assert_eq!(v["series"]["dates"], json!(["2026-12-22"]));
+            assert_eq!(v["first_trade_date"], "2026-12-22");
+        }
+    }
+
+    /// The fund's bars of 18 and 21 December never came (as at Yahoo in 2026): the page doesn't
+    /// call those days filled, and the next plan says which orders are still not booked.
+    #[test]
+    fn a_missing_fund_price_shows_as_not_booked() {
+        let m = Market::Mixed;
+        let (thu, fri, sun, mon, tue) = (day("2026-12-17"), day("2026-12-18"), day("2026-12-20"), day("2026-12-21"), day("2026-12-22"));
+        let live = mixed_live(mixed_engine(&sessions_until(thu), thu, thu), Journal::in_memory().unwrap());
+        let s = mixed_session(thu, 0.5);
+        live.journal().insert_session(&s).unwrap();
+        live.compute_signals_at(m, utc("2026-12-18T08:00")).unwrap();
+        // Friday: the plan, and after the close nothing is overdue yet
+        let friday = live.view_at(&s, true, utc("2026-12-18T09:00")).unwrap()["plan"].clone();
+        assert_eq!((friday["state"].as_str(), &friday["unbooked"]), (Some("trade"), &json!([])));
+        let evening = live.view_at(&s, true, utc("2026-12-18T20:00")).unwrap()["plan"].clone();
+        assert_eq!((evening["state"].as_str(), &evening["unbooked"]), (Some("closed"), &json!([])));
+        // Monday: Friday's fund bar is missing, so the plan repeats the purchase and says why
+        live.slot(m).set(mixed_engine(&sessions_until(thu), sun, fri));
+        live.compute_signals_at(m, utc("2026-12-21T08:00")).unwrap();
+        let v = live.view_at(&s, true, utc("2026-12-21T09:00")).unwrap();
+        assert_eq!((v["plan"]["trade_day"].as_str(), v["plan"]["state"].as_str()), (Some("2026-12-21"), Some("trade")));
+        assert_eq!(v["trades"], json!([]));
+        let late = v["plan"]["unbooked"].as_array().unwrap();
+        assert_eq!((late.len(), &late[0]["day"], &late[0]["missing"]), (1, &json!("2026-12-18"), &json!(["SXR8.DE"])));
+        // with exactly the orders Friday's plan showed
+        let amounts = |v: &Value, side: &str| -> BTreeMap<String, String> {
+            v.as_array().unwrap().iter().filter(|o| o[side] == "buy").map(|o| (o["ticker"].to_string(), o["amount"].to_string())).collect()
+        };
+        assert_eq!(amounts(&late[0]["orders"], "side"), amounts(&friday["targets"], "action"));
+        assert!(amounts(&late[0]["orders"], "side").contains_key("\"SXR8.DE\""));
+        // Tuesday: two days are waiting
+        live.slot(m).set(mixed_engine(&sessions_until(thu), mon, mon));
+        live.compute_signals_at(m, utc("2026-12-22T08:00")).unwrap();
+        let v = live.view_at(&s, true, utc("2026-12-22T09:00")).unwrap();
+        assert_eq!(v["plan"]["unbooked"].as_array().unwrap().iter().map(|u| u["day"].as_str().unwrap()).collect::<Vec<_>>(), ["2026-12-18", "2026-12-21"]);
+        // Tuesday's bar comes: one booking, nothing left to warn about
+        let mut dates = sessions_until(thu);
+        dates.push(tue);
+        live.slot(m).set(mixed_engine(&dates, tue, tue));
+        let v = live.view_at(&s, true, utc("2026-12-23T09:00")).unwrap();
+        assert_eq!((&v["series"]["dates"], &v["plan"]["unbooked"]), (&json!(["2026-12-22"]), &json!([])));
+    }
+
+    /// A session with half its money in the coins, whose first order is for Monday 14 December.
+    fn half_in_coins() -> (Live, Session, BTreeMap<String, f64>) {
+        let (fri, sun) = (day("2026-12-11"), day("2026-12-13"));
+        let live = mixed_live(mixed_engine(&sessions_until(fri), sun, fri), Journal::in_memory().unwrap());
+        let s = mixed_session(fri, 0.5);
+        live.journal().insert_session(&s).unwrap();
+        let w = BTreeMap::from([("BTC-EUR".to_string(), 0.25), ("ETH-EUR".to_string(), 0.25), ("SXR8.DE".to_string(), 0.5)]);
+        live.journal().record_targets("m", fri, &w).unwrap();
+        (live, s, w)
+    }
+
+    /// Both coins late: the day waits instead of being booked at the day before's prices.
+    #[test]
+    fn a_day_without_its_crypto_prices_is_not_booked() {
+        let (sun, mon) = (day("2026-12-13"), day("2026-12-14"));
+        let (live, s, _) = half_in_coins();
+        live.slot(Market::Mixed).set(mixed_engine(&sessions_until(mon), sun, mon));
+        let v = live.view_at(&s, true, utc("2026-12-15T09:00")).unwrap();
+        assert_eq!((&v["trades"], &v["series"]["dates"]), (&json!([]), &json!([])));
+        assert_eq!(v["plan"]["unbooked"][0]["missing"], json!(["BTC-EUR", "ETH-EUR"]));
+        assert_eq!(v["plan"]["state"], "no_signal");
+        // the bars arrive: booked at Monday's own prices
+        let eng = mixed_engine(&sessions_until(mon), mon, mon);
+        let btc = { let c = eng.ctx.panel.linked.as_ref().unwrap(); c.close.get(c.date_index(mon).unwrap(), 0) };
+        live.slot(Market::Mixed).set(eng);
+        let v = live.view_at(&s, true, utc("2026-12-15T09:00")).unwrap();
+        assert_eq!((&v["series"]["dates"], &v["plan"]["unbooked"]), (&json!(["2026-12-14"]), &json!([])));
+        assert_eq!(v["positions"].as_array().unwrap().iter().find(|p| p["ticker"] == "BTC-EUR").unwrap()["price"].as_f64(), Some(btc));
+    }
+
+    /// Only ether late: the held ether stays, nothing is sold as delisted.
+    #[test]
+    fn one_late_coin_is_not_sold_as_delisted() {
+        let m = Market::Mixed;
+        let (mon, tue, wed) = (day("2026-12-14"), day("2026-12-15"), day("2026-12-16"));
+        let (live, s, w) = half_in_coins();
+        live.journal().record_targets("m", mon, &w).unwrap();
+        let sold = |v: &Value| v["trades"].as_array().unwrap().iter().any(|t| t["reason"] == "delisted");
+        live.slot(m).set(mixed_engine_with(&sessions_until(tue), tue, tue, &[tue]));
+        let v = live.view_at(&s, true, utc("2026-12-16T09:00")).unwrap();
+        assert!(!sold(&v), "{}", v["trades"]);
+        assert_eq!(v["series"]["dates"], json!(["2026-12-14"]));
+        assert!(v["positions"].as_array().unwrap().iter().any(|p| p["ticker"] == "ETH-EUR"));
+        assert_eq!((&v["plan"]["unbooked"][0]["day"], &v["plan"]["unbooked"][0]["missing"]), (&json!("2026-12-15"), &json!(["ETH-EUR"])));
+        // a hole that stays (Wednesday is complete again) doesn't sell it either
+        live.slot(m).set(mixed_engine_with(&sessions_until(wed), wed, wed, &[tue]));
+        let v = live.view_at(&s, true, utc("2026-12-17T09:00")).unwrap();
+        assert!(!sold(&v), "{}", v["trades"]);
+        assert_eq!(v["series"]["dates"], json!(["2026-12-14", "2026-12-16"]));
+        // once the bar is there, Tuesday is booked
+        live.slot(m).set(mixed_engine(&sessions_until(tue), tue, tue));
+        let v = live.view_at(&s, true, utc("2026-12-16T09:00")).unwrap();
+        assert_eq!((&v["series"]["dates"], &v["plan"]["unbooked"]), (&json!(["2026-12-14", "2026-12-15"]), &json!([])));
+    }
+
+    /// Tuesday has no fund price, and the runner was off when Wednesday's targets were due. Tuesday's
+    /// order lapses: it isn't filled on Wednesday, for which the page says nothing traded.
+    #[test]
+    fn orders_lapse_with_their_day() {
+        let m = Market::Mixed;
+        let (mon, tue, wed) = (day("2026-12-14"), day("2026-12-15"), day("2026-12-16"));
+        let (live, s, _) = half_in_coins();
+        live.journal().record_targets("m", mon, &BTreeMap::from([("SXR8.DE".to_string(), 1.0)])).unwrap();
+        let dates: Vec<NaiveDate> = sessions_until(wed).into_iter().filter(|d| *d != tue).collect();
+        live.slot(m).set(mixed_engine(&dates, wed, wed));
+        let v = live.view_at(&s, true, utc("2026-12-17T09:00")).unwrap();
+        assert_eq!((&v["series"]["dates"], &v["plan"]["unbooked"]), (&json!(["2026-12-14", "2026-12-16"]), &json!([])));
+        assert!(v["trades"].as_array().unwrap().iter().all(|t| t["date"] == "2026-12-14"), "{}", v["trades"]);
+        // Tuesday's price comes after all: the same day is booked, at its own close
+        live.slot(m).set(mixed_engine(&sessions_until(wed), wed, wed));
+        let v = live.view_at(&s, true, utc("2026-12-17T09:00")).unwrap();
+        assert!(v["trades"].as_array().unwrap().iter().any(|t| t["date"] == "2026-12-15" && t["ticker"] == "ETH-EUR" && t["reason"] != "delisted"));
+    }
+
+    /// The runner was off, so nothing was journaled. The days have all their prices, so they
+    /// aren't reported as waiting for one.
+    #[test]
+    fn a_day_with_every_price_is_never_waiting() {
+        let (mon, tue) = (day("2026-12-14"), day("2026-12-15"));
+        let live = mixed_live(mixed_engine(&sessions_until(tue), tue, tue), Journal::in_memory().unwrap());
+        let s = mixed_session(mon, 0.5);
+        let v = live.view_at(&s, true, utc("2026-12-16T09:00")).unwrap();
+        assert_eq!((&v["plan"]["unbooked"], &v["trades"]), (&json!([]), &json!([])));
+    }
+
+    /// 30 December: the plan, its deadline and the runner's cut-off follow the 14:00 close.
+    #[test]
+    fn the_last_xetra_day_of_the_year_ends_at_14() {
+        let m = Market::Mixed;
+        let (mon, tue) = (day("2026-12-28"), day("2026-12-29"));
+        let live = mixed_live(mixed_engine(&sessions_until(tue), tue, tue), Journal::in_memory().unwrap());
+        let s = mixed_session(tue, 0.3);
+        live.journal().insert_session(&s).unwrap();
+        live.compute_signals_at(m, utc("2026-12-30T13:00")).unwrap(); // 14:00 in Frankfurt: too late
+        assert!(live.journal().targets("m").unwrap().is_empty());
+        live.compute_signals_at(m, utc("2026-12-30T12:59")).unwrap();
+        assert_eq!(live.journal().targets("m").unwrap()[0].0, tue);
+        let plan = |t: &str| live.view_at(&s, true, utc(t)).unwrap()["plan"].clone();
+        let p = plan("2026-12-30T12:59");
+        assert_eq!((&p["trade_at"], &p["early_close"], &p["state"]), (&json!("2026-12-30T14:00:00+01:00"), &json!(true), &json!("trade")));
+        assert_eq!(p["next_trade_day"], "2027-01-04");
+        assert_eq!(plan("2026-12-30T13:00")["state"], "closed");
+        live.slot(m).set(mixed_engine(&sessions_until(mon), mon, mon));
+        assert_eq!(plan("2026-12-29T09:00")["early_close"], false);
+    }
+
+    #[test]
+    fn mixed_sessions_check_their_cap_and_start_at_a_close_still_ahead() {
+        let live = mixed_live(mixed_engine(&sessions_until(day("2026-12-21")), day("2026-12-21"), day("2026-12-21")), Journal::in_memory().unwrap());
+        let mut cfg = BacktestRequest::for_market(Market::Mixed);
+        cfg.execution = qbot_core::engine::Execution::Open; // what the dashboard form sends elsewhere
+        let s = live.create_session("Crypto", 300.0, "alpaca", Some(cfg.clone())).unwrap();
+        assert_eq!((s.broker.as_str(), s.config.execution), ("etp_xetra", qbot_core::engine::Execution::Close));
+        assert!(cal::m_trade_time(Market::Mixed, cal::m_next_session(Market::Mixed, s.first_signal)) > Utc::now());
+        cfg.params = json!({"crypto_cap": 0.9});
+        assert!(live.create_session("Crypto", 300.0, "alpaca", Some(cfg.clone())).is_err());
+        cfg.params = json!({"crypto_cap": 0.5});
+        assert!(live.create_session("Crypto", 300.0, "zero_cost", Some(cfg)).is_err(), "a cost preset without the product fees");
     }
 }

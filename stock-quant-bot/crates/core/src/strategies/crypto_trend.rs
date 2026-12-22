@@ -36,6 +36,7 @@ pub const VOL_TARGET: f64 = 0.50;
 /// (no cash buffer), every fill a taker fill.
 pub const HINTS: EngineHints = EngineHints {
     rebalance_band: Some(0.05), rebalance_band_rel: Some(0.0), cash_buffer: Some(0.0), maker_fraction: Some(0.0),
+    ..EngineHints::NONE
 };
 
 pub fn build(p: &Panel, _ctx: &StrategyCtx) -> Result<Targets> {

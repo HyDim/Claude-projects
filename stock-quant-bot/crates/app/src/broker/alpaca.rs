@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 use crate::calendar as cal;
-use crate::journal::Journal;
+use crate::journal::{Journal, Session};
 
 const PAPER_URL: &str = "https://paper-api.alpaca.markets";
 const LIVE_URL: &str = "https://api.alpaca.markets";
@@ -40,10 +40,30 @@ pub struct AlpacaPosition {
     pub current_price: Option<String>,
 }
 
+/// A paper session that may be mirrored to a broker. [`Alpaca::from_env`] needs one, and
+/// [`BrokerSession::new`] is the only way to make one, so no combination of flags or environment
+/// variables gets a session of another market, or of a paper-only strategy, near an account.
+pub struct BrokerSession<'a>(&'a Session);
+
+impl<'a> BrokerSession<'a> {
+    pub fn new(s: &'a Session) -> Result<Self> {
+        let m = s.config.market;
+        if m.paper_only() {
+            bail!("session {} is for paper testing only: its strategy failed this project's own test, so it can't be sent to a broker", s.name);
+        }
+        if m != qbot_core::market::Market::Us {
+            bail!("session {} trades the {} market; Alpaca only handles US stocks and ETFs, so there is no live broker for it yet (keep it as a paper session)",
+                  s.name, m.id());
+        }
+        if s.status != "active" { bail!("session {} is not active (status {}), so nothing can be sent for it", s.name, s.status); }
+        Ok(BrokerSession(s))
+    }
+}
+
 fn num(s: &str) -> f64 { s.parse().unwrap_or(f64::NAN) }
 
 impl Alpaca {
-    pub fn from_env(live: bool) -> Result<Self> {
+    pub fn from_env(_allowed: &BrokerSession, live: bool) -> Result<Self> {
         let key = std::env::var("APCA_API_KEY_ID").map_err(|_| anyhow!("set APCA_API_KEY_ID and APCA_API_SECRET_KEY (see DEPLOYMENT_GUIDE.md)"))?;
         let secret = std::env::var("APCA_API_SECRET_KEY").map_err(|_| anyhow!("set APCA_API_SECRET_KEY"))?;
         let http = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(20)).build()?;
@@ -118,12 +138,14 @@ pub fn run(o: Options) -> Result<()> {
     if o.live && std::env::var("QBOT_ALLOW_LIVE").as_deref() != Ok("yes") {
         bail!("--live trades real money; set QBOT_ALLOW_LIVE=yes as well if you really mean it");
     }
-    let journal = Journal::open(&data_dir().join("live.sqlite"))?;
+    run_with(o, &Journal::open(&data_dir().join("live.sqlite"))?, Alpaca::from_env)
+}
+
+/// `connect` makes the broker client ([`Alpaca::from_env`]); tests pass one that must not run.
+fn run_with(o: Options, journal: &Journal, connect: impl Fn(&BrokerSession, bool) -> Result<Alpaca>) -> Result<()> {
     let session = journal.session(&o.session)?.ok_or_else(|| anyhow!("no paper session with id {}", o.session))?;
-    if session.config.market != qbot_core::market::Market::Us {
-        bail!("session {} trades the {} market; Alpaca only handles US stocks and ETFs, so there is no live broker for it yet (keep it as a paper session)",
-              session.name, session.config.market.id());
-    }
+    let allowed = BrokerSession::new(&session)?;
+    let session = allowed.0;
     let rows = journal.targets(&session.id)?;
     let (signal_date, weights) = rows.last().cloned().ok_or_else(|| anyhow!("this session has no targets yet; wait for the runner's first signal"))?;
     let now = cal::now_ny();
@@ -133,7 +155,7 @@ pub fn run(o: Options) -> Result<()> {
         return Ok(());
     }
 
-    let api = Alpaca::from_env(o.live)?;
+    let api = connect(&allowed, o.live)?;
     let acct = api.account().context("reading the Alpaca account")?;
     if acct.trading_blocked || acct.account_blocked || acct.status != "ACTIVE" {
         bail!("Alpaca account isn't tradable (status {}, trading_blocked {}, account_blocked {})", acct.status, acct.trading_blocked, acct.account_blocked);
@@ -219,6 +241,41 @@ mod tests {
         // BBB: whole shares, rounded down
         let b = orders.iter().find(|o| o.symbol == "BBB").unwrap();
         assert_eq!(b.qty, 59.0);
+    }
+
+    /// Real money is impossible for the crypto-plus-fund account: past the QBOT_ALLOW_LIVE check
+    /// and with every override on, the command stops before it makes a broker client.
+    #[test]
+    fn mixed_sessions_never_reach_a_broker() {
+        use crate::report::BacktestRequest;
+        use qbot_core::market::Market;
+        let j = Journal::in_memory().unwrap();
+        let today = chrono::Utc::now().date_naive();
+        for (id, cap) in [("m30", 0.3), ("m50", 0.5)] {
+            let mut config = BacktestRequest::for_market(Market::Mixed);
+            config.params = json!({"crypto_cap": cap});
+            let s = Session { id: id.into(), name: id.into(), capital: 300.0, broker: config.broker.clone(), config,
+                              created: chrono::Utc::now(), first_signal: today, status: "active".into() };
+            assert!(BrokerSession::new(&s).is_err());
+            j.insert_session(&s).unwrap();
+            j.record_targets(id, today, &[("SXR8.DE".to_string(), 1.0)].into()).unwrap();
+            for live in [true, false] {
+                let o = Options { session: id.into(), submit: true, live, fractional: true, force: true, max_order_frac: 1.0 };
+                let e = run_with(o, &j, |_, _| panic!("a broker client was made for {id}")).unwrap_err().to_string();
+                assert!(e.contains("paper testing only"), "{e}");
+            }
+        }
+        // the gate still opens for a US session, and only for an active one
+        let us = Session { id: "u".into(), name: "u".into(), capital: 300.0, broker: "alpaca".into(), config: BacktestRequest::default(),
+                           created: chrono::Utc::now(), first_signal: today, status: "active".into() };
+        assert!(BrokerSession::new(&us).is_ok());
+        // (and the check above means something: a US session does get as far as connecting)
+        j.insert_session(&us).unwrap();
+        j.record_targets("u", today, &[("SPY".to_string(), 1.0)].into()).unwrap();
+        let o = Options { session: "u".into(), submit: false, live: true, fractional: true, force: true, max_order_frac: 1.0 };
+        assert_eq!(run_with(o, &j, |_, live| Err(anyhow!("connect {live}"))).unwrap_err().to_string(), "connect true");
+        assert!(BrokerSession::new(&Session { status: "error".into(), ..us }).is_err());
+        assert!(Market::ALL.into_iter().filter(|m| m.paper_only()).eq([Market::Mixed]));
     }
 
     #[test]

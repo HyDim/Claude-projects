@@ -363,9 +363,9 @@ tr.subtle td { color: var(--graphite); }
 }
 .pie-paste textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
 .pie-paste .btn { min-height: 36px; padding: .4rem .8rem; font-size: var(--t-sm); }
-.pie-warning { border-left: 3px solid var(--warn); background: var(--warn-wash); padding: .8rem 1rem; margin-bottom: 1.25rem; border-radius: 0 var(--radius-control) var(--radius-control) 0; max-width: 72ch; }
-.pie-warning p { line-height: 1.5; }
-.pie-warning b { color: var(--warn); }
+.pie-warning, .margin-note { border-left: 3px solid var(--warn); background: var(--warn-wash); padding: .8rem 1rem; margin-bottom: 1.25rem; border-radius: 0 var(--radius-control) var(--radius-control) 0; max-width: 72ch; }
+.pie-warning p, .margin-note p { line-height: 1.5; }
+.pie-warning b, .margin-note b { color: var(--warn); }
 .pie-compare tr.pie-own td { color: var(--blue); }
 .pie-compare tr.pie-own td:first-child b { color: var(--blue); }
 .pie-concentration { margin: 1.25rem 0 1rem; max-width: 62ch; }
@@ -496,20 +496,38 @@ details.lab-sleeves { border-top: 1px dashed var(--rule); padding-top: .6rem; }
 /* ---------------- market switch ----------------
    The three markets are the three books of the ledger: choosing one changes the currency,
    the benchmark and the strategies beneath it, so it sits first and reads as a tab row. */
-.market-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; margin-bottom: .35rem; }
+.market-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; margin-bottom: .35rem; }
 .market-switch label { display: block; color: var(--ink); }
 .market-switch input { position: absolute; opacity: 0; pointer-events: none; }
 .market-switch span { display: grid; gap: .1rem; height: 100%; padding: .55rem .6rem .6rem; cursor: pointer; background: var(--sheet); }
-.market-switch label + label span { border-left: 1px solid var(--rule); }
 .market-switch b { font-size: var(--t-sm); font-weight: 700; }
 .market-switch small { font-size: var(--t-xs); color: var(--graphite); line-height: 1.3; }
-.market-switch span:hover { background: var(--blue-wash); }
+.market-switch span:hover { background: linear-gradient(var(--blue-wash), var(--blue-wash)) var(--sheet); }
 .market-switch input:checked + span { background: var(--ink); color: var(--sheet); }
 .market-switch input:checked + span small { color: inherit; opacity: .8; }
 .market-switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: -3px; }
 .check input[type="radio"] { width: 18px; height: 18px; margin: .15rem 0 0; accent-color: var(--blue); }
 .paper-new-grid .span-all { grid-column: 1 / -1; }
 .paper-new #pnStrategyGroup { margin-top: 1rem; }
+.paper-new .segmented { max-width: 20rem; }
+.paper-new .market-switch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.field-group .margin-note { margin: .75rem 0 0; font-size: var(--t-sm); }
+
+/* ---------------- what to do today (crypto plus fund) ---------------- */
+.detail-head + .margin-note { margin: 1rem 0 0; }
+.not-booked { margin: 1rem 0 0; }
+.not-booked ul { margin: .5rem 0; padding-left: 1.1rem; }
+.not-booked li + li { margin-top: .25rem; }
+.today { border-top: 3px solid var(--ink); }
+.today h3 { font-size: var(--t-xl); line-height: 1.2; }
+.today-do { list-style: none; margin: .9rem 0 0; padding: 0; max-width: 46rem; }
+.today-do li { display: grid; grid-template-columns: 4.2rem 7.5rem 1fr; gap: .2rem 1rem; align-items: baseline; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+.today-do .act { font-weight: 700; }
+.today-do .amt { font-size: var(--t-lg); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.today-do small { display: block; color: var(--graphite); font-size: var(--t-sm); }
+.today-do li.keep .act, .today-do li.keep .amt { color: var(--graphite); font-weight: 400; }
+.today-foot { margin-top: .9rem; max-width: 70ch; color: var(--graphite); font-size: var(--t-sm); }
+.both-values { max-width: 46rem; }
 
 /* ---------------- responsive ---------------- */
 @media (max-width: 1100px) {
@@ -520,6 +538,7 @@ details.lab-sleeves { border-top: 1px dashed var(--rule); padding-top: .6rem; }
   .split { grid-template-columns: 1fr; }
   .settings { position: static; max-height: none; overflow: visible; padding: 0; }
   .paper-new-grid { grid-template-columns: 1fr; }
+  .paper-new .market-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sweep-charts { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
@@ -541,6 +560,10 @@ details.lab-sleeves { border-top: 1px dashed var(--rule); padding-top: .6rem; }
   .three-col { grid-template-columns: 1fr 1fr 1fr; }
   .verdict { font-size: var(--t-md); }
   .paper-actions { width: 100%; justify-content: space-between; }
+  .today-do li { grid-template-columns: 3.2rem 1fr; }
+  .today-do .amt { text-align: left; }
+  .today-do .what { grid-column: 2; }
+  .today-do .amt:empty { display: none; }
   .sheet-section { padding: 1rem; }
   .sheet { border-left: 0; border-right: 0; border-radius: 0; margin: 0 calc(-1 * clamp(1rem, 3vw, 2rem)); }
 }

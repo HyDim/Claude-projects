@@ -17,7 +17,7 @@
 //! `qbot backtest --market <m> --strategy <id>`, the API (`market`, `strategy`) and paper
 //! sessions all pick strategies up from this table.
 use crate::data::panel::Panel;
-use crate::engine::Targets;
+use crate::engine::{Execution, Targets};
 use crate::market::Market;
 use super::common::{period_ends, Freq};
 use anyhow::{anyhow, Result};
@@ -42,10 +42,15 @@ pub struct EngineHints {
     pub cash_buffer: Option<f64>,
     /// Fraction of fills charged the maker fee.
     pub maker_fraction: Option<f64>,
+    /// When the strategy's orders fill (its spec fixes it; the request can't change it).
+    pub execution: Option<Execution>,
+    /// Holding that takes whatever the others leave: it has no band of its own and trades only
+    /// when another holding does (see `engine::residual_orders`).
+    pub residual: Option<&'static str>,
 }
 
 impl EngineHints {
-    pub const NONE: EngineHints = EngineHints { rebalance_band: None, rebalance_band_rel: None, cash_buffer: None, maker_fraction: None };
+    pub const NONE: EngineHints = EngineHints { rebalance_band: None, rebalance_band_rel: None, cash_buffer: None, maker_fraction: None, execution: None, residual: None };
 }
 
 pub struct StrategyDef {
@@ -105,6 +110,12 @@ pub static STRATEGIES: &[StrategyDef] = &[
         hints: EngineHints::NONE, param_hints: None,
         build: |p, _| hold_fixed(p, &[("BTC-EUR", 1.0)]),
     },
+    StrategyDef {
+        id: "crypto_over_sp500", name: "Crypto trend over the S&P 500 fund", market: Market::Mixed, default_on: true,
+        description: "The BTC/ETH trend rule decides how much crypto to hold, up to 30% of the account (or 50%), and everything else sits in the S&P 500 fund (SXR8). It decides on the 00:00 UTC crypto close and fills at that Xetra day's close, with a 5% band.",
+        hints: super::crypto_over_fund::HINTS, param_hints: Some(super::crypto_over_fund::check_params),
+        build: super::crypto_over_fund::build,
+    },
 ];
 
 pub fn get(id: &str) -> Option<&'static StrategyDef> { STRATEGIES.iter().find(|s| s.id == id) }
@@ -147,7 +158,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_market_has_a_default_and_ids_are_unique() {
-        for m in [Market::Eu, Market::Crypto] {
+        for m in [Market::Eu, Market::Crypto, Market::Mixed] {
             let id = default_for(m).expect("default strategy");
             assert_eq!(resolve(id, m).unwrap().market, m);
         }

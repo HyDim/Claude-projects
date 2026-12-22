@@ -113,6 +113,9 @@ pub struct CostModel {
     pub qty_decimals: u32,
     /// Half-spread overrides in bp for named tickers (else the ADV tiers apply).
     pub half_spread_bps_by_ticker: BTreeMap<String, f64>,
+    /// Yearly fee charged inside a held product, as a fraction (an exchange-traded crypto product
+    /// takes it out of the coins behind each unit). Accrues daily on the calendar.
+    pub holding_fee_by_ticker: BTreeMap<String, f64>,
 }
 
 impl Default for CostModel {
@@ -127,7 +130,7 @@ impl Default for CostModel {
             margin_rate_spread: 0.015, cash_rate_spread: 0.005, cash_interest_min_balance: 0.0,
             borrow_fee_annual: 0.0025, monthly_fixed: 0.0, fractional_shares: true, min_order_notional: 1.0,
             dividend_withholding: 0.0, markets: Vec::new(), regulatory_fees: true, fx_fee_bps: 0.0, fx_on_all_trades: false, qty_decimals: 6,
-            half_spread_bps_by_ticker: BTreeMap::new(),
+            half_spread_bps_by_ticker: BTreeMap::new(), holding_fee_by_ticker: BTreeMap::new(),
         }
     }
 }
@@ -173,8 +176,9 @@ impl CostModel {
         let scale = 10f64.powi(self.qty_decimals as i32);
         (q * scale).trunc() / scale
     }
-    /// True if the preset can be used in market `m`.
-    pub fn supports(&self, m: Market) -> bool { self.markets.is_empty() || self.markets.contains(&m) }
+    /// True if the preset can be used in market `m`. The mixed account needs its products' fees,
+    /// so only a preset written for it will do.
+    pub fn supports(&self, m: Market) -> bool { (self.markets.is_empty() && m != Market::Mixed) || self.markets.contains(&m) }
     /// Square-root market impact as a fraction of price.
     pub fn impact_frac(&self, notional: f64, adv: f64, daily_vol: f64) -> f64 {
         let adv = if adv.is_finite() && adv > 0.0 { adv } else { 1e6 };
@@ -287,6 +291,15 @@ pub fn presets() -> Vec<CostModel> {
             id: "kraken_pro_entry".into(), name: "Kraken Pro (entry tier: maker 0.40%, taker 0.80%)".into(),
             commission: Commission { pct: 0.0080, pct_maker: 0.0040, ..Default::default() },
             min_order_notional: 2.5, markets: vec![Market::Crypto], ..crypto_base()
+        },
+        CostModel {
+            // research/16 §1: crypto through exchange-traded products on Xetra, 0.20% of every
+            // trade and 1.5% a year; the S&P 500 fund 0.05% of every trade.
+            id: "etp_xetra".into(), name: "Crypto products on Xetra".into(),
+            half_spread_bps_tiers: vec![(0.0, 20.0)], extra_slippage_bps: 0.0,
+            half_spread_bps_by_ticker: [("SXR8.DE", 5.0), ("BTC-EUR", 20.0), ("ETH-EUR", 20.0)].map(|(t, b)| (t.to_string(), b)).into(),
+            holding_fee_by_ticker: [("BTC-EUR", 0.015), ("ETH-EUR", 0.015)].map(|(t, f)| (t.to_string(), f)).into(),
+            min_order_notional: 1.0, markets: vec![Market::Mixed], ..crypto_base()
         },
     ]
 }

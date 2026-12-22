@@ -55,7 +55,7 @@ pub const STALE_DAYS: i64 = 5;
 pub const MAX_ABS_LOG_RET: f64 = 0.5;
 
 /// One fund at a time, no band needed (research/05 §8), fully invested.
-pub const HINTS: EngineHints = EngineHints { rebalance_band: None, rebalance_band_rel: None, cash_buffer: Some(0.0), maker_fraction: None };
+pub const HINTS: EngineHints = EngineHints { cash_buffer: Some(0.0), ..EngineHints::NONE };
 
 /// Regime per bar of `close`: true = risk-on. `ok[k] = false` marks a bar to skip (data
 /// error): it neither confirms nor breaks a 2-close run, and the SMA uses the last good close

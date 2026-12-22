@@ -54,7 +54,7 @@ Read this first in any new session. Plan, decisions and to-dos live here.
 - `crates/core/src/strategies/` trend.rs, momentum.rs, lowvol.rs, benchmarks.rs, portfolio.rs (ERC combiner + overlays), common.rs
 - `crates/stats/` metrics.rs, validation.rs (PSR/DSR/MinTRL/bootstrap/MC/PBO/haircuts/RC-SPA)
 - `crates/core/src/market.rs` Market (us / eu / crypto): data dir, calendar ticker, periods per year, currency, benchmark, cost preset, cash proxy, instrument list; `strategies/registry.rs` market-aware strategy registry; `data/crypto.rs` Coinbase candles + Binance cross-check
-- `crates/app/src/`: main.rs (CLI), report.rs (backtest -> dashboard JSON, capital sweep), research.rs (`qbot research`), api.rs (axum), live.rs (runner per market, replay, marks), journal.rs (SQLite), calendar.rs (NYSE + Xetra + crypto UTC), download.rs (per market), broker/alpaca.rs
+- `crates/app/src/`: main.rs (CLI), report.rs (backtest -> dashboard JSON, capital sweep), research.rs (`qbot research`), api.rs (axum), live.rs (runner per market, replay, marks), journal.rs (SQLite), calendar.rs (NYSE + Xetra + crypto UTC, mixed = Xetra close), download.rs (per market), broker/alpaca.rs
 - `dashboard/` static HTML/CSS/JS (no build step); `research/` literature notes; `reports/` research output
 
 ## API contract (dashboard ↔ server)
@@ -296,5 +296,12 @@ Open:
 
 ## Crypto trend with SXR8 as the parking place (research/16), 2026-12-22
 
-- V1 (crypto at most 50%, idle money in SXR8): 23.1% a year vs 14.5% from 2018, worst drop −37.6%, Sharpe 1.05 vs 0.89. Fails the pre-set bar: ahead in only 2 of 4 sub-periods, and 11.2% vs 10.9% from 2022. Not built.
-- It beats both the same rule with idle cash (11.7%) and a fixed 20% slice (Sharpe 0.97), so it is the best use of the trend rule found so far. Candidate for paper trading only; the dashboard can't yet mix crypto and EU funds in one session.
+- V1 (crypto at most 50%, idle money in SXR8): 23.1% a year vs 14.5% from 2018, worst drop −37.6%, Sharpe 1.05 vs 0.89. Fails the pre-set bar: ahead in only 2 of 4 sub-periods, and 11.2% vs 10.9% from 2022. Not built as a strategy to trade.
+- It beats both the same rule with idle cash (11.7%) and a fixed 20% slice (Sharpe 0.97), so it is the best use of the trend rule found so far. Candidate for paper trading only.
+- Built for paper only as `Market::Mixed` (`mixed`), strategy `crypto_over_sp500` (`strategies/crypto_over_fund.rs`), params `{"crypto_cap": 0.3 | 0.5}`. The engine gives 19.38% / 1.037 / −35.78% (cap 30%) and 23.05% / 1.050 / −37.61% (cap 50%), with the reference script's 175 and 409 crypto trades. A test holds these.
+- How it works: the panel is SXR8's Xetra bars with crypto columns joined on (`Panel::link`), and the whole 7-day crypto panel kept in `Panel::linked` for the signal. `BacktestConfig::residual` makes SXR8 take what is left (`engine::residual_orders`, also used for the "what to do today" list). `CostModel::holding_fee_by_ticker` is the 1.5% a year. 254 periods a year, because the research measures calendar years.
+- Live: the runner goes by the clock, not SXR8's last bar (Yahoo skipped 18 and 21 Dec 2026). Targets for Xetra day T are journaled under the session before T once both coins' T−1 bars are in, never after T's close. Booked after 00:05 UTC. `GET /api/paper/{id}` adds `plan` (state, trade_day, targets with action and amount, verdict).
+- One source of truth for "is this price real and final": `Panel::final_bars`, filled by the loader before any forward fill. A bar counts only if its file was fetched after that UTC day ended (`fetched` in `eu/download_status.json`, else the file's time). `Panel::link` keeps only the days on which SXR8, BTC and ETH all have one, so live sessions and mixed backtests never see another day.
+- A day without every final price isn't traded and its orders lapse. If the price comes later, that day is booked at its own close. `plan.unbooked` lists such days since the last booked one, with the missing prices and the orders the reader may have placed.
+- Xetra closes at 14:00 on its last trading day of the year (`calendar::xetra_early_close`, source in its comment). `plan.trade_at` carries the real time.
+- Real money: `broker::alpaca::BrokerSession` is needed to make an Alpaca client and refuses `Market::paper_only()`. A session whose saved settings can't be read now gets status "error" instead of turning into a US session.

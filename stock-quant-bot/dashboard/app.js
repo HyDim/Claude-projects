@@ -34,6 +34,8 @@ const MINUS = "\u2212";
 // The market being shown: currency symbol and benchmark name. Renderers call useMarket() first.
 const MK = { id: "us", sym: "$", code: "USD", bench: "SPY" };
 const BENCH_NAMES = { SPY: "SPY", "SXR8.DE": "S&P 500 (SXR8)", "BTC-EUR": "Bitcoin" };
+// what the crypto-plus-fund account holds, in plain words
+const HOLDING = { "SXR8.DE": "the S&P 500 fund (SXR8)", "BTC-EUR": "Bitcoin", "ETH-EUR": "Ether" };
 const BENCH_SHORT = { SPY: "SPY", "SXR8.DE": "S&P 500", "BTC-EUR": "Bitcoin" };
 const benchify = (label) => String(label).replace(/\bSPY\b/g, MK.bench);
 const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -45,7 +47,7 @@ const fmt = {
   money(v, opts = {}) {
     if (!isNum(v)) return "n/a";
     const a = Math.abs(v);
-    const s = a < 100 && !opts.noCents && !Number.isInteger(a) ? nf2.format(a) : nf0.format(a);
+    const s = a < (MK.id === "mixed" ? 10000 : 100) && !opts.noCents && !Number.isInteger(a) ? nf2.format(a) : nf0.format(a);
     return (v < 0 ? MINUS : opts.signed && v > 0 ? "+" : "") + MK.sym + s;
   },
   moneyCompact(v) {
@@ -71,6 +73,7 @@ const fmt = {
   shares(v) {
     if (!isNum(v)) return "n/a";
     const a = Math.abs(v);
+    if (MK.id === "mixed" && a < 1) return a.toLocaleString("en-US", { maximumFractionDigits: 6 }); // 300 euros buy thousandths of a coin
     return Number.isInteger(a) ? nf0.format(a) : a.toLocaleString("en-US", { maximumFractionDigits: 3 });
   },
   day(s) {
@@ -151,6 +154,7 @@ const METRICS = {
   turnover_annual: ["Turnover per year", (v) => (isNum(v) ? `${v.toFixed(1)}×` : "n/a")],
   cost_drag_annual: ["Cost drag per year", (v) => fmt.pct(v, 2)],
   hit_rate: ["Days with a gain", (v) => fmt.pct(v, 1)],
+  crypto_share_avg: ["Average share in crypto", (v) => fmt.pct(v, 0)],
   exposure: ["Average share invested", (v) => fmt.pct(v, 0)],
   beta: ["Beta to SPY", (v) => fmt.num(v)],
   alpha_annual: ["Alpha per year", (v) => fmt.pct(v, 1)],
@@ -174,6 +178,7 @@ const COSTS = {
   margin_interest: ["Margin interest", "Interest on borrowed money above 1× leverage."],
   borrow_fee: ["Stock borrow fees", "Cost of borrowing shares to sell short."],
   fixed_fees: ["Fixed monthly costs", "Data, hosting and other bills you entered."],
+  holding_fee: ["Fee inside the crypto products", "1.5% a year of what is held in crypto, taken out a little each day."],
   dividend_withholding: ["Dividend withholding", "Tax held back from dividends for non-US residents."],
   taxes: ["Income and capital-gains tax", "Yearly tax on realised gains and dividends."],
 };
@@ -190,7 +195,7 @@ const state = {
   status: null,
   clockOffset: 0,
   bt: { running: false, result: null, charts: [], market: "us" },
-  sw: { running: false, capitalsBy: { us: [1000, 5000, 10000, 25000, 100000, 1000000], eu: [100, 250, 500, 1000, 5000, 25000], crypto: [100, 250, 500, 1000, 5000, 25000] } },
+  sw: { running: false, capitalsBy: { us: [1000, 5000, 10000, 25000, 100000, 1000000], eu: [100, 250, 500, 1000, 5000, 25000], crypto: [100, 250, 500, 1000, 5000, 25000], mixed: [100, 300, 500, 1000, 5000, 25000] } },
   paper: { list: [], selected: null, detail: null, charts: [], timer: null, showAllTrades: false },
 };
 // the comparison's starting sums are kept per market and follow the Backtest tab's market
@@ -350,8 +355,8 @@ function tickClock() {
 }
 
 // ============================================================ backtest form
-const PICKS_BY = { us: [1000, 5000, 10000, 25000, 100000], eu: [100, 500, 1000, 5000, 25000], crypto: [100, 500, 1000, 5000, 25000] };
-const MARKET_SHORT = { us: "US stocks", eu: "EU funds", crypto: "Crypto" };
+const PICKS_BY = { us: [1000, 5000, 10000, 25000, 100000], eu: [100, 500, 1000, 5000, 25000], crypto: [100, 500, 1000, 5000, 25000], mixed: [100, 300, 500, 1000, 5000] };
+const MARKET_SHORT = { us: "US stocks", eu: "EU funds", crypto: "Crypto", mixed: "Crypto + S&P 500" };
 const marketShort = (id) => MARKET_SHORT[id] || marketInfo(id)?.name || humanize(id || "us");
 /** Quick-pick buttons; `getPicks` is read again on every sync so they follow the market. */
 function buildPicks(container, input, getMarket = () => "us") {
@@ -430,8 +435,18 @@ function syncMarketControls(form, mk, strategy) {
   form.querySelectorAll(".cur").forEach((e) => { e.textContent = MK.sym; });
   form.querySelectorAll(".us-only").forEach((e) => { e.hidden = mk !== "us"; });
   form.querySelectorAll(".us-portfolio").forEach((e) => { e.hidden = !(mk === "us" && !strategy); });
+  form.querySelectorAll(".mixed-only").forEach((e) => { e.hidden = mk !== "mixed"; });
+  form.querySelectorAll(".not-mixed").forEach((e) => { e.hidden = mk === "mixed"; });
+  const note = form.querySelector(".margin-note");
+  if (mk === "mixed" && note) note.replaceChildren(...verdictNote());
   form.querySelectorAll(".pie-only").forEach((e) => { e.hidden = !(mk === "us" && strategy === "pie"); });
 }
+/** Why the crypto-plus-fund strategy is for paper only (text from the server). */
+function verdictNote(text) {
+  text ||= marketInfo("mixed")?.strategies?.find((s) => s.verdict)?.verdict || "";
+  return [h("p", null, h("b", null, "Paper testing only. "), text)];
+}
+const readCap = (name) => ({ crypto_cap: +(document.querySelector(`input[name="${name}"]:checked`)?.value || 0.3) });
 /** A strategy's preferred broker preset (the pie defaults to Trading 212). */
 const strategyBroker = (mk, id) => marketInfo(mk)?.strategies?.find((s) => s.id === id)?.default_broker || null;
 function preferBroker(select, mk, id) {
@@ -490,6 +505,7 @@ function fillBacktestForm(req) {
   $("#btFixed").value = req.monthly_fixed ?? 0;
   $("#btWithhold").value = pctIn(req.dividend_withholding ?? 0);
   $("#btLev").value = req.max_leverage ?? 1;
+  if (mk === "mixed") for (const r of document.querySelectorAll('input[name="btCap"]')) r.checked = +r.value === (req.params?.crypto_cap ?? 0.3);
   if (mk === "us") setPie(req.params?.holdings ? req.params : null);
   syncTaxFields();
   syncBacktestMarket();
@@ -547,6 +563,7 @@ function readBacktestForm(mkOverride) {
     max_leverage: lev,
   };
   if (pie) req.params = pie.params;
+  if (mk === "mixed") { req.params = readCap("btCap"); req.execution = "close"; }
   if (!start) delete req.start; // the server takes no null start: leaving it out means "from the first data"
   return { req, errs };
 }
@@ -964,6 +981,7 @@ function renderBacktest(res) {
   const cap = req.capital ?? s.equity?.[0];
   const paidIn = isNum(m.contributions) && m.contributions > 0 ? m.contributions : 0;
   const dates = s.dates || [];
+  if (mk === "mixed") delete s.exposure; // always fully invested, so the chart would say nothing
   const sheet = h("div", { class: "sheet" });
 
   // ---- 1. verdict in plain words
@@ -981,7 +999,8 @@ function renderBacktest(res) {
     `Market: ${marketShort(mk)} in ${MK.code}`,
     req.strategy ? `Strategy: ${strategyName(req.strategy, mk)}` : null,
     `Broker preset: ${brokerName(req.broker)}`,
-    `Fills: next ${mk === "crypto" ? "day’s 00:00 UTC open" : `day’s ${req.execution === "close" ? "close" : "open"}`}`,
+    mk === "mixed" ? `Most crypto: ${fmt.pct(req.params?.crypto_cap ?? 0.3, 0)} of the account` : null,
+    mk === "mixed" ? "Fills: at each day’s Xetra close" : `Fills: next ${mk === "crypto" ? "day’s 00:00 UTC open" : `day’s ${req.execution === "close" ? "close" : "open"}`}`,
     req.strategy ? null : `Sleeves: ${Object.entries(req.sleeves || {}).filter(([, on]) => on).map(([k]) => sleeveName(k)).join(", ") || "none"}`,
     req.strategy ? null : `Overlays: ${Object.entries(req.overlays || {}).filter(([, on]) => on).map(([k]) => overlayName(k)).join(", ") || "none"}`,
     mk !== "us" ? null : req.taxes?.enabled ? `Taxes on (${fmt.pct(req.taxes.short_term_rate, 1)} short-term)` : "Taxes off",
@@ -989,6 +1008,7 @@ function renderBacktest(res) {
   ].filter(Boolean);
   sheet.appendChild(h("section", { class: "sheet-section" },
     h("h2", { class: "sr-only" }, "Backtest result"),
+    mk === "mixed" ? h("div", { class: "margin-note" }, ...verdictNote()) : null,
     h("p", { class: "verdict" }, v1),
     h("p", { class: "verdict sub" }, v2),
     v3 ? h("p", { class: "verdict sub" }, v3) : null,
@@ -1074,7 +1094,7 @@ function renderBacktest(res) {
     ], [...annual].reverse(), { caption: "Calendar-year returns after costs" }))));
 
   // ---- 6. sleeves, positions, trades
-  sheet.appendChild(sleevesSection(res.sleeves || []));
+  if (mk !== "mixed") sheet.appendChild(sleevesSection(res.sleeves || []));
   sheet.appendChild(positionsSection(res.positions || [], "Holdings at the end of the backtest", `What the account held on ${fmt.day(dates[dates.length - 1])}.`));
   sheet.appendChild(tradesSection(res.trades || [], "Most recent trades", "The last trades of the backtest with what each one cost. Slippage is the spread and impact paid on that fill."));
 
@@ -1296,10 +1316,11 @@ function costSection(costs, cap, m = {}, req = {}, { compact = false } = {}) {
   const drag = m.cost_drag_annual;
   const headline = `Costs took ${fmt.money(total)}${pctCap != null ? `, ${fmt.pct(pctCap, 1)} of the starting sum` : ""}${isNum(drag) ? `. That is a drag of about ${fmt.pct(drag, 2)} on every year’s return` : ""}.`;
   return section("Where the money went",
-    compact ? null : "Every cost the backtest charged, largest first. Spread and impact are estimates from each stock’s liquidity; fees follow the current SEC and FINRA schedules.",
+    compact ? null : MK.id === "mixed" ? "Every cost the backtest charged, largest first: 0.20% of each crypto trade, 0.05% of each fund trade, and the crypto products’ own yearly fee."
+      : "Every cost the backtest charged, largest first. Spread and impact are estimates from each stock’s liquidity; fees follow the current SEC and FINRA schedules.",
     h("p", { class: "cost-headline" }, headline),
     h("div", { class: "table-wrap" }, tbl),
-    zero.length ? h("p", { class: "cost-zero" }, `Also modelled, and $0 with these settings: ${zero.map((r) => r.label.toLowerCase()).join(", ")}.`) : null,
+    zero.length ? h("p", { class: "cost-zero" }, `Also modelled, and ${fmt.money(0)} with these settings: ${zero.map((r) => r.label.toLowerCase()).join(", ")}.`) : null,
     costs.taxes > 0 && isNum(costs.deferred_tax_estimate) ? h("p", { class: "cost-zero" },
       `Taxes above are the ones paid each year. Selling everything at the end would add about ${fmt.money(costs.deferred_tax_estimate)} more${costs.wash_sale_disallowed > 0 ? `; ${fmt.money(costs.wash_sale_disallowed)} of losses were deferred by the wash-sale rule along the way` : ""}.`) : null);
 }
@@ -1322,7 +1343,7 @@ function positionsSection(positions, title, desc) {
   const total = rows.reduce((a, r) => a + (r.value || 0), 0);
   const known = ["ticker", "shares", "value", "weight"];
   const extraCols = autoCols(rows).filter((c) => !known.includes(c.key));
-  return section(title, rows.length ? `${desc} ${rows.length} positions worth ${fmt.money(total)}.` : desc,
+  return section(title, rows.length ? `${desc} ${rows.length} position${rows.length === 1 ? "" : "s"} worth ${fmt.money(total)}.` : desc,
     rows.length ? table([
       { key: "ticker", label: "Ticker", fmt: (v) => h("b", null, v) },
       { key: "shares", label: "Shares", align: "r", fmt: (v) => fmt.shares(v) },
@@ -1367,7 +1388,7 @@ function updateSweepUsing() {
   if (!state.meta) return;
   const { req } = readBacktestForm();
   renderChips();
-  $("#swUsing").textContent = `Uses the settings from the Backtest tab: ${marketShort(req.market)}, ${req.strategy ? strategyName(req.strategy, req.market) : "the sleeve portfolio"}, ${brokerName(req.broker)}, ${req.start ? "from " + fmt.day(req.start) : "full history"}${req.end ? " to " + fmt.day(req.end) : ""}, fills at the next ${req.execution === "close" ? "close" : "open"}${req.taxes.enabled ? ", taxes on" : ""}${req.monthly_fixed ? `, ${fmt.money(req.monthly_fixed)} a month in fixed costs` : ""}.`;
+  $("#swUsing").textContent = `Uses the settings from the Backtest tab: ${marketShort(req.market)}, ${req.strategy ? strategyName(req.strategy, req.market) : "the sleeve portfolio"}, ${brokerName(req.broker)}, ${req.start ? "from " + fmt.day(req.start) : "full history"}${req.end ? " to " + fmt.day(req.end) : ""}, fills at ${req.market === "mixed" ? "that day’s Xetra" : "the next"} ${req.execution === "close" ? "close" : "open"}${req.taxes.enabled ? ", taxes on" : ""}${req.monthly_fixed ? `, ${fmt.money(req.monthly_fixed)} a month in fixed costs` : ""}.`;
 }
 function initSweep() {
   renderChips();
@@ -1513,7 +1534,7 @@ function initPaper() {
       const config = { ...(marketDefaults(mk) || {}), market: mk, strategy, execution: "open", capital, broker, sleeves, overlays: readChecks($("#pnOverlays")),
         ...(same ? { taxes: req.taxes, monthly_fixed: req.monthly_fixed, dividend_withholding: req.dividend_withholding, max_leverage: req.max_leverage } : {}) };
       delete config.start; delete config.end;
-      if (pie) config.params = pie.params; else delete config.params;
+      if (pie) config.params = pie.params; else if (mk === "mixed") config.params = readCap("pnCap"); else delete config.params;
       const s = await api("/api/paper", { method: "POST", body: { name, capital, broker, config } });
       openForm(false);
       toast(`Session “${name}” started.`);
@@ -1583,17 +1604,18 @@ function renderPaperList() {
     return;
   }
   const select = (id) => { state.paper.selected = id; renderPaperList(); loadPaperDetail(id); };
+  const lost = (r) => r.status === "error" && !r.market; // unreadable settings: no market, so no currency either
   const rows = list.map((s) => ({ ...s, __sel: s.id === state.paper.selected }));
   const tbl = table([
     { key: "name", label: "Session", fmt: (v, r) => h("button", { type: "button", class: "session-name", "aria-pressed": String(r.__sel), onclick: (e) => { e.stopPropagation(); select(r.id); } }, v || r.id) },
     { key: "created", label: "Started", fmt: (v) => fmt.day(v), hideSm: true },
-    { key: "market", label: "Market", fmt: (v) => marketShort(v), hideSm: true },
-    { key: "capital", label: "Starting sum", align: "r", fmt: (v, r) => moneyIn(r.market, v), hideSm: true },
+    { key: "market", label: "Market", fmt: (v, r) => (lost(r) ? "Unknown" : marketShort(v)), hideSm: true },
+    { key: "capital", label: "Starting sum", align: "r", fmt: (v, r) => (lost(r) ? nf2.format(v) : moneyIn(r.market, v)), hideSm: true },
     { key: "broker", label: "Broker preset", fmt: (v) => brokerName(v), hideSm: true },
     { key: "equity", label: "Now", align: "r", fmt: (v, r) => h("b", null, moneyIn(r.market, v)) },
     { key: "return_pct", label: "Since start", align: "r", fmt: (v) => fmt.pct(v, 2, { signed: true }) },
     { key: "day_pct", label: "Today", align: "r", fmt: (v) => fmt.pct(v, 2, { signed: true }) },
-    { key: "status", label: "Status", fmt: (v) => statusBadge(v), hideSm: true },
+    { key: "status", label: "Status", fmt: (v, r) => statusBadge(v, r.market), hideSm: true },
   ], rows, { cls: "session-table", caption: "Your paper sessions" });
   tbl.querySelectorAll("tbody tr").forEach((tr, i) => {
     tr.setAttribute("aria-selected", String(rows[i].__sel));
@@ -1601,9 +1623,9 @@ function renderPaperList() {
   });
   el.replaceChildren(tbl);
 }
-function statusBadge(v) {
+function statusBadge(v, mk) {
   const s = String(v || "unknown").toLowerCase();
-  const map = { active: ["Trading", "state-open", true], running: ["Trading", "state-open", true], waiting: ["Waiting for open", "state-closed", false],
+  const map = { active: ["Trading", "state-open", true], running: ["Trading", "state-open", true], waiting: [mk === "mixed" ? "Waiting for first trade" : "Waiting for open", "state-closed", false],
     paused: ["Paused", "state-closed", false], stopped: ["Stopped", "state-bad", false], error: ["Error", "state-bad", false] };
   const [label, cls, on] = map[s] || [humanize(s), "state-closed", false];
   return h("span", { class: `badge ${cls}` }, h("span", { class: "dot" + (on ? " on" : ""), "aria-hidden": "true" }), h("span", { class: "label", style: { color: "var(--ink)" } }, label));
@@ -1637,10 +1659,20 @@ function renderPaperDetail(d) {
     : hasSeries && isNum(s.benchmark?.[0]) ? s.benchmark[s.benchmark.length - 1] / s.benchmark[0] - 1 : null;
   const del = h("button", { type: "button", class: "btn ghost" }, "Delete session");
   del.addEventListener("click", () => confirmDelete(d));
+  if (d.status === "error") {
+    const unreadable = !d.market; // otherwise the session is fine and only its prices failed to load
+    el.replaceChildren(h("div", { class: "sheet" }, h("section", { class: "sheet-section" },
+      h("div", { class: "detail-head" }, h("div", null, h("h3", null, d.name || d.id),
+        h("p", { class: "muted small" }, `Started ${fmt.day(d.created)}. Session ID `, h("code", null, d.id), ".")), unreadable ? del : null),
+      h("div", { style: { marginTop: "1rem" } }, stateBox({ title: unreadable ? "This session can’t be shown" : "This session can’t be shown right now", tone: "error", body: [`${d.error.charAt(0).toUpperCase()}${d.error.slice(1)}.`, unreadable ? "Nothing trades in it. You can delete it here; your other sessions aren’t affected."
+        : "Its settings and history are safe. This page tries again every minute."] })))));
+    return;
+  }
   const head = h("div", { class: "detail-head" },
     h("div", null, h("h3", null, d.name || d.id),
-      h("p", { class: "muted small" }, `Started ${fmt.day(d.created)} with ${fmt.money(d.capital)} using the ${brokerName(d.broker)} cost preset. Session ID `, h("code", null, d.id), " (for ", h("code", null, "qbot alpaca"), ").")),
+      h("p", { class: "muted small" }, `Started ${fmt.day(d.created)} with ${fmt.money(d.capital)} using the ${brokerName(d.broker)} cost preset. Session ID `, h("code", null, d.id), ...(mk === "mixed" ? ["."] : [" (for ", h("code", null, "qbot alpaca"), ")."]))),
     del);
+  if (d.plan) { renderMixedDetail(d, el, head); return; }
   const parts = [h("section", { class: "sheet-section" }, head,
     h("p", { class: "verdict", style: { marginTop: "1rem" } },
       `Now ${fmt.money(d.equity)}, ${!d.return_pct ? "unchanged" : `${d.return_pct > 0 ? "up" : "down"} ${fmt.pct(Math.abs(d.return_pct), 2)}`} since the start${isNum(spyRet) ? `. ${MK.bench} is ${spyRet >= 0 ? "up" : "down"} ${fmt.pct(Math.abs(spyRet), 2)} over the same days` : ""}.${d.day_pct ? ` Today: ${fmt.pct(d.day_pct, 2, { signed: true })}.` : ""}`),
@@ -1704,6 +1736,99 @@ function renderPaperDetail(d) {
       series: [{ name: "Now", values: intr.equity, color: "var(--blue)", width: 2 }],
     }));
   }
+}
+
+const berlinTime = (s) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(Date.parse(s));
+const berlinDay = (s) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" }).format(Date.parse(s));
+
+const listWords = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+const missingPrices = (u) => `the closing price${u.missing.length > 1 ? "s" : ""} of ${listWords(u.missing.map((t) => HOLDING[t] || t))}`;
+
+/** Orders of past days that the paper account couldn't book because a price never came. */
+function notBookedNote(p) {
+  const late = (p.unbooked || []).filter((u) => u.orders.length);
+  if (!late.length) return null;
+  const one = late.length === 1;
+  return h("div", { class: "margin-note not-booked" },
+    h("p", null, h("b", null, "Not booked on paper. "), "If you already placed ", one ? "these orders" : "the orders of any of these days", ` yourself, don’t place them again${p.state === "trade" ? " today" : ""}.`),
+    h("ul", null, ...late.map((u) => h("li", null, `${berlinDay(`${u.day}T12:00:00Z`)}: ${listWords(u.orders.map((o) => `${o.side} ${fmt.money(o.amount)} of ${HOLDING[o.ticker] || o.ticker}`))}. Missing: ${missingPrices(u)}.`))),
+    h("p", null, `The paper account doesn’t hold them, so ${p.state === "trade" || p.state === "closed" ? "the list below" : "its next list"} may ask for them again. If the price still arrives, the day is booked at its own close. If not, its orders lapse.`));
+}
+
+/** The crypto-plus-fund account: what to do today, in euros, before anything else. */
+function todaySection(p) {
+  const at = berlinTime(p.trade_at), day = berlinDay(p.trade_at);
+  const rows = [...p.targets].sort((a, b) => (a.action === "sell" ? 0 : a.action === "buy" ? 1 : 2) - (b.action === "sell" ? 0 : b.action === "buy" ? 1 : 2));
+  const trades = rows.filter((t) => t.action !== "keep");
+  const known = p.state === "trade" || p.state === "closed";
+  const next = `The next decision comes on ${berlinDay(p.next_signal_at)} at ${berlinTime(p.next_signal_at)}.`;
+  const text = {
+    waiting: `There is nothing to do yet. The crypto day before ${day} has to end first, so this list fills in on ${berlinDay(p.signal_at)} soon after ${berlinTime(p.signal_at)}.`,
+    not_started: `This session was started too late for ${day}. ${next}`,
+    no_signal: `The targets for ${day} aren’t in yet, because last night’s crypto prices are still missing or the runner is starting up. This list fills in once they arrive. If it doesn’t by ${at}, nothing trades today.`,
+    missed: `No targets were recorded before ${at}, so nothing traded on ${day}. ${next}`,
+  }[p.state];
+  const target = (t) => `Target ${fmt.pct(t.weight, t.weight > 0 && t.weight < 0.1 ? 1 : 0)} of the account, ${fmt.money(t.target_value)}. You hold ${fmt.money(t.now_value)}.`;
+  const idle = (t) => t.action === "keep" && !(t.now_value > 0); // a target too small to open
+  const why = (t) => (t.ticker !== "SXR8.DE" && Math.abs(t.target_value - t.now_value) > 0.01 ? ` The gap is under ${fmt.pct(p.band, 0)} of the account, so it’s left alone.` : "");
+  const title = known && !trades.length ? `${day}: nothing to buy or sell` : p.state === "closed" ? `${day}: the ${at} close has passed` : known ? `Do this on ${day}, close to ${at}` : `Next trading day: ${day}`;
+  const early = p.early_close ? ` Xetra closes at ${at} that day, earlier than usual, because it’s the last trading day of the year.` : "";
+  return h("section", { class: "sheet-section today" }, h("h3", null, title),
+    notBookedNote(p),
+    text ? h("p", { class: "verdict sub", style: { marginTop: ".6rem" } }, text) : null,
+    known ? h("ul", { class: "today-do" }, ...rows.filter((t) => t.action !== "keep" || t.now_value > 0 || t.weight > 0).map((t) => h("li", { class: t.action },
+      h("span", { class: "act" }, idle(t) ? "Skip" : { buy: "Buy", sell: "Sell", keep: "Keep" }[t.action]),
+      h("span", { class: "amt" }, idle(t) ? "" : fmt.money(t.action === "keep" ? t.now_value : t.amount)),
+      h("span", { class: "what" }, `${idle(t) ? "" : t.action === "keep" ? "in " : "of "}${HOLDING[t.ticker] || t.ticker}`, h("small", null, target(t), t.action === "keep" ? why(t) : ""))))) : null,
+    known ? h("p", { class: "today-foot" }, p.state === "closed"
+      ? `${trades.length ? "The paper orders above aren’t booked yet. They are" : "The day is"} booked below after midnight UTC, if the fund and both coins have a closing price for ${day}. ${next}`
+      : `Times are Frankfurt time${early ? `.${early}` : `; ${at} is when Xetra closes.`} Amounts use the crypto price of ${fmt.day(p.priced.crypto)} and the fund price of ${fmt.day(p.priced.fund)}, so yours will differ by a little. The paper account books the real closing prices after midnight UTC.`) : null);
+}
+
+function renderMixedDetail(d, el, head) {
+  const s = d.series || {}, dates = s.dates || [], p = d.plan;
+  const last = dates.length - 1;
+  const parts = [h("section", { class: "sheet-section" }, head, h("div", { class: "margin-note" }, ...verdictNote(p.verdict))), todaySection(p)];
+  const eqHost = h("div");
+  const late = (p.unbooked || [])[0];
+  const waiting = late ? `${berlinDay(`${late.day}T12:00:00Z`)} isn’t booked yet: ${missingPrices(late)} for that day ${late.missing.length > 1 ? "haven’t" : "hasn’t"} arrived.` : "";
+  if (last < 0) {
+    parts.push(section("This account against the fund alone", null,
+      h("p", { class: "muted" }, waiting ? `Both start with ${fmt.money(d.capital)} at the first Xetra close that has every price. ${waiting}`
+        : `Both start with ${fmt.money(d.capital)} at the Xetra close on ${fmt.day(d.first_trade_date)}. Their values appear here after midnight UTC that day.`)));
+  } else {
+    const line = (name, v) => ({ name, start: d.capital, v, chg: v / d.capital - 1 });
+    const mine = s.equity[last], fund = s.benchmark[last], gap = mine - fund;
+    parts.push(section("This account against the fund alone",
+      `At the close on ${fmt.day(dates[last])}, ${Math.abs(gap) < 0.005 ? "both are worth the same" : `this account is worth ${fmt.money(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than the fund alone`}.`,
+      waiting ? h("p", { class: "hint", style: { margin: "0 0 .8rem", maxWidth: "70ch" } }, waiting) : null,
+      h("div", { class: "both-values" }, table([
+        { key: "name", label: "Account" },
+        { key: "start", label: "Started with", align: "r", fmt: (v) => fmt.money(v), hideSm: true },
+        { key: "v", label: "Worth now", align: "r", fmt: (v) => h("b", null, fmt.money(v)) },
+        { key: "chg", label: "Since start", align: "r", fmt: (v) => fmt.pct(v, 2, { signed: true }) },
+      ], [line("Crypto plus the S&P 500 fund", mine), line("S&P 500 fund alone", fund)])),
+      dates.length < 60 ? h("p", { class: "hint", style: { marginTop: ".8rem", maxWidth: "70ch" } }, `${dates.length} trading day${dates.length === 1 ? " is" : "s are"} far too few to judge the strategy. Give it a year.`) : null,
+      last > 0 ? h("div", { style: { marginTop: "1.25rem" } }, legend([{ name: "This account", color: "var(--blue)" }, { name: "S&P 500 fund alone", color: "var(--bench)" }]), eqHost,
+        ...tableToggle(() => table([
+          { key: "date", label: "Date", fmt: (v) => fmt.day(v) },
+          { key: "eq", label: "This account", align: "r", fmt: (v) => fmt.money(v) },
+          { key: "bm", label: "Fund alone", align: "r", fmt: (v) => fmt.money(v) },
+        ], dates.map((dt, i) => ({ date: dt, eq: s.equity[i], bm: s.benchmark[i] })).reverse(), { caption: "Daily closing value, newest first", scroll: true }))) : null));
+    parts.push(positionsSection(d.positions || [], "Holdings now", `At the closing prices of ${fmt.day(dates[last])}.`));
+    parts.push(costSection(d.costs || {}, d.capital, {}, {}, { compact: true }));
+    parts.push(tradesSection(d.trades || [], "Trades", "Every fill in this session with its costs."));
+  }
+  el.replaceChildren(h("div", { class: "sheet" }, ...parts));
+  if (last > 0) state.paper.charts.push(lineChart(eqHost, {
+    x: dates.map(parseDay), kind: "date", height: 260, endLabels: true, yFormat: (v) => fmt.money(v), tickFormat: fmt.moneyCompact,
+    refLines: [{ y: d.capital, label: `Start ${fmt.moneyCompact(d.capital)}` }],
+    ariaLabel: `${d.name}: account value since the start against the S&P 500 fund alone.`,
+    series: [
+      { name: "Fund alone", values: s.benchmark, color: "var(--bench)", width: 1.5 },
+      { name: "This account", values: s.equity, color: "var(--blue)", width: 2 },
+    ],
+  }));
 }
 
 function confirmDelete(d) {

@@ -83,9 +83,14 @@ impl Journal {
         let mut out = Vec::new();
         for row in rows {
             let (id, name, capital, broker, config, created, first_signal, status) = row?;
+            // A config that can't be read must not turn into the default (US) session: that could
+            // be sent to a broker. Status "error" stops the runner and the broker gate.
+            let (config, status) = match serde_json::from_str(&config) {
+                Ok(c) => (c, status),
+                Err(_) => (BacktestRequest::default(), "error".to_string()),
+            };
             out.push(Session {
-                id, name, capital, broker,
-                config: serde_json::from_str(&config).unwrap_or_default(),
+                id, name, capital, broker, config,
                 created: DateTime::parse_from_rfc3339(&created).map(|d| d.with_timezone(&Utc)).unwrap_or_else(|_| Utc::now()),
                 first_signal: first_signal.parse().unwrap_or_else(|_| Utc::now().date_naive()),
                 status,
@@ -210,6 +215,9 @@ mod tests {
         assert_eq!(j.recent_messages(5).unwrap()[0].text, "hello");
         j.set("k", "v").unwrap();
         assert_eq!(j.get("k").unwrap().as_deref(), Some("v"));
+        // settings this version can't read: kept, but marked and never treated as a US session
+        j.conn.execute("UPDATE sessions SET config='{\"market\":\"moon\"}'", []).unwrap();
+        assert_eq!(j.session("a1").unwrap().unwrap().status, "error");
         assert!(j.delete_session("a1").unwrap());
         assert!(j.targets("a1").unwrap().is_empty());
     }

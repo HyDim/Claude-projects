@@ -5,6 +5,12 @@
 //! | `us`     | US stocks and ETFs (Yahoo)                | NYSE sessions (SPY's bars)  | 252 | USD | SPY       |
 //! | `eu`     | Xetra-listed UCITS ETFs in EUR (Yahoo)    | Xetra sessions (SXR8.DE)    | 252 | EUR | SXR8.DE   |
 //! | `crypto` | BTC-EUR, ETH-EUR spot (Coinbase Exchange) | every UTC day (BTC-EUR)     | 365 | EUR | BTC-EUR   |
+//! | `mixed`  | SXR8.DE plus BTC-EUR and ETH-EUR          | Xetra sessions (SXR8.DE)    | 254 | EUR | SXR8.DE   |
+//!
+//! `mixed` is one euro account holding crypto and the S&P 500 fund (research/16). It has no
+//! files of its own: it reads the EU and crypto ones, and it is **paper only** (see
+//! [`Market::paper_only`]). It annualises with 254, the sessions SXR8 actually had per calendar
+//! year from 2018 to 2026 (254.1), because research/16 measures years on the calendar.
 //!
 //! Periods per year: US and EU both use 252. Xetra has 250-256 sessions a year (it closes on
 //! fewer holidays than NYSE), but 252 keeps EU numbers comparable with research/05 and 06,
@@ -28,6 +34,7 @@ pub enum Market {
     Us,
     Eu,
     Crypto,
+    Mixed,
 }
 
 /// A tradable instrument of a non-US market (the US universe lives in `data::universe`).
@@ -65,17 +72,23 @@ const CRYPTO_INSTRUMENTS: &[Instrument] = &[
     Instrument { ticker: "ETH-EUR", name: "Ether / euro (Coinbase Exchange)", currency: "EUR", since: (2017, 1, 1) },
 ];
 
+const MIXED_INSTRUMENTS: &[Instrument] = &[EU_INSTRUMENTS[0], CRYPTO_INSTRUMENTS[0], CRYPTO_INSTRUMENTS[1]];
+
 impl Market {
-    pub const ALL: [Market; 3] = [Market::Us, Market::Eu, Market::Crypto];
+    pub const ALL: [Market; 4] = [Market::Us, Market::Eu, Market::Crypto, Market::Mixed];
+
+    /// Sessions of this market may never be sent to a broker, whatever flags are given.
+    pub fn paper_only(self) -> bool { self == Market::Mixed }
 
     pub fn id(self) -> &'static str {
-        match self { Market::Us => "us", Market::Eu => "eu", Market::Crypto => "crypto" }
+        match self { Market::Us => "us", Market::Eu => "eu", Market::Crypto => "crypto", Market::Mixed => "mixed" }
     }
     pub fn name(self) -> &'static str {
         match self {
             Market::Us => "US stocks and ETFs (USD)",
             Market::Eu => "Xetra UCITS ETFs (EUR)",
             Market::Crypto => "Crypto spot, BTC and ETH (EUR)",
+            Market::Mixed => "Crypto plus the S&P 500 fund, paper only (EUR)",
         }
     }
     pub fn parse(s: &str) -> Option<Market> {
@@ -83,42 +96,44 @@ impl Market {
             "us" | "usa" | "nyse" => Some(Market::Us),
             "eu" | "xetra" | "europe" => Some(Market::Eu),
             "crypto" | "btc" => Some(Market::Crypto),
+            "mixed" => Some(Market::Mixed),
             _ => None,
         }
     }
-    /// Directory holding this market's `prices/` (and `signals/` for EU).
+    /// Directory holding this market's `prices/` (and `signals/` for EU). `mixed` has none: its
+    /// panel is put together from the EU and crypto files.
     pub fn dir(self, root: &Path) -> PathBuf {
-        match self { Market::Us => root.to_path_buf(), Market::Eu => root.join("eu"), Market::Crypto => root.join("crypto") }
+        match self { Market::Us => root.to_path_buf(), Market::Eu => root.join("eu"), Market::Crypto => root.join("crypto"), Market::Mixed => root.join("mixed") }
     }
     /// The instrument whose bars define the trading calendar.
     pub fn calendar_ticker(self) -> &'static str {
-        match self { Market::Us => "SPY", Market::Eu => "SXR8.DE", Market::Crypto => "BTC-EUR" }
+        match self { Market::Us => "SPY", Market::Eu | Market::Mixed => "SXR8.DE", Market::Crypto => "BTC-EUR" }
     }
     /// Bars per year used for every annualisation (see the module notes for EU).
     pub fn periods_per_year(self) -> f64 {
-        match self { Market::Us | Market::Eu => 252.0, Market::Crypto => 365.0 }
+        match self { Market::Us | Market::Eu => 252.0, Market::Crypto => 365.0, Market::Mixed => 254.0 }
     }
     pub fn currency(self) -> &'static str {
-        match self { Market::Us => "USD", Market::Eu | Market::Crypto => "EUR" }
+        match self { Market::Us => "USD", _ => "EUR" }
     }
     /// Currency symbol for labels.
     pub fn currency_symbol(self) -> &'static str {
-        match self { Market::Us => "$", Market::Eu | Market::Crypto => "€" }
+        match self { Market::Us => "$", _ => "€" }
     }
     pub fn benchmark(self) -> &'static str {
-        match self { Market::Us => "SPY", Market::Eu => "SXR8.DE", Market::Crypto => "BTC-EUR" }
+        match self { Market::Us => "SPY", Market::Eu | Market::Mixed => "SXR8.DE", Market::Crypto => "BTC-EUR" }
     }
     /// Cost preset used when a request doesn't name one.
     pub fn default_cost_preset(self) -> &'static str {
-        match self { Market::Us => "alpaca", Market::Eu => "ibkr_eu", Market::Crypto => "bitvavo" }
+        match self { Market::Us => "alpaca", Market::Eu => "ibkr_eu", Market::Crypto => "bitvavo", Market::Mixed => "etp_xetra" }
     }
     /// Panel column treated as cash for the exposure statistic.
     pub fn cash_proxy(self) -> Option<&'static str> {
-        match self { Market::Us => Some(crate::data::universe::CASH_PROXY), Market::Eu => Some("XEON.DE"), Market::Crypto => None }
+        match self { Market::Us => Some(crate::data::universe::CASH_PROXY), Market::Eu => Some("XEON.DE"), Market::Crypto | Market::Mixed => None }
     }
     /// Tradable instruments of EU/crypto (empty for the US, whose universe is in `data::universe`).
     pub fn instruments(self) -> &'static [Instrument] {
-        match self { Market::Us => &[], Market::Eu => EU_INSTRUMENTS, Market::Crypto => CRYPTO_INSTRUMENTS }
+        match self { Market::Us => &[], Market::Eu => EU_INSTRUMENTS, Market::Crypto => CRYPTO_INSTRUMENTS, Market::Mixed => MIXED_INSTRUMENTS }
     }
     /// Non-traded signal series stored in `<dir>/signals/`.
     pub fn signal_series(self) -> &'static [Instrument] {
@@ -142,7 +157,7 @@ impl std::fmt::Display for Market {
 impl std::str::FromStr for Market {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Market::parse(s).ok_or_else(|| format!("unknown market '{s}' (use us, eu or crypto)"))
+        Market::parse(s).ok_or_else(|| format!("unknown market '{s}' (use us, eu, crypto or mixed)"))
     }
 }
 

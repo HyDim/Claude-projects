@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 use qbot_core::costs;
 use qbot_core::market::Market;
 use qbot_core::strategies::portfolio::{all_sleeves, OVERLAYS};
-use qbot_core::strategies::{pie, registry};
+use qbot_core::strategies::{crypto_over_fund, pie, registry};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -137,6 +137,11 @@ fn markets_meta(live: &crate::live::Live) -> Vec<Value> {
             "strategies": registry::for_market(m).iter().map(|s| {
                 let mut v = json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on});
                 if s.id == "pie" { v["default_broker"] = json!("trading212_usd"); }
+                if m == Market::Mixed {
+                    v["paper_only"] = json!(true);
+                    v["verdict"] = json!(crypto_over_fund::VERDICT);
+                    v["crypto_caps"] = json!(crypto_over_fund::CAPS);
+                }
                 v
             }).collect::<Vec<_>>(),
             "pie_presets": if m == Market::Us { pie::PRESETS.iter().map(|pr| json!({
@@ -312,14 +317,13 @@ async fn paper_list(State(st): State<AppState>) -> ApiResult {
     let live = st.live.clone();
     Ok(Json(blocking(move || {
         let sessions = live.journal().sessions()?;
-        let rows: Vec<Value> = sessions.iter().rev().map(|s| live.view(s, false).unwrap_or_else(|e| json!({
-            "id": s.id, "name": s.name, "capital": s.capital, "broker": s.broker, "status": "error", "error": format!("{e:#}"),
-        }))).collect();
+        let rows: Vec<Value> = sessions.iter().rev().map(|s| live.view_or_error(s, false)).collect();
         Ok(Value::Array(rows))
     }).await?))
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)] // a misplaced "market" must not start a US session
 struct NewSession {
     name: String,
     capital: f64,
@@ -327,7 +331,8 @@ struct NewSession {
     config: Option<BacktestRequest>,
 }
 
-async fn paper_create(State(st): State<AppState>, Json(body): Json<NewSession>) -> ApiResult {
+async fn paper_create(State(st): State<AppState>, Json(body): Json<Value>) -> ApiResult {
+    let body: NewSession = serde_json::from_value(body).map_err(bad)?;
     if let Some(c) = &body.config { check_fundamentals(&st, c)?; check_pie_data(&st, c)?; }
     let live = st.live.clone();
     let v = blocking(move || {
@@ -346,7 +351,7 @@ async fn paper_detail(State(st): State<AppState>, Path(id): Path<String>) -> Api
     let live = st.live.clone();
     let s = { let l = live.clone(); let id = id.clone(); blocking(move || l.journal().session(&id)).await? };
     let s = s.ok_or_else(|| not_found("paper session"))?;
-    Ok(Json(blocking(move || live.view(&s, true)).await?))
+    Ok(Json(blocking(move || Ok(live.view_or_error(&s, true))).await?))
 }
 
 async fn paper_delete(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult {
@@ -393,4 +398,46 @@ async fn lab_result(Path(spec): Path<String>) -> ApiResult {
     qbot_core::strategies::signals::parse(&spec).map_err(bad)?;
     let s = tokio::fs::read_to_string(crate::lab::file_for(&spec)).await.map_err(|_| not_found("lab result"))?;
     Ok(Json(serde_json::from_str(&s).map_err(internal)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::journal::Journal;
+    use crate::live::tests::{day, mixed_engine, mixed_live, mixed_session, sessions_until};
+
+    /// A market outside `config` would be dropped and start a US session: it is refused by name.
+    #[tokio::test]
+    async fn unknown_session_fields_are_refused() {
+        let us = mixed_live(mixed_engine(&sessions_until(day("2026-12-11")), day("2026-12-13"), day("2026-12-11")), Journal::in_memory().unwrap());
+        let st = AppState { live: Arc::new(us), jobs: Arc::new(Mutex::new(HashMap::new())) };
+        let body = json!({"name": "x", "market": "mixed", "capital": 300});
+        let e = paper_create(State(st.clone()), Json(body)).await.expect_err("refused");
+        assert_eq!(e.0, StatusCode::BAD_REQUEST);
+        assert!(e.1.contains("unknown field `market`"), "{}", e.1);
+        assert!(st.live.journal().sessions().unwrap().is_empty());
+        let body = json!({"name": "x", "capital": 300, "broker": "etp_xetra", "config": {"market": "mixed"}});
+        assert!(paper_create(State(st), Json(body)).await.is_ok());
+    }
+
+    /// A session whose saved settings can't be read still opens, with its name and the reason (so
+    /// the dashboard has a place for the delete button), and can be deleted.
+    #[tokio::test]
+    async fn an_unreadable_session_opens_and_can_be_deleted() {
+        let path = std::env::temp_dir().join(format!("qbot-unreadable-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let journal = Journal::open(&path).unwrap();
+        journal.insert_session(&mixed_session(day("2026-12-11"), 0.3)).unwrap();
+        rusqlite::Connection::open(&path).unwrap().execute("UPDATE sessions SET config = '{broken'", []).unwrap();
+        let live = Arc::new(mixed_live(mixed_engine(&sessions_until(day("2026-12-11")), day("2026-12-13"), day("2026-12-11")), journal));
+        let st = AppState { live, jobs: Arc::new(Mutex::new(HashMap::new())) };
+        let text = |r: ApiResult| match r { Ok(Json(v)) => v, Err(e) => panic!("{} {}", e.0, e.1) };
+        let detail = text(paper_detail(State(st.clone()), Path("m".into())).await);
+        assert_eq!((&detail["id"], &detail["name"], &detail["status"]), (&json!("m"), &json!("m"), &json!("error")));
+        assert!(detail["error"].as_str().unwrap().contains("can't be read"), "{detail}");
+        assert_eq!(text(paper_list(State(st.clone())).await)[0], detail);
+        assert_eq!(text(paper_delete(State(st.clone()), Path("m".into())).await), json!({"deleted": true}));
+        assert_eq!(text(paper_list(State(st)).await), json!([]));
+        for ext in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{}{ext}", path.display())); }
+    }
 }

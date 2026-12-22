@@ -145,6 +145,8 @@ pub fn run_market(m: Market, refresh: bool, etfs_only: bool) -> Result<()> {
         Market::Us => run(refresh, etfs_only),
         Market::Eu => eu(refresh, true).map(|_| ()),
         Market::Crypto => crypto_download(refresh, true).map(|_| ()),
+        // the mixed account reads the EU and crypto files
+        Market::Mixed => { eu(refresh, true)?; crypto_download(refresh, true).map(|_| ()) }
     }
 }
 
@@ -168,6 +170,7 @@ pub fn eu(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
             ok += 1;
             continue;
         }
+        let fetched = chrono::Utc::now(); // today's bar isn't final yet (`Panel::final_bars`)
         match yahoo::fetch_history(&cl, inst.ticker, ymd(inst.since)) {
             Ok(Some(mut bars)) => {
                 let log = if clean { yahoo::clean_bad_prints(&mut bars) } else { Default::default() };
@@ -184,7 +187,7 @@ pub fn eu(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
                             log.unexplained.len(), sample(&log.unexplained.iter().map(|(d, r)| format!("{d} x{r:.3}")).collect::<Vec<_>>()))
                     });
                 }
-                status.insert(inst.ticker, json!({"bars": bars.len(), "first": first, "last": last,
+                status.insert(inst.ticker, json!({"bars": bars.len(), "first": first, "last": last, "fetched": fetched.to_rfc3339(),
                     "dropped_bad_prints": log.dropped.iter().map(|d| d.to_string()).collect::<Vec<_>>(),
                     "trimmed_start": log.trimmed.map(|(n, d)| json!({"bars": n, "history_starts": d.to_string()})),
                     "splits_adjusted": log.splits.iter().map(|(d, r)| json!([d.to_string(), r])).collect::<Vec<_>>(),
@@ -268,8 +271,12 @@ pub fn crypto_download(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
     Ok((ok, failed))
 }
 
-/// True if market `m` has its calendar instrument's price file on disk.
+/// True if market `m` has its calendar instrument's price file on disk (mixed: all three).
 pub fn has_data(m: Market) -> bool {
+    if m == Market::Mixed {
+        let file = |of: Market, t: &str| of.dir(&data_dir()).join("prices").join(format!("{t}.csv")).exists();
+        return file(Market::Eu, m.calendar_ticker()) && Market::Crypto.instruments().iter().all(|i| file(Market::Crypto, i.ticker));
+    }
     m.dir(&data_dir()).join("prices").join(format!("{}.csv", m.calendar_ticker())).exists()
 }
 
@@ -281,7 +288,24 @@ pub fn refresh_market(m: Market) -> Result<(usize, usize)> {
         Market::Us => refresh_us(),
         Market::Eu => eu(true, false),
         Market::Crypto => crypto_download(false, false),
+        Market::Mixed => {
+            // each half on its own: one failing source must not hold back the other
+            either(eu(true, false), crypto_download(false, false))
+        }
     }
+}
+
+/// The sum of two downloads; an error only if neither got anything.
+fn either(a: Result<(usize, usize)>, b: Result<(usize, usize)>) -> Result<(usize, usize)> {
+    let (mut ok, mut failed) = (0, 0);
+    for r in [a, b] {
+        match r {
+            Ok((x, y)) => { ok += x; failed += y; }
+            Err(e) => { failed += 1; tracing::warn!("{e:#}"); }
+        }
+    }
+    if ok == 0 { return Err(anyhow!("neither the fund nor crypto prices could be downloaded")); }
+    Ok((ok, failed))
 }
 
 fn membership(dir: &Path) -> Result<universe::Membership> {
@@ -352,6 +376,12 @@ pub fn fundamentals(refresh: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn one_failed_source_does_not_hold_back_the_other() {
+        assert_eq!(either(Ok((9, 0)), Err(anyhow!("Coinbase is down"))).unwrap(), (9, 1));
+        assert_eq!(either(Err(anyhow!("Yahoo is down")), Ok((2, 0))).unwrap(), (2, 1));
+        assert!(either(Ok((0, 9)), Err(anyhow!("offline"))).is_err());
+    }
     #[test]
     fn ticker_lists_are_checked() {
         assert_eq!(parse_tickers(&["tsm, ASML  tsm"]).unwrap(), vec!["TSM", "ASML"]);

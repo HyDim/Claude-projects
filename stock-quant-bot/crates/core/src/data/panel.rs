@@ -14,7 +14,7 @@ use super::{rf, universe, yahoo};
 use crate::market::Market;
 use crate::mat::Mat;
 use anyhow::{anyhow, Result};
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
@@ -62,6 +62,10 @@ pub struct Panel {
     /// Point-in-time *stock* universe membership (ETFs are always false).
     pub eligible: Vec<Vec<bool>>, // [col][row]
     pub is_etf: Vec<bool>,
+    /// Per column, ascending: the dates with a real and final bar in the price file. Forward-filled
+    /// days and bars fetched before their day was over (UTC) aren't in it, although the price
+    /// columns above hold them.
+    pub final_bars: Vec<Vec<NaiveDate>>,
     /// Fraction of index members with price data, per date.
     pub coverage: Vec<f64>,
     /// The trading day after the last date, when the panel stops at a live "today" (set by the
@@ -78,6 +82,9 @@ pub struct Panel {
     pub foreign_ccy: Vec<bool>,
     /// Non-traded series from other exchanges, by ticker (EU: SPY, EURUSD=X).
     pub signals: Arc<BTreeMap<String, SignalSeries>>,
+    /// Another market's whole panel on its own calendar, for signals that must be computed there
+    /// (mixed: the 7-day crypto panel behind the Xetra-dated crypto columns).
+    pub linked: Option<Arc<Panel>>,
 }
 
 impl Panel {
@@ -119,10 +126,14 @@ impl Panel {
     /// with t < (session after row i): the US close of the same day, and of any US session that
     /// falls on a Xetra holiday before the next Xetra open. At the last row of a backtest (no
     /// known next session) it sees bars with t <= dates[i]. `None` before the series starts.
-    pub fn visible(&self, s: &SignalSeries, i: usize) -> Option<usize> {
+    pub fn visible(&self, s: &SignalSeries, i: usize) -> Option<usize> { self.visible_in(&s.dates, i) }
+
+    /// [`Self::visible`] for any sorted list of bar dates. It also holds for crypto: the bar
+    /// dated t closes at 00:00 UTC on t+1, before the Xetra session on t+1 opens.
+    pub fn visible_in(&self, dates: &[NaiveDate], i: usize) -> Option<usize> {
         let k = match self.session_after(i) {
-            Some(next) => s.dates.partition_point(|d| *d < next),
-            None => s.dates.partition_point(|d| *d <= self.dates[i]),
+            Some(next) => dates.partition_point(|d| *d < next),
+            None => dates.partition_point(|d| *d <= self.dates[i]),
         };
         k.checked_sub(1)
     }
@@ -138,6 +149,14 @@ impl Panel {
 struct Loaded {
     ticker: String,
     bars: Vec<yahoo::Bar>,
+    final_bars: Vec<NaiveDate>,
+}
+
+/// The UTC day on which `ticker`'s price file was fetched: as noted by the download, else the
+/// file's own time. A bar is final if its day was over by then.
+fn fetched_on(status: &serde_json::Value, ticker: &str, path: &Path) -> Option<NaiveDate> {
+    let noted = status[ticker]["fetched"].as_str().and_then(|s| s.parse::<DateTime<Utc>>().ok());
+    noted.or_else(|| Some(std::fs::metadata(path).ok()?.modified().ok()?.into())).map(|t| t.date_naive())
 }
 
 /// Build a panel for `tickers` on the calendar of `calendar_ticker`, between start and end.
@@ -149,10 +168,15 @@ pub fn load_panel(dir: &Path, tickers: &[String], start: Option<NaiveDate>, end:
     let dates: Vec<NaiveDate> = cal_bars.iter().map(|b| b.date)
         .filter(|d| start.is_none_or(|s| *d >= s) && end.is_none_or(|e| *d <= e)).collect();
     if dates.len() < 2 { return Err(anyhow!("no trading days in the requested range")); }
+    let status: serde_json::Value = std::fs::read_to_string(dir.join("download_status.json")).ok()
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let loaded: Vec<Loaded> = tickers.par_iter().filter_map(|t| {
-        let bars = yahoo::read_csv(&prices.join(format!("{t}.csv"))).ok()?;
+        let path = prices.join(format!("{t}.csv"));
+        let bars = yahoo::read_csv(&path).ok()?;
         if bars.is_empty() { return None; }
-        Some(Loaded { ticker: t.clone(), bars })
+        let fetched = fetched_on(&status, t, &path);
+        let final_bars = bars.iter().filter(|b| b.close.is_finite() && fetched.is_some_and(|f| b.date < f)).map(|b| b.date).collect();
+        Some(Loaded { ticker: t.clone(), bars, final_bars })
     }).collect();
     let n = loaded.len();
     let t = dates.len();
@@ -205,7 +229,7 @@ pub fn load_panel(dir: &Path, tickers: &[String], start: Option<NaiveDate>, end:
             if !vol.get(r, c).is_finite() { vol.set(r, c, 0.0); }
         }
     }
-    let tickers: Vec<String> = loaded.into_iter().map(|l| l.ticker).collect();
+    let (tickers, final_bars): (Vec<String>, Vec<_>) = loaded.into_iter().map(|l| (l.ticker, l.final_bars)).unzip();
     let index = tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect();
     let etfs: BTreeSet<String> = universe::all_etfs().into_iter().collect();
     let is_etf: Vec<bool> = tickers.iter().map(|s| etfs.contains(s)).collect();
@@ -214,8 +238,9 @@ pub fn load_panel(dir: &Path, tickers: &[String], start: Option<NaiveDate>, end:
         eligible: vec![vec![false; t]; n],
         coverage: vec![f64::NAN; t],
         foreign_ccy: vec![false; n],
+        final_bars,
         dates, tickers, index, open, close, tr, raw_open, raw_close, raw_div, split: split_m, volume: vol, rf, is_etf, next_session: None, fund: Default::default(),
-        market: Market::Us, periods_per_year: Market::Us.periods_per_year(), signals: Default::default(),
+        market: Market::Us, periods_per_year: Market::Us.periods_per_year(), signals: Default::default(), linked: None,
     })
 }
 
@@ -225,6 +250,7 @@ impl Panel {
     pub fn from_prices(market: Market, dates: Vec<NaiveDate>, tickers: Vec<String>, px: Mat) -> Panel {
         let (t, n) = (dates.len(), tickers.len());
         assert_eq!((px.rows, px.cols), (t, n), "price matrix must be dates x tickers");
+        let final_bars = (0..n).map(|c| (0..t).filter(|&r| px.get(r, c).is_finite()).map(|r| dates[r]).collect()).collect();
         let volume = px.map(|p| if p.is_finite() { 1e7 } else { f64::NAN });
         Panel {
             index: tickers.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect(),
@@ -233,7 +259,69 @@ impl Panel {
             eligible: vec![vec![false; t]; n], is_etf: vec![market == Market::Eu; n], coverage: vec![f64::NAN; t],
             foreign_ccy: tickers.iter().map(|s| market.quote_currency(s) != market.currency()).collect(),
             next_session: None, fund: Default::default(), market, periods_per_year: market.periods_per_year(),
-            signals: Default::default(), dates, tickers,
+            signals: Default::default(), linked: None, final_bars, dates, tickers,
+        }
+    }
+
+    /// Add every column of `other` and keep `other` as [`Self::linked`]. Only the days on which
+    /// every column has a final bar of that date stay (see [`Self::missing_on`]): nothing is
+    /// traded or valued at another day's price. `other` must have no splits or dividends (crypto).
+    pub fn link(mut self, other: Panel) -> Panel {
+        let rows: Vec<Option<usize>> = self.dates.iter().map(|d| other.date_index(*d)).collect();
+        for c in 0..other.n() {
+            for (mine, theirs) in [(&mut self.open, &other.open), (&mut self.close, &other.close), (&mut self.tr, &other.tr),
+                                   (&mut self.raw_open, &other.raw_open), (&mut self.raw_close, &other.raw_close),
+                                   (&mut self.raw_div, &other.raw_div), (&mut self.split, &other.split), (&mut self.volume, &other.volume)] {
+                mine.data.extend(rows.iter().map(|r| r.map_or(f64::NAN, |r| theirs.get(r, c))));
+                mine.cols += 1;
+            }
+            self.index.insert(other.tickers[c].clone(), self.tickers.len());
+            self.tickers.push(other.tickers[c].clone());
+            self.eligible.push(vec![false; self.dates.len()]);
+            self.is_etf.push(false);
+            self.foreign_ccy.push(other.foreign_ccy[c]);
+            self.final_bars.push(other.final_bars[c].clone());
+        }
+        self.linked = Some(Arc::new(other));
+        let keep: Vec<usize> = (0..self.t()).filter(|&i| self.missing_on(self.dates[i]).is_empty()).collect();
+        self.keep_rows(&keep)
+    }
+
+    /// The columns whose final price for `day` isn't there, although they had one before. This
+    /// reads [`Self::final_bars`] only, so it also answers for days without a row.
+    pub fn missing_on(&self, day: NaiveDate) -> Vec<usize> {
+        (0..self.n()).filter(|&c| {
+            let days = &self.final_bars[c];
+            days.first().is_none_or(|f| *f <= day) && days.binary_search(&day).is_err()
+        }).collect()
+    }
+
+    /// The panel with only the rows in `keep` (ascending). A split or dividend of a dropped day
+    /// moves to the next kept one, in that day's units.
+    fn keep_rows(self, keep: &[usize]) -> Panel {
+        let (mut split, mut raw_div) = (Mat::new(keep.len(), self.n(), 1.0), Mat::new(keep.len(), self.n(), 0.0));
+        for c in 0..self.n() {
+            let mut from = 0;
+            for (r, &i) in keep.iter().enumerate() {
+                let (mut s, mut d) = (1.0, 0.0);
+                for j in from..=i {
+                    let (sj, dj) = (self.split.get(j, c), self.raw_div.get(j, c));
+                    if sj > 0.0 { s *= sj; d /= sj; }
+                    if dj > 0.0 { d += dj; }
+                }
+                split.set(r, c, s);
+                raw_div.set(r, c, d);
+                from = i + 1;
+            }
+        }
+        let pick = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<_>>();
+        let mat = |m: &Mat| Mat { rows: keep.len(), cols: m.cols, data: (0..m.cols).flat_map(|c| pick(m.col(c))).collect() };
+        Panel {
+            dates: keep.iter().map(|&i| self.dates[i]).collect(),
+            open: mat(&self.open), close: mat(&self.close), tr: mat(&self.tr), raw_open: mat(&self.raw_open), raw_close: mat(&self.raw_close),
+            volume: mat(&self.volume), rf: pick(&self.rf), coverage: pick(&self.coverage), split, raw_div,
+            eligible: self.eligible.iter().map(|v| keep.iter().map(|&i| v[i]).collect()).collect(),
+            ..self
         }
     }
 }
@@ -243,9 +331,21 @@ impl Panel {
 /// US: [`load_full_panel`] (ETFs + point-in-time S&P 500). EU and crypto: the market's
 /// instruments that have a price file, on the calendar instrument's dates, with cash earning
 /// 0 (no rf file in their folders) and, for EU, the signal series from `eu/signals/` (SPY falls
-/// back to the US `prices/SPY.csv`).
+/// back to the US `prices/SPY.csv`). Mixed: SXR8 on the Xetra dates that have every final price,
+/// with the crypto panel linked (all of its bars, also past `end`: `Panel::visible_in` decides what
+/// each row can see).
 pub fn load_market_panel(root: &Path, market: Market, start: Option<NaiveDate>, end: Option<NaiveDate>) -> Result<Panel> {
     if market == Market::Us { return load_full_panel(root, start, end); }
+    if market == Market::Mixed {
+        let fund = market.calendar_ticker();
+        let mut p = load_panel(&Market::Eu.dir(root), &[fund.to_string()], start, end, fund)?;
+        p.market = market;
+        p.periods_per_year = market.periods_per_year();
+        p.is_etf = vec![true];
+        let p = p.link(load_market_panel(root, Market::Crypto, None, None)?);
+        if p.t() < 2 { return Err(anyhow!("no two days with a final price for {}", p.tickers.join(", "))); }
+        return Ok(p);
+    }
     let dir = market.dir(root);
     let avail = available(&dir);
     let names: Vec<String> = market.instruments().iter().map(|i| i.ticker.to_string()).filter(|t| avail.contains(t)).collect();
@@ -411,5 +511,94 @@ mod tests {
         assert_eq!(p.dates[me[2]], d(2024, 3, 31));
         assert_eq!(p.dates[me[2]].weekday(), Weekday::Sun);
         assert_eq!(p.session_after(me[2]), Some(d(2024, 4, 1)));
+    }
+
+    /// A data folder with the fund on weekdays and both coins on every day of December 2026 up to
+    /// `last`, all at 100 plus the day of the month. `edit` changes the bars before they are written.
+    fn mixed_root(last: u32, edit: impl Fn(&str, &mut Vec<yahoo::Bar>)) -> std::path::PathBuf {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!("qbot-panel-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+        for (dir, t) in [("eu", "SXR8.DE"), ("crypto", "BTC-EUR"), ("crypto", "ETH-EUR")] {
+            let mut bars: Vec<yahoo::Bar> = days(d(2026, 12, 1), d(2026, 12, last), |x| dir == "crypto" || weekday(x)).into_iter().map(|date| {
+                let px = 100.0 + chrono::Datelike::day(&date) as f64;
+                yahoo::Bar { date, open: px, high: px, low: px, close: px, adjclose: px, volume: 1e6, dividend: 0.0, split: 1.0, split_factor: 1.0 }
+            }).collect();
+            edit(t, &mut bars);
+            std::fs::create_dir_all(root.join(dir).join("prices")).unwrap();
+            yahoo::write_csv(&root.join(dir).join("prices").join(format!("{t}.csv")), &bars).unwrap();
+            fetched(&root, dir, t, "2026-12-31T09:00:00+00:00");
+        }
+        root
+    }
+    fn fetched(root: &Path, dir: &str, t: &str, at: &str) {
+        let path = root.join(dir).join("prices").join(format!("{t}.csv"));
+        let at: std::time::SystemTime = at.parse::<DateTime<Utc>>().unwrap().into();
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(at).unwrap();
+    }
+    fn mixed(root: &Path) -> Panel {
+        let p = load_market_panel(root, Market::Mixed, None, None).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        p
+    }
+
+    /// Ether has no bar on Tuesday 15 December. Within its own panel that day is forward-filled,
+    /// but the mixed account has no row for it, whether later bars exist or not.
+    #[test]
+    fn a_mixed_day_without_a_real_price_has_no_row() {
+        let hole = d(2026, 12, 15);
+        for last in [15, 17] {
+            let p = mixed(&mixed_root(last, |t, b| if t == "ETH-EUR" { b.retain(|x| x.date != hole) }));
+            assert_eq!(p.date_index(hole), None);
+            assert_eq!(p.missing_on(hole), vec![p.col("ETH-EUR").unwrap()]);
+            assert!(p.date_index(d(2026, 12, 14)).is_some() && p.missing_on(d(2026, 12, 14)).is_empty());
+            assert_eq!(p.dates.last(), Some(&if last == 15 { d(2026, 12, 14) } else { d(2026, 12, 17) }));
+        }
+    }
+
+    /// The case of 22 December 2026: SXR8's file was written at 12:41 UTC and has a bar of that
+    /// day, hours before Xetra's close. It counts once the file is fetched after the day.
+    #[test]
+    fn a_bar_fetched_during_its_day_is_not_final() {
+        let (fund, tue) = ("SXR8.DE", d(2026, 12, 22));
+        let load = |file_time: &str, noted: Option<&str>| {
+            let root = mixed_root(22, |_, _| {});
+            fetched(&root, "eu", fund, file_time);
+            if let Some(at) = noted { std::fs::write(root.join("eu/download_status.json"), format!(r#"{{"{fund}": {{"fetched": "{at}"}}}}"#)).unwrap(); }
+            mixed(&root)
+        };
+        let midday = load("2026-12-22T12:41:50+00:00", None);
+        assert_eq!((midday.dates.last(), midday.missing_on(tue)), (Some(&d(2026, 12, 21)), vec![0]));
+        assert_eq!(load("2026-12-23T00:05:00+00:00", None).dates.last(), Some(&tue));
+        // the noted time beats the file's, which a copy of the folder resets
+        assert_eq!(load("2026-12-23T00:05:00+00:00", Some("2026-12-22T12:41:50+00:00")).dates.last(), Some(&d(2026, 12, 21)));
+    }
+
+    /// A 2:1 split and a dividend on a day that has no row still reach the holder.
+    #[test]
+    fn a_dropped_day_passes_on_its_split_and_dividend() {
+        let hole = d(2026, 12, 15);
+        let p = mixed(&mixed_root(17, |t, b| if t == "ETH-EUR" { b.retain(|x| x.date != hole) } else if t == "SXR8.DE" {
+            for x in b.iter_mut() {
+                if x.date < hole { x.split_factor = 2.0; }
+                if x.date == hole { x.split = 2.0; x.dividend = 3.0; }
+            }
+        }));
+        let i = p.date_index(d(2026, 12, 16)).unwrap();
+        assert_eq!((p.split.get(i, 0), p.raw_div.get(i, 0)), (2.0, 3.0));
+        assert_eq!((p.split.get(i + 1, 0), p.raw_div.get(i + 1, 0)), (1.0, 0.0));
+    }
+
+    /// Only ether's last bar is late: a mixed backtest ends the day before instead of selling the
+    /// ether as delisted.
+    #[test]
+    fn a_mixed_backtest_ends_with_the_last_full_day() {
+        use crate::engine::{liquidity, run_backtest, BacktestConfig, Targets};
+        let p = mixed(&mixed_root(17, |t, b| if t == "ETH-EUR" { b.pop(); }));
+        let mut targets = Targets::new(3);
+        targets.set(0, vec![0.4, 0.3, 0.3]);
+        let r = run_backtest(&p, &liquidity(&p), &targets, &BacktestConfig::default(), 1, p.t() - 1, false);
+        assert_eq!(r.days.last().unwrap().date, d(2026, 12, 16));
+        assert!(r.positions.iter().any(|x| x.ticker == "ETH-EUR"));
+        assert!(r.trades.iter().all(|t| t.reason != "delisted"), "{:?}", r.trades);
     }
 }

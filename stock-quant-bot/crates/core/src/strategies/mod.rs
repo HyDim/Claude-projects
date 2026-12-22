@@ -9,6 +9,7 @@
 //! `registry.rs`; lookbacks count bars, so check `p.periods_per_year` (252 or 365).
 pub mod benchmarks;
 pub mod common;
+pub mod crypto_over_fund;
 pub mod crypto_trend;
 pub mod lowvol;
 pub mod lrs;
