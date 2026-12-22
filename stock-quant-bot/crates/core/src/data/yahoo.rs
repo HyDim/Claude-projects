@@ -30,9 +30,11 @@ pub struct Bar {
     pub split_factor: f64,
 }
 
+/// HTTP client for Yahoo. `QBOT_USER_AGENT` overrides the default User-Agent.
 pub fn client() -> reqwest::blocking::Client {
+    let ua = std::env::var("QBOT_USER_AGENT").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| UA.to_string());
     reqwest::blocking::Client::builder()
-        .user_agent(UA)
+        .user_agent(ua)
         .timeout(Duration::from_secs(30))
         .build()
         .expect("http client")

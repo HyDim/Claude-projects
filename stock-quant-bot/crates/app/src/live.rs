@@ -759,6 +759,9 @@ mod tests {
         assert_eq!(p.periods_per_year, 365.0);
         let mut cfg = BacktestRequest::for_market(Market::Crypto);
         cfg.capital = 1_000.0;
+        // fixed 50/50 weights keep the expected targets simple (the crypto default is now the
+        // trend strategy, whose weights depend on the data)
+        cfg.strategy = Some("crypto_buy_hold_5050".into());
         let fi = p.first_on_or_after(NaiveDate::from_ymd_opt(2026, 9, 1).unwrap());
         let s = Session { id: "c".into(), name: "c".into(), capital: 1_000.0, broker: cfg.broker.clone(), config: cfg,
                           created: Utc::now(), first_signal: p.dates[fi], status: "active".into() };

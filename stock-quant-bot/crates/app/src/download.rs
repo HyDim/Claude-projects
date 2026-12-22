@@ -100,7 +100,12 @@ pub fn eu(refresh: bool, verbose: bool) -> Result<(usize, usize)> {
         }
     }
     if !status.is_empty() {
-        std::fs::write(dir.join("download_status.json"), serde_json::to_string_pretty(&status)?)?;
+        // keep the entries of files that were kept rather than re-downloaded
+        let path = dir.join("download_status.json");
+        let mut all: BTreeMap<String, serde_json::Value> = std::fs::read_to_string(&path).ok()
+            .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        for (k, v) in status { all.insert(k.to_string(), v); }
+        std::fs::write(path, serde_json::to_string_pretty(&all)?)?;
     }
     Ok((ok, failed))
 }
