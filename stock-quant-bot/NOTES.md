@@ -277,3 +277,11 @@ Open:
 - 70% SMH + 30% XLU: 22.5%, Sharpe 0.91, max DD −36% (qbot reproduces the quant's number). Wins on the researcher's P3 bar.
 - Presets added: `ai_infra_rules_2027` (M2 picks with data to 2026-12-21; INTC removed by the E3 profit screen, its weight to TSM) and `semis_utilities_etf`. Suggested use: 30% next to 70% S&P 500 fund.
 - Open: the researcher's T1–T7 (market-cap selection, bubble brake) weren't run. The E4 late-filing screen would exclude NVDA (NT 10-Q 2026-12-04, 10-Q filed 2026-12-09).
+
+## Bulgarian Stock Exchange (research/15), 2026-12-22
+
+- Verdict: nothing built. 10 pre-registered rules, all fail (23 trials with the post hoc ones). Holding Expat's SOFIX fund (BGX): 7.9% a year after costs from June 2017 vs 13.9% for SXR8, worst drop −48% vs −34%.
+- Closest: SOFIX above its 10-month average, else the S&P 500 fund. BGX version 21.1% vs 15.6% from April 2018, on five trades. Independent re-run by the coordinator with separate code and stricter costs and timing: 19.1% vs 15.6%, but behind until July 2026 (14.1% vs 15.8%).
+- Stock-level momentum, value and dividends are untested: the sites with prices disallow automated collection. Expat's daily series must not be committed (its terms).
+- Tax: the law exempts gains on regulated markets (checked in the text of ZDDFL on a private consolidated site); that this covers Xetra is a reading plus a secondary source.
+- Possible later study: Bulgarian tender offers, collected by hand. Only 2 to 3 a year.
