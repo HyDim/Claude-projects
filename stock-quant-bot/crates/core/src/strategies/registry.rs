@@ -56,6 +56,9 @@ pub struct StrategyDef {
     /// Pre-selected in the dashboard for its market.
     pub default_on: bool,
     pub hints: EngineHints,
+    /// Engine settings that depend on the request's params (applied after `hints`). Also the
+    /// params check: an error here is a bad request.
+    pub param_hints: Option<fn(&serde_json::Value) -> Result<EngineHints>>,
     pub build: fn(&Panel, &StrategyCtx) -> Result<Targets>,
 }
 
@@ -63,37 +66,43 @@ pub static STRATEGIES: &[StrategyDef] = &[
     StrategyDef {
         id: "spy_buy_hold", name: "SPY buy & hold", market: Market::Us, default_on: false,
         description: "Holds SPY; rebalanced monthly so contributions are invested. The US benchmark as a stand-alone strategy.",
-        hints: EngineHints::NONE,
+        hints: EngineHints::NONE, param_hints: None,
         build: |p, _| hold_fixed(p, &[("SPY", 1.0)]),
+    },
+    StrategyDef {
+        id: "pie", name: "Your own pie (fixed weights)", market: Market::Us, default_on: false,
+        description: "A fixed-weight basket you choose, like a Trading 212 pie. It holds exactly what you pick: no stock filter, no overlays. Beware hindsight: a pie of today's winners always looks good in the past.",
+        hints: EngineHints::NONE, param_hints: Some(super::pie::hints),
+        build: super::pie::build,
     },
     StrategyDef {
         id: "eu_buy_hold", name: "S&P 500 buy & hold (SXR8, EUR)", market: Market::Eu, default_on: true,
         description: "Holds the iShares Core S&P 500 UCITS ETF (SXR8) on Xetra in euros; monthly top-up of any cash. research/06 Spec A: the bar every EU strategy must beat.",
-        hints: EngineHints::NONE,
+        hints: EngineHints::NONE, param_hints: None,
         build: |p, _| hold_fixed(p, &[("SXR8.DE", 1.0)]),
     },
     StrategyDef {
         id: "lrs2x", name: "Trend-gated 2x S&P 500 (LRS)", market: Market::Eu, default_on: false,
         description: "research/05 §8: when SPY's US close has been above 1.01x its 200-day average for 2 closes, hold the Xtrackers S&P 500 2x daily fund (DBPG, fallback XS2L.MI); after 2 closes below 0.99x, hold the EUR overnight-rate fund (XEON). Starts risk-off. Uses only US closes known before the next Xetra open. Usable from EUR 100 on a zero-commission broker (trading212_eur: still ahead of eu_buy_hold after costs). Paper-trade first: with next-open fills it made 15.8%/yr vs SXR8's 15.3% (2011-06..2026-12), short of the research's 17.9%, which assumed close fills.",
-        hints: super::lrs::HINTS,
+        hints: super::lrs::HINTS, param_hints: None,
         build: super::lrs::build,
     },
     StrategyDef {
         id: "crypto_trend_v1", name: "BTC/ETH trend ensemble, vol-capped", market: Market::Crypto, default_on: true,
         description: "research/07 §8 (pre-registered): BTC and ETH half each, scaled by ten trend votes (7 to 365 days, 50/200-day averages) and cut back when 20-day EWMA volatility exceeds 50%/yr; the rest in euros. Daily 00:00 UTC bars, 5% no-trade band, EUR 5 minimum order, all-taker fills.",
-        hints: super::crypto_trend::HINTS,
+        hints: super::crypto_trend::HINTS, param_hints: None,
         build: super::crypto_trend::build,
     },
     StrategyDef {
         id: "crypto_buy_hold_5050", name: "BTC/ETH 50/50 buy & hold", market: Market::Crypto, default_on: false,
         description: "Half bitcoin, half ether in euros, rebalanced to 50/50 at each month end. Starts once both have prices (ETH-EUR from 2017).",
-        hints: EngineHints::NONE,
+        hints: EngineHints::NONE, param_hints: None,
         build: |p, _| hold_fixed(p, &[("BTC-EUR", 0.5), ("ETH-EUR", 0.5)]),
     },
     StrategyDef {
         id: "crypto_buy_hold_btc", name: "BTC buy & hold", market: Market::Crypto, default_on: false,
         description: "Holds bitcoin in euros. The crypto benchmark.",
-        hints: EngineHints::NONE,
+        hints: EngineHints::NONE, param_hints: None,
         build: |p, _| hold_fixed(p, &[("BTC-EUR", 1.0)]),
     },
 ];

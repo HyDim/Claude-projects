@@ -5,6 +5,11 @@
 //!         returns monthly bars for these), run through the bad-print/split filter
 //!         (`yahoo::clean_bad_prints`), into `data/eu/prices/`; SPY's US history and EURUSD=X
 //!         into `data/eu/signals/` (the leverage rule's signal is SPY's US close).
+//! tickers: `qbot download --tickers TSM,ASML` (and `POST /api/download-tickers`): any US-listed
+//!         stock or ETF a pie needs, from the same Yahoo chart API into `data/prices/` in the
+//!         same file format, run through the same bad-print filter as the EU files. Names are
+//!         checked strictly first (`pie::valid_ticker`, at most [`MAX_TICKERS`] per request) and
+//!         remembered in `data/user_tickers.json` so the live refresh keeps filtering them.
 //! crypto: Coinbase Exchange EUR daily candles into `data/crypto/prices/`, cross-checked against
 //!         Binance's public data mirror (warns when closes differ by more than 2%).
 use anyhow::{anyhow, Result};
@@ -41,6 +46,97 @@ pub fn run(refresh: bool, etfs_only: bool) -> Result<()> {
         "ok": status.len() - missing.len(), "missing": missing,
     }))?)?;
     println!("Done: {} ok, {} missing (mostly delisted companies Yahoo no longer serves).", status.len() - missing.len(), missing.len());
+    Ok(())
+}
+
+/// Most tickers fetched in one request.
+pub const MAX_TICKERS: usize = 40;
+
+/// Check a list of tickers (comma/space separated or given one by one): each must pass
+/// `pie::valid_ticker`; duplicates are dropped; at most [`MAX_TICKERS`].
+pub fn parse_tickers<S: AsRef<str>>(items: &[S]) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in items {
+        for part in raw.as_ref().split(|c: char| c == ',' || c.is_whitespace()).filter(|x| !x.is_empty()) {
+            let t = qbot_core::strategies::pie::valid_ticker(part)?;
+            if !out.contains(&t) { out.push(t); }
+        }
+    }
+    if out.is_empty() { return Err(anyhow!("give at least one ticker")); }
+    if out.len() > MAX_TICKERS { return Err(anyhow!("at most {MAX_TICKERS} tickers per request ({} given)", out.len())); }
+    Ok(out)
+}
+
+fn user_tickers_path(dir: &Path) -> std::path::PathBuf { dir.join("user_tickers.json") }
+
+/// Tickers fetched on request (`--tickers` / the dashboard), kept so refreshes filter them too.
+pub fn user_tickers(dir: &Path) -> BTreeSet<String> {
+    std::fs::read_to_string(user_tickers_path(dir)).ok()
+        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+        .map(|v| v.into_iter().filter(|t| qbot_core::strategies::pie::valid_ticker(t).is_ok()).collect())
+        .unwrap_or_default()
+}
+
+/// Fetch `tickers` (already checked by [`parse_tickers`]) into `data/prices/`, replacing any
+/// existing file. Returns one status object per ticker:
+/// `{ticker, ok, bars?, first?, last?, cleaned?, error?}`.
+pub fn tickers(list: &[String]) -> Result<Vec<serde_json::Value>> {
+    let dir = data_dir();
+    let prices = dir.join("prices");
+    std::fs::create_dir_all(&prices)?;
+    let cl = yahoo::client();
+    let start = NaiveDate::from_ymd_opt(1999, 1, 1).unwrap();
+    let mut out = Vec::new();
+    let mut fetched = Vec::new();
+    for t in list {
+        let res = yahoo::fetch_history(&cl, t, start);
+        out.push(match res {
+            Ok(Some(mut bars)) => {
+                let log = yahoo::clean_bad_prints(&mut bars);
+                if bars.len() < 20 {
+                    json!({"ticker": t, "ok": false, "error": "too little price history on Yahoo"})
+                } else {
+                    yahoo::write_csv(&prices.join(format!("{t}.csv")), &bars)?;
+                    fetched.push(t.clone());
+                    json!({"ticker": t, "ok": true, "bars": bars.len(), "first": bars[0].date.to_string(), "last": bars[bars.len() - 1].date.to_string(),
+                           "cleaned": {"dropped_bad_prints": log.dropped.len(), "splits_adjusted": log.splits.len(),
+                                       "trimmed_start": log.trimmed.map(|(n, _)| n), "unexplained_jumps": log.unexplained.len()}})
+                }
+            }
+            Ok(None) => json!({"ticker": t, "ok": false, "error": "Yahoo has no such symbol"}),
+            Err(e) => json!({"ticker": t, "ok": false, "error": format!("download failed: {e:#}")}),
+        });
+    }
+    if !fetched.is_empty() {
+        let mut all = user_tickers(&dir);
+        all.extend(fetched);
+        let path = user_tickers_path(&dir);
+        let tmp = path.with_extension("json.part");
+        std::fs::write(&tmp, serde_json::to_string_pretty(&all.into_iter().collect::<Vec<_>>())?)?;
+        std::fs::rename(&tmp, &path)?;
+    }
+    Ok(out)
+}
+
+/// `qbot download --tickers A,B,C`.
+pub fn run_tickers(arg: &str) -> Result<()> {
+    let list = parse_tickers(&[arg])?;
+    println!("Prices for {} from Yahoo...", list.join(", "));
+    let res = tickers(&list)?;
+    let mut failed = 0;
+    for r in &res {
+        let t = r["ticker"].as_str().unwrap_or("");
+        if r["ok"].as_bool() == Some(true) {
+            let c = &r["cleaned"];
+            let dropped = c["dropped_bad_prints"].as_u64().unwrap_or(0);
+            println!("  {t:<8} {} bars {}..{}{}", r["bars"], r["first"].as_str().unwrap_or(""), r["last"].as_str().unwrap_or(""),
+                     if dropped > 0 { format!(" ({dropped} bad prints dropped)") } else { String::new() });
+        } else {
+            failed += 1;
+            println!("  {t:<8} {}", r["error"].as_str().unwrap_or("failed"));
+        }
+    }
+    if failed == res.len() { return Err(anyhow!("none of the tickers could be downloaded")); }
     Ok(())
 }
 
@@ -214,6 +310,13 @@ pub fn refresh_us() -> Result<(usize, usize)> {
     let tickers: Vec<String> = tickers.into_iter().collect();
     let status = yahoo::download_many(&tickers, &dir.join("prices"), NaiveDate::from_ymd_opt(1999, 1, 1).unwrap(), true);
     let ok = status.iter().filter(|(_, n)| *n > 0).count();
+    // tickers fetched for pies get the same bad-print filter they had when first fetched
+    for t in user_tickers(&dir) {
+        let path = dir.join("prices").join(format!("{t}.csv"));
+        if let Ok(mut bars) = yahoo::read_csv(&path) {
+            if !yahoo::clean_bad_prints(&mut bars).is_clean() { yahoo::write_csv(&path, &bars)?; }
+        }
+    }
     // keep fundamentals current if the user downloaded them (files older than a week). A full
     // re-download takes many minutes, so it runs in the background instead of holding up the
     // runner; the next engine reload picks the new files up (each is written atomically).
@@ -245,4 +348,20 @@ pub fn fundamentals(refresh: bool) -> Result<()> {
     })?;
     println!("Done: {got} downloaded, {kept} already fresh, {missing} not at SEC (mostly companies that no longer file).");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ticker_lists_are_checked() {
+        assert_eq!(parse_tickers(&["tsm, ASML  tsm"]).unwrap(), vec!["TSM", "ASML"]);
+        assert_eq!(parse_tickers(&["BRK.B", "bf-b"]).unwrap(), vec!["BRK.B", "BF-B"]);
+        for bad in ["../x", "", " , ", "TOOLONGTICKER", "A/B", "..", "%2e%2e"] {
+            assert!(parse_tickers(&[bad]).is_err(), "{bad:?} should be refused");
+        }
+        let many: Vec<String> = (0..41).map(|k| format!("T{k}")).collect();
+        assert!(parse_tickers(&many).is_err(), "more than 40");
+        assert!(parse_tickers(&many[..40]).is_ok());
+    }
 }

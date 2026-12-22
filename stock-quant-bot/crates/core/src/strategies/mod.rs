@@ -13,6 +13,7 @@ pub mod crypto_trend;
 pub mod lowvol;
 pub mod lrs;
 pub mod momentum;
+pub mod pie;
 pub mod portfolio;
 pub mod registry;
 pub mod signals;

@@ -120,7 +120,9 @@ async function api(path, { method = "GET", body } = {}) {
   if (!res.ok) {
     let msg = data && (data.detail || data.error || data.message);
     if (Array.isArray(msg)) msg = msg.map((d) => (d.loc ? `${d.loc.slice(1).join(".")}: ${d.msg}` : d.msg || JSON.stringify(d))).join("; ");
-    throw new ApiError(msg ? String(msg) : `The server answered ${res.status} for ${path}.`, res.status);
+    const err = new ApiError(msg ? String(msg) : `The server answered ${res.status} for ${path}.`, res.status);
+    err.data = data;
+    throw err;
   }
   return data;
 }
@@ -425,6 +427,13 @@ function syncMarketControls(form, mk, strategy) {
   form.querySelectorAll(".cur").forEach((e) => { e.textContent = MK.sym; });
   form.querySelectorAll(".us-only").forEach((e) => { e.hidden = mk !== "us"; });
   form.querySelectorAll(".us-portfolio").forEach((e) => { e.hidden = !(mk === "us" && !strategy); });
+  form.querySelectorAll(".pie-only").forEach((e) => { e.hidden = !(mk === "us" && strategy === "pie"); });
+}
+/** A strategy's preferred broker preset (the pie defaults to Trading 212). */
+const strategyBroker = (mk, id) => marketInfo(mk)?.strategies?.find((s) => s.id === id)?.default_broker || null;
+function preferBroker(select, mk, id) {
+  const b = strategyBroker(mk, id);
+  if (b && [...select.options].some((o) => o.value === b)) select.value = b;
 }
 const pctIn = (v) => (isNum(v) ? +(v * 100).toFixed(2) : "");
 const pctOut = (s) => (s === "" || s == null ? 0 : +s / 100);
@@ -457,7 +466,7 @@ function fillBacktestForm(req) {
   const m = state.meta;
   const mk = req.market || "us";
   buildMarketSwitch($("#btMarket"), "btMarketPick", mk, switchBacktestMarket);
-  buildStrategyRadios($("#btStrategies"), mk, req.strategy, "btStrategyPick", syncBacktestMarket);
+  buildStrategyRadios($("#btStrategies"), mk, req.strategy, "btStrategyPick", () => { preferBroker($("#btBroker"), btMarket(), btStrategy()); syncBacktestMarket(); });
   useMarket(mk);
   const brokers = brokersFor(mk);
   $("#btBroker").replaceChildren(...brokers.map((b) => h("option", { value: b.id }, b.name)));
@@ -478,6 +487,7 @@ function fillBacktestForm(req) {
   $("#btFixed").value = req.monthly_fixed ?? 0;
   $("#btWithhold").value = pctIn(req.dividend_withholding ?? 0);
   $("#btLev").value = req.max_leverage ?? 1;
+  if (mk === "us") setPie(req.params?.holdings ? req.params : null);
   syncTaxFields();
   syncBacktestMarket();
 }
@@ -513,6 +523,8 @@ function readBacktestForm(mkOverride) {
   if (lev < 1) errs.push("Maximum leverage can’t be below 1.0 (1.0 means no borrowing).");
   const sleeves = readChecks($("#btSleeves"));
   if (usPortfolio && !Object.values(sleeves).some(Boolean)) errs.push("Turn on at least one strategy sleeve.");
+  const pie = mk === "us" && strategy === "pie" ? readPie() : null;
+  if (pie) errs.push(...pie.errs);
   const req = {
     market: mk, strategy,
     capital, start, end,
@@ -531,11 +543,195 @@ function readBacktestForm(mkOverride) {
     overlays: readChecks($("#btOverlays")),
     max_leverage: lev,
   };
+  if (pie) req.params = pie.params;
   if (!start) delete req.start; // the server takes no null start: leaving it out means "from the first data"
   return { req, errs };
 }
 
+// ============================================================ pie editor
+// Rows are kept in state.pie and edited in place, so typing never loses focus; weights are
+// percentages here and fractions on the wire.
+state.pie = { rows: [], rebalance: "drift" };
+const PIE_TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
+const piePresets = () => marketInfo("us")?.pie_presets || [];
+const round2 = (x) => Math.round(x * 100) / 100;
+const pieSum = () => state.pie.rows.reduce((a, r) => a + (isNum(+r.w) && r.w !== "" ? +r.w : 0), 0);
+const REBALANCE_HINTS = {
+  drift: "Like a Trading 212 pie you never rebalance: bought once, then the weights run. Monthly top-ups and dividends go to the holdings below their target.",
+  monthly: "Sold and bought back to the target weights at the end of every month.",
+  none: "Bought once and never touched. Top-ups and dividends stay as cash.",
+};
+
+function setPie(params) {
+  const presets = piePresets();
+  if (params?.holdings) {
+    state.pie.rows = Object.entries(params.holdings).map(([t, w]) => ({ t, w: round2(w * 100) }));
+    state.pie.rebalance = params.rebalance || "drift";
+    $("#piePreset").value = "";
+  } else if (!state.pie.rows.length && presets.length) {
+    applyPreset(presets[0].id, false);
+    return;
+  }
+  renderPie();
+}
+function applyPreset(id, announce = true) {
+  const pr = piePresets().find((p) => p.id === id);
+  if (!pr) return;
+  state.pie.rows = pr.weights_pct.map(([t, w]) => ({ t, w: round2(w) }));
+  // rounding can leave the rows 0.01 off 100; put the difference on the first row
+  const diff = round2(100 - pieSum());
+  if (diff && state.pie.rows.length) state.pie.rows[0].w = round2(state.pie.rows[0].w + diff);
+  state.pie.rebalance = pr.params?.rebalance || "drift";
+  $("#piePreset").value = id;
+  renderPie();
+  if (announce) toast(`Loaded “${pr.name}”.`);
+}
+function renderPie() {
+  const host = $("#pieRows");
+  host.replaceChildren(...state.pie.rows.map((r, i) => h("div", { class: "pie-row", "data-i": i },
+    h("input", { type: "text", value: r.t, maxlength: 10, autocapitalize: "characters", autocomplete: "off", spellcheck: "false",
+      "aria-label": `Ticker ${i + 1}`, "data-k": "t", placeholder: "NVDA" }),
+    h("span", { class: "pct-input" }, h("input", { type: "number", value: r.w, min: 0, max: 100, step: 0.01, inputmode: "decimal",
+      "aria-label": `Weight of ${r.t || `holding ${i + 1}`} in percent`, "data-k": "w" }), h("span", { "aria-hidden": "true" }, "%")),
+    h("button", { type: "button", class: "pie-remove", "aria-label": `Remove ${r.t || `holding ${i + 1}`}`, "data-remove": i }, "×"))));
+  for (const r of document.querySelectorAll('#btPieGroup input[name="pieRebalance"]')) r.checked = r.value === state.pie.rebalance;
+  $("#pieRebalanceHint").textContent = REBALANCE_HINTS[state.pie.rebalance] || "";
+  const pr = piePresets().find((p) => p.id === $("#piePreset").value);
+  $("#piePresetNote").textContent = pr?.note || "";
+  $("#piePresetNote").hidden = !pr;
+  renderPieTotal();
+  syncPaperPieNote();
+}
+function renderPieTotal() {
+  const sum = round2(pieSum());
+  const n = state.pie.rows.filter((r) => r.t.trim()).length;
+  const off = Math.abs(sum - 100) >= 0.005;
+  const status = !n ? "Add at least one holding." : !off ? "Adds up to 100%." : sum < 100 ? `${nf2.format(100 - sum)}% left to place.` : `${nf2.format(sum - 100)}% too much.`;
+  const el = $("#pieTotal");
+  el.classList.toggle("off", off || !n);
+  el.replaceChildren(
+    h("span", null, `Total, ${n} holding${n === 1 ? "" : "s"}`),
+    h("b", { class: "num" }, `${nf2.format(sum)}%`),
+    h("div", { class: "progress-track", role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(Math.min(sum, 100)), "aria-label": "Weights placed" },
+      h("div", { class: "progress-fill", style: { width: `${Math.max(0, Math.min(100, sum))}%` } })),
+    h("small", null, status));
+}
+function equalWeights() {
+  const rows = state.pie.rows.filter((r) => r.t.trim());
+  if (!rows.length) return;
+  const cents = Math.floor(10000 / rows.length);
+  let extra = 10000 - cents * rows.length;
+  state.pie.rows = rows.map((r) => ({ t: r.t, w: (cents + (extra-- > 0 ? 1 : 0)) / 100 }));
+  $("#piePreset").value = "";
+  renderPie();
+}
+/** "NVDA 20\nMSFT 15", "NVDA 20, MSFT 15", "NVDA: 20%", tabs from a spreadsheet; no weights = equal. */
+function parsePieList(text) {
+  const parts = text.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  if (!parts.length) throw new Error("Paste at least one ticker.");
+  if (parts.length > 50) throw new Error("A pie can hold at most 50 stocks.");
+  const rows = [];
+  for (const part of parts) {
+    const m = part.match(/^([A-Za-z0-9][A-Za-z0-9.\-]{0,9})(?:\s*[:=\s]\s*(\d+(?:\.\d+)?)\s*%?)?$/);
+    if (!m) throw new Error(`Couldn’t read “${part.slice(0, 30)}”. Write a ticker, then its weight.`);
+    const t = m[1].toUpperCase();
+    if (rows.some((r) => r.t === t)) throw new Error(`${t} is in the list twice.`);
+    rows.push({ t, w: m[2] == null ? null : +m[2] });
+  }
+  const given = rows.filter((r) => r.w != null).length;
+  if (given && given < rows.length) throw new Error("Give every ticker a weight, or none of them for equal weights.");
+  if (!given) return { rows, equal: true };
+  const sum = rows.reduce((a, r) => a + r.w, 0);
+  if (!(sum > 0)) throw new Error("The weights add up to zero.");
+  // fractions (0.2, 0.15) or any total: scale to 100%
+  return { rows: rows.map((r) => ({ t: r.t, w: round2((r.w / sum) * 100) })), equal: false };
+}
+function readPie() {
+  const errs = [];
+  const rows = state.pie.rows.filter((r) => r.t.trim() || (r.w !== "" && +r.w));
+  const holdings = {};
+  for (const r of rows) {
+    const t = r.t.trim().toUpperCase();
+    if (!PIE_TICKER.test(t)) { errs.push(t ? `“${t}” isn’t a ticker (letters, digits, dot or dash, up to 10).` : "One row has a weight but no ticker."); continue; }
+    if (t in holdings) { errs.push(`${t} is in the pie twice.`); continue; }
+    if (!(+r.w > 0)) { errs.push(`Give ${t} a weight above zero, or remove it.`); continue; }
+    holdings[t] = +r.w / 100;
+  }
+  if (!rows.length) errs.push("Add at least one holding to the pie.");
+  const sum = round2(pieSum());
+  if (rows.length && Math.abs(sum - 100) >= 0.005) errs.push(`The pie’s weights add up to ${nf2.format(sum)}%; they need to make 100%.`);
+  return { params: { holdings, rebalance: state.pie.rebalance }, errs: [...new Set(errs)] };
+}
+function syncPaperPieNote() {
+  const el = $("#pnPieNote");
+  if (!el) return;
+  const n = state.pie.rows.filter((r) => r.t.trim()).length;
+  el.textContent = n ? `Uses the pie from the Backtest tab: ${state.pie.rows.filter((r) => r.t.trim()).slice(0, 6).map((r) => r.t.toUpperCase()).join(", ")}${n > 6 ? ` and ${n - 6} more` : ""}, ${state.pie.rebalance === "drift" ? "left to drift" : state.pie.rebalance === "monthly" ? "rebalanced monthly" : "never rebalanced"}.`
+    : "Build the pie in the Backtest tab first; the session uses it.";
+}
+function initPieEditor() {
+  const presets = piePresets();
+  $("#piePreset").replaceChildren(h("option", { value: "" }, presets.length ? "Your own list" : "No examples available"),
+    ...presets.map((p) => h("option", { value: p.id }, p.name)));
+  $("#piePreset").addEventListener("change", (e) => { if (e.target.value) applyPreset(e.target.value); else renderPie(); });
+  $("#pieRows").addEventListener("input", (e) => {
+    const row = e.target.closest(".pie-row");
+    if (!row) return;
+    const r = state.pie.rows[+row.dataset.i];
+    if (e.target.dataset.k === "t") {
+      const caret = e.target.selectionStart;
+      e.target.value = e.target.value.toUpperCase();
+      e.target.setSelectionRange(caret, caret);
+      r.t = e.target.value;
+    } else r.w = e.target.value === "" ? "" : +e.target.value;
+    $("#piePreset").value = "";
+    $("#piePresetNote").hidden = true;
+    renderPieTotal();
+    syncPaperPieNote();
+  });
+  $("#pieRows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-remove]");
+    if (!b) return;
+    const i = +b.dataset.remove;
+    state.pie.rows.splice(i, 1);
+    $("#piePreset").value = "";
+    renderPie();
+    const next = $(`#pieRows .pie-row[data-i="${Math.min(i, state.pie.rows.length - 1)}"] input`);
+    (next || $("#pieAdd")).focus();
+  });
+  $("#pieAdd").addEventListener("click", () => {
+    if (state.pie.rows.length >= 50) { toast("A pie can hold at most 50 stocks."); return; }
+    state.pie.rows.push({ t: "", w: "" });
+    renderPie();
+    $(`#pieRows .pie-row[data-i="${state.pie.rows.length - 1}"] input`).focus();
+  });
+  $("#pieEqual").addEventListener("click", equalWeights);
+  $("#piePasteUse").addEventListener("click", () => {
+    const err = $("#piePasteError");
+    try {
+      const { rows, equal } = parsePieList($("#piePaste").value);
+      state.pie.rows = rows.map((r) => ({ t: r.t, w: r.w ?? "" }));
+      if (equal) equalWeights();
+      else {
+        const diff = round2(100 - pieSum());
+        if (diff) state.pie.rows[0].w = round2(state.pie.rows[0].w + diff);
+      }
+      $("#piePreset").value = "";
+      renderPie();
+      err.hidden = true;
+      toast(`Pie set to ${rows.length} holding${rows.length === 1 ? "" : "s"}.`);
+    } catch (ex) {
+      err.textContent = ex.message;
+      err.hidden = false;
+    }
+  });
+  for (const r of document.querySelectorAll('#btPieGroup input[name="pieRebalance"]')) {
+    r.addEventListener("change", () => { state.pie.rebalance = r.value; $("#pieRebalanceHint").textContent = REBALANCE_HINTS[r.value]; syncPaperPieNote(); });
+  }
+}
+
 function initBacktestForm() {
+  initPieEditor();
   syncBtPicks = buildPicks($("#btPicks"), $("#btCapital"), btMarket);
   let last = null;
   try { last = JSON.parse(localStorage.getItem("qbot-bt-request") || "null"); } catch { last = null; }
@@ -607,6 +803,19 @@ function renderBtState(kind, info = {}) {
       body: [info.stage ? `Now: ${info.stage}.` : "Replaying every trading day with share-level fills, fees and dividends. Long periods take a minute or two."],
       extra: progressBlock(info.progress, info.elapsed || 0, "Backtest progress"),
     }));
+  } else if (kind === "missing") {
+    const list = info.tickers || [];
+    const btn = h("button", { class: "btn primary", type: "button" }, "Fetch missing prices");
+    btn.addEventListener("click", () => fetchMissing(list, btn));
+    st.replaceChildren(stateBox({
+      title: "Some prices aren’t downloaded yet",
+      body: [`There is no price history on file for ${andList(list)}. Fetch ${list.length === 1 ? "it" : "them"} from Yahoo Finance (a few seconds each) and the backtest runs again.`,
+        "Check the spelling first: tickers are the US listing’s symbol, such as GOOG, BRK.B or TSM."],
+      extra: btn,
+    }));
+  } else if (kind === "fetching") {
+    st.replaceChildren(stateBox({ title: `Fetching ${andList(info.tickers || [])}`, body: ["Downloading the full daily history from Yahoo Finance, then reloading the price data."],
+      extra: progressBlock(null, info.elapsed || 0, "Download progress") }));
   } else if (kind === "error") {
     st.replaceChildren(stateBox({
       title: "The backtest didn’t finish", tone: "error",
@@ -614,6 +823,36 @@ function renderBtState(kind, info = {}) {
       extra: h("button", { class: "btn ghost", type: "button", onclick: runBacktest }, "Run backtest again"),
     }));
   } else st.replaceChildren();
+}
+
+const andList = (a) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+/** Tickers named by a missing-data refusal (the 400 body, or the job error's text). */
+function missingTickers(e) {
+  if (Array.isArray(e?.data?.missing_tickers)) return e.data.missing_tickers;
+  const m = String(e?.message || "").match(/missing price data for: ([A-Z0-9., \-]+?)\./);
+  return m ? m[1].split(",").map((x) => x.trim()).filter(Boolean) : null;
+}
+async function fetchMissing(tickers, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = "Fetching…"; }
+  const t0 = Date.now();
+  renderBtState("fetching", { tickers, elapsed: 0 });
+  const tick = setInterval(() => renderBtState("fetching", { tickers, elapsed: Date.now() - t0 }), 1000);
+  try {
+    const res = await api("/api/download-tickers", { method: "POST", body: { tickers } });
+    clearInterval(tick);
+    const failed = (res?.results || []).filter((r) => !r.ok);
+    if (failed.length) {
+      $("#btState").replaceChildren(stateBox({ title: `Couldn’t fetch ${andList(failed.map((f) => f.ticker))}`, tone: "error",
+        body: [...failed.map((f) => `${f.ticker}: ${f.error || "no data"}.`), "Correct the ticker or remove it from the pie, then run the backtest again."],
+        extra: h("button", { class: "btn ghost", type: "button", onclick: runBacktest }, "Run backtest again") }));
+      return;
+    }
+    toast(`Fetched ${andList(tickers)}.`);
+    await runBacktest();
+  } catch (e) {
+    clearInterval(tick);
+    renderBtState("error", { message: e.message });
+  }
 }
 
 async function runBacktest() {
@@ -638,7 +877,9 @@ async function runBacktest() {
     renderBtState("none");
     renderBacktest(result);
   } catch (e) {
-    renderBtState("error", { message: e.message });
+    const miss = req.strategy === "pie" ? missingTickers(e) : null;
+    if (miss?.length) renderBtState("missing", { tickers: miss });
+    else renderBtState("error", { message: e.message });
   } finally {
     state.bt.running = false;
     btn.disabled = false;
@@ -750,6 +991,8 @@ function renderBacktest(res) {
     v3 ? h("p", { class: "verdict sub" }, v3) : null,
     h("div", { class: "run-meta" }, ...metaBits.map((t) => h("span", null, t)))));
 
+  if (res.pie) sheet.appendChild(pieSection(res));
+
   // ---- 2. forest plot + strategy/SPY ledger
   sheet.appendChild(section("How sure can we be?",
     `Each row shows the backtest’s estimate, the range it could plausibly have been with different luck (bootstrap confidence interval), and ${MK.bench} over the same dates.`,
@@ -859,6 +1102,67 @@ function renderBacktest(res) {
   }));
   const forest = sheet.querySelector(".forest");
   if (forest) { forest.classList.add("animate"); setTimeout(() => forest.classList.remove("animate"), 1600); }
+}
+
+function pieSection(res) {
+  const pie = res.pie;
+  const conc = pie.concentration || {};
+  const full = pie.comparison?.full, since = pie.comparison?.since_2022;
+  const warnText = String(pie.hindsight_text || "").replace(/^Hindsight warning:\s*/, "").replace(/^./, (c) => c.toUpperCase());
+  const cmp = (block, caption) => {
+    if (!block) return null;
+    const rows = [
+      { name: "Your pie", ...block.pie, __cls: "pie-own" },
+      { name: "SPY", ...block.spy },
+      block.qqq ? { name: "QQQ", ...block.qqq } : null,
+    ].filter(Boolean);
+    return table([
+      { key: "name", label: "Held", fmt: (v, r) => (r.__cls ? h("b", null, v) : v) },
+      { key: "cagr", label: "Yearly return", align: "r", fmt: (v) => fmt.pct(v, 1) },
+      { key: "sharpe", label: "Sharpe", align: "r", fmt: (v) => fmt.num(v) },
+      { key: "max_drawdown", label: "Worst drop", align: "r", fmt: (v) => fmt.pct(maxDD(v), 1) },
+      { key: "worst_year", label: "Worst year", align: "r", fmt: (v) => fmt.pct(v, 1) },
+    ], rows, { caption, cls: "stat-ledger pie-compare", scroll: true });
+  };
+  const holdings = pie.holdings || [];
+  const late = holdings.filter((x) => x.listed_after_start);
+  const top1 = conc.top1 || {}, top3 = conc.top3 || {};
+  const concText = isNum(top1.share)
+    ? `${top1.tickers?.[0]} alone made ${fmt.pct(top1.share, 0)} of the money the holdings gained; the top three (${andList(top3.tickers || [])}) made ${fmt.pct(top3.share, 0)}.`
+    : "The holdings lost money in total, so there is no gain to split between them.";
+  const meter = (label, v) => h("div", null,
+    h("div", { class: "meter-label" }, h("span", null, label), h("b", { class: "num" }, fmt.pct(v, 0))),
+    h("div", { class: "progress-track", role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round((v || 0) * 100), "aria-label": label },
+      h("div", { class: "progress-fill", style: { width: `${Math.max(0, Math.min(1, v || 0)) * 100}%` } })));
+  const years = () => table([
+    { key: "year", label: "Year", fmt: (v, r) => (r.partial ? `${v} (part)` : String(v)) },
+    { key: "pie", label: "Your pie", align: "r", fmt: (v) => fmt.pct(v, 1) },
+    { key: "spy", label: "SPY", align: "r", fmt: (v) => fmt.pct(v, 1) },
+    { key: "qqq", label: "QQQ", align: "r", fmt: (v) => (v == null ? "n/a" : fmt.pct(v, 1)) },
+  ], [...(pie.annual || [])].reverse(), { caption: "Calendar-year returns after costs, newest first" });
+  return section("The pie, holding by holding",
+    `Each holding at its target weight and what it earned for the account. The pie sits next to SPY (the S&P 500) and QQQ (the Nasdaq-100), held over the same dates with the same deposits and costs.`,
+    h("div", { class: "pie-warning", role: "note" }, h("p", null, h("b", null, "Hindsight warning. "), warnText)),
+    h("div", { class: "ledger-pair" },
+      cmp(full, `Whole run, ${fmt.day(full?.start)} to ${fmt.day(full?.end)}`),
+      since ? cmp(since, `From ${fmt.day(since.start)}, through the 2022 fall`) : h("p", { class: "muted small" }, "The run starts in 2022 or later, so there is no separate from-2022 comparison.")),
+    h("div", { class: "pie-concentration" },
+      h("p", null, concText),
+      isNum(top1.share) ? h("div", { class: "meters" }, meter(`Top holding (${top1.tickers?.[0]})`, top1.share), meter("Top three holdings", top3.share)) : null),
+    table([
+      { key: "ticker", label: "Ticker", fmt: (v) => h("b", null, v) },
+      { key: "weight", label: "Target", align: "r", fmt: (v) => meterCell(v) },
+      { key: "final_weight", label: "At the end", align: "r", hideSm: true, fmt: (v) => fmt.pct(v, 1) },
+      { key: "first_date", label: "First price", align: "r", hideSm: true, fmt: (v, r) => (r.listed_after_start ? h("b", null, fmt.day(v)) : fmt.day(v)) },
+      { key: "gain", label: "Gained", align: "r", fmt: (v) => fmt.money(v) },
+      { key: "share_of_gain", label: "Share of gain", align: "r", fmt: (v) => (isNum(v) ? meterCell(v) : "n/a") },
+    ], holdings, { caption: "Holdings, largest gain first", scroll: holdings.length > 16 }),
+    h("p", { class: "cost-zero" }, [
+      late.length ? `Bought later, when they first had a price: ${late.map((x) => `${x.ticker} (${fmt.day(x.first_date)})`).join(", ")}. All holdings exist from ${fmt.day(pie.all_listed_from)}.` : null,
+      `Rebalancing: ${pie.rebalance === "drift" ? "drift" : pie.rebalance === "monthly" ? "monthly" : "never"}.`,
+      pie.costs_modelled || null,
+    ].filter(Boolean).join(" ")),
+    ...tableToggle(years, "Show each year against SPY and QQQ"));
 }
 
 function buildForest(m, b) {
@@ -1159,7 +1463,7 @@ function initPaper() {
   const syncForm = () => { syncMarketControls($("#paperNew"), pnMarket(), pnStrategy()); syncPicks(); };
   const fillMarket = (mk) => {
     const d = marketDefaults(mk) || {};
-    buildStrategyRadios($("#pnStrategies"), mk, d.strategy, "pnStrategyPick", syncForm);
+    buildStrategyRadios($("#pnStrategies"), mk, d.strategy, "pnStrategyPick", () => { preferBroker($("#pnBroker"), pnMarket(), pnStrategy()); syncForm(); });
     const brokers = brokersFor(mk);
     $("#pnBroker").replaceChildren(...brokers.map((b) => h("option", { value: b.id }, b.name)));
     $("#pnBroker").value = marketInfo(mk)?.default_broker || d.broker || brokers[0]?.id;
@@ -1194,6 +1498,8 @@ function initPaper() {
     if (!isNum(capital) || capital < 100) problems.push(`Enter a starting sum of at least ${fmt.money(100)}.`);
     const sleeves = readChecks($("#pnSleeves"));
     if (mk === "us" && !strategy && !Object.values(sleeves).some(Boolean)) problems.push("Turn on at least one strategy sleeve.");
+    const pie = mk === "us" && strategy === "pie" ? readPie() : null;
+    if (pie?.errs.length) problems.push(`Fix the pie in the Backtest tab first: ${pie.errs.join(" ")}`);
     if (problems.length) { err.textContent = problems.join(" "); err.hidden = false; return; }
     const broker = $("#pnBroker").value;
     const btn = $("#pnSubmit");
@@ -1204,6 +1510,7 @@ function initPaper() {
       const config = { ...(marketDefaults(mk) || {}), market: mk, strategy, execution: "open", capital, broker, sleeves, overlays: readChecks($("#pnOverlays")),
         ...(same ? { taxes: req.taxes, monthly_fixed: req.monthly_fixed, dividend_withholding: req.dividend_withholding, max_leverage: req.max_leverage } : {}) };
       delete config.start; delete config.end;
+      if (pie) config.params = pie.params; else delete config.params;
       const s = await api("/api/paper", { method: "POST", body: { name, capital, broker, config } });
       openForm(false);
       toast(`Session “${name}” started.`);

@@ -116,7 +116,9 @@ impl BacktestRequest {
             return Err(anyhow!("broker preset '{}' is not for the {} market (use one of: {})", self.broker, self.market,
                 costs::presets_for(self.market).iter().map(|c| c.id.clone()).collect::<Vec<_>>().join(", ")));
         }
-        self.strategy_def()?;
+        if let Some(def) = self.strategy_def()? {
+            if let Some(ph) = def.param_hints { ph(&self.params).map_err(|e| anyhow!("{}: {e}", def.name))?; }
+        }
         if !(self.monthly_contribution.is_finite() && self.monthly_contribution >= 0.0) { return Err(anyhow!("the monthly contribution can't be negative")); }
         for (name, x) in [("rebalance_band", self.rebalance_band), ("rebalance_band_rel", self.rebalance_band_rel), ("maker_fraction", self.maker_fraction)] {
             if let Some(v) = x { if !(v.is_finite() && (0.0..=1.0).contains(&v)) { return Err(anyhow!("{name} must be between 0 and 1")); } }
@@ -149,6 +151,12 @@ impl BacktestRequest {
             if let Some(x) = h.rebalance_band_rel { cfg.rebalance_band_rel = x; }
             if let Some(x) = h.cash_buffer { cfg.cash_buffer = x; }
             if let Some(x) = h.maker_fraction { cfg.maker_fraction = x; }
+            if let Some(h) = def.param_hints.and_then(|ph| ph(&self.params).ok()) {
+                if let Some(x) = h.rebalance_band { cfg.rebalance_band = x; }
+                if let Some(x) = h.rebalance_band_rel { cfg.rebalance_band_rel = x; }
+                if let Some(x) = h.cash_buffer { cfg.cash_buffer = x; }
+                if let Some(x) = h.maker_fraction { cfg.maker_fraction = x; }
+            }
         }
         if let Some(x) = self.rebalance_band { cfg.rebalance_band = x.max(0.0); }
         if let Some(x) = self.rebalance_band_rel { cfg.rebalance_band_rel = x.max(0.0); }
@@ -196,6 +204,9 @@ pub struct Output {
     pub positions: Vec<Value>,
     pub trades: Vec<Value>,
     pub notes: Vec<String>,
+    /// Pie strategy only: holdings, contributions, concentration, SPY/QQQ comparison.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pie: Option<Value>,
 }
 
 pub struct Raw {
@@ -214,6 +225,12 @@ pub fn simulate(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache) -
 
 /// Like [`simulate`], with a hook to adjust the engine config (used by the cost stress tests).
 pub fn simulate_with(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, adjust: &dyn Fn(&mut BacktestConfig)) -> Result<Raw> {
+    simulate_opts(ctx, req, cache, adjust, false)
+}
+
+/// [`simulate_with`], optionally recording each day's value per holding (`result.holdings`).
+pub fn simulate_opts(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, adjust: &dyn Fn(&mut BacktestConfig),
+                     record_holdings: bool) -> Result<Raw> {
     let p = &ctx.panel;
     if req.market != ctx.market { return Err(anyhow!("this request is for the {} market but the {} data is loaded", req.market, ctx.market)); }
     req.check_market()?;
@@ -229,7 +246,7 @@ pub fn simulate_with(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCac
     }
     // invest on day one: the latest weekly target before the start executes at the first open
     if let Some(w) = bundle.targets.ffill_at(start - 1).cloned() { bundle.targets.set(start - 1, w); }
-    let result = run_backtest(p, &ctx.liq, &bundle.targets, &cfg, start, end, false);
+    let result = run_backtest(p, &ctx.liq, &bundle.targets, &cfg, start, end, record_holdings);
     // benchmark: buy SPY on day one, reinvest dividends monthly, same broker & taxes
     let mut spy = Targets::new(p.n());
     for (i, w) in ctx.spy_targets.rows.iter() { if *i >= start.saturating_sub(1) { spy.set(*i, w.clone()); } }
@@ -304,7 +321,8 @@ pub fn trial_sharpes_for(m: Market) -> Vec<f64> {
 
 pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progress: &dyn Fn(f64)) -> Result<Output> {
     progress(0.05);
-    let raw = simulate(ctx, req, cache)?;
+    let is_pie = req.strategy.as_deref() == Some("pie");
+    let raw = simulate_opts(ctx, req, cache, &|_| {}, is_pie)?;
     progress(0.6);
     let p = &ctx.panel;
     let ppy = p.periods_per_year;
@@ -395,17 +413,23 @@ pub fn run(ctx: &Context, req: &BacktestRequest, cache: &mut SleeveCache, progre
     })).collect();
     let mut notes = Vec::new();
     let cov = p.coverage[raw.start];
-    if cov.is_finite() && cov < 0.9 {
+    if cov.is_finite() && cov < 0.9 && !is_pie {
         notes.push(format!("Only {:.0}% of the S&P 500 members on {} have price data (delisted companies are missing), so stock-sleeve results are biased upward; see REPORT.md for the measured size of this bias.", cov * 100.0, p.dates[raw.start]));
     }
     if (raw.result.days.len() as f64) < ppy * 3.0 { notes.push("Less than three years of data: treat every statistic as very noisy.".into()); }
     if ctx.market != Market::Us && req.taxes.enabled {
         notes.push("Taxes use the US model (FIFO lots, wash sales, short/long-term rates); for an EU account treat them as illustrative only.".into());
     }
+    let pie = if is_pie {
+        progress(0.9);
+        let (block, pie_notes) = crate::pie::block(ctx, req, &raw, cache)?;
+        notes.extend(pie_notes);
+        Some(block)
+    } else { None };
     progress(1.0);
     let market = json!({"id": ctx.market.id(), "currency": ctx.market.currency(), "benchmark": ctx.market.benchmark(),
                         "periods_per_year": ppy});
-    Ok(Output { request: req.clone(), market, metrics: mj, benchmark_metrics: metrics_json(&bm), series, annual, costs, sleeves, positions, trades, notes })
+    Ok(Output { request: req.clone(), market, metrics: mj, benchmark_metrics: metrics_json(&bm), series, annual, costs, sleeves, positions, trades, notes, pie })
 }
 
 fn round2(x: f64) -> f64 { (x * 100.0).round() / 100.0 }

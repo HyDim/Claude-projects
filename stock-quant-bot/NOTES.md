@@ -223,3 +223,49 @@ lrs2x stays ahead at €100 on a zero-commission broker, so its description says
 - Alt-crypto (research/12): 32 trials, nothing passes; N ≈ 171 (139 + 32; research/11's 29 were counted separately, so ~200 crypto trials in all). Listing effect is strongly negative (Coinbase −16%, Binance −25%, Upbit −19% vs BTC over 30 days): an avoid rule, not a strategy. ETH staking inside v1 adds only +0.1-0.5%/yr: paper only, not built.
 - Honest bar for crypto_trend_v1 (engine, 2018-01..2026-11): 25.9% CAGR / Sharpe 0.96 / MaxDD −36% vs SXR8 14.5% / 0.89 / −34%. Sub-periods: 2018-20 36.7%/1.23 vs 12.5%/0.70; 2021 85%/1.85 vs 41.5%/2.66; 2022 −24% vs −13.7%; 2023-26 21.7%/0.86 vs 17.7%/1.24. It beats the S&P on return in 3 of 4 periods but not reliably on risk-adjusted return; DSR at N≈171 is 0.54-0.88. Kept as the crypto default, described honestly.
 - Known issue: the S&P 500 membership CSV URL (fja05680/sp500) returns 404; the cached copy is used. Fix the URL in download.rs.
+
+## Trading 212 pie backtester (2026-12-22)
+
+Built: the `pie` strategy (US, not default), the `trading212_usd` cost preset, `qbot download --tickers`, `POST /api/download-tickers`, the result's `pie` block, three example pies in `/api/meta`, and the dashboard's pie editor and Pie section. User docs are in docs/STRATEGIES.md under "Backtesting a Trading 212 pie".
+
+How it works:
+- `params = {"holdings": {"T": w, ...}, "rebalance": "drift"|"monthly"|"none"}`. Weights are normalised. `pie::parse` refuses empty lists, weights of zero or below, duplicates, more than 50 holdings and bad tickers.
+- `StrategyDef.param_hints` validates the params and sets the engine bands.
+  - drift: relative band 1e6, so nothing is ever sold, and the engine's cash-gap deployment sends deposits and dividends to the underweight holdings, split by shortfall;
+  - monthly: band 0, back to target at each month end;
+  - none: no month-end rows.
+- Late listings: a holding's weight goes to the others until its first close. On that day a row buys it and trims the others pro rata.
+- `load_full_panel` now appends every other price file as an extra column (never eligible, not an ETF), so the sleeves and the default backtest are unchanged. Checked: CAGR 0.0701, Sharpe 0.678, MaxDD −0.1456, with the same 1e-15 run-to-run jitter as before.
+- `trading212_usd`: zero commission, `fx_on_all_trades` with 15 bp on buys and sells, liquidity half-spreads plus 2 bp, fractional shares from $1, no cash interest. SEC and FINRA fees stay on because pass-through is unconfirmed. Results are in USD with no EUR/USD.
+- A missing ticker gives a 400 with `missing_tickers` (backtest, sweep, paper). Ticker rule: `[A-Z0-9][A-Z0-9.-]{0,9}`, at most 40 per request. Fetched tickers are listed in `data/user_tickers.json`. TSM and ASML were fetched this way into the shared data dir.
+- A pie paper session stores its params in `config.params`. The runner journals the pie's weights (test `pie_session_uses_its_params_live`).
+
+API additions:
+- `GET /api/meta`: the pie strategy has `default_broker: "trading212_usd"`. The US market has `pie_presets: [{id, name, note, params, weights_pct: [[ticker, pct]]}]`.
+- `POST /api/download-tickers` takes `{"tickers": ["TSM", "ASML"]}` or `"TSM,ASML"`. It returns `{results: [{ticker, ok, bars, first, last, cleaned} | {ticker, ok: false, error}], reloaded, data: {last_date, n_instruments}}`, or 409 while another download runs.
+- Result `pie`:
+  - `rebalance`, `holdings[{ticker, weight, first_date, listed_after_start, gain, contribution, share_of_gain, dividends, costs, final_value, final_weight}]` and `all_listed_from`;
+  - `concentration{top1, top3, holdings_gain, total_gain, other}`;
+  - `comparison{full, since_2022}{start, end, pie, spy, qqq}`;
+  - `annual[{year, pie, spy, qqq, partial}]`;
+  - `hindsight_warning: true`, `hindsight_text` and `costs_modelled`.
+
+Example pie results: $10k, `trading212_usd`, drift, no top-ups, 2010-01-04 to 2026-12-21. "From 2022" is a fresh run from 2022-01-03.
+
+| | Whole run CAGR / Sharpe / MaxDD / worst yr | From 2022 CAGR / Sharpe / MaxDD / worst yr |
+|---|---|---|
+| AI Powerhouse (T212 social pie, Dec 2026 weights) | 31.3% / 1.00 / −49.5% / −40.2% | 28.1% / 0.77 / −42.6% / −37.6% |
+| Magnificent 7, equal weight | 32.6% / 0.95 / −62.1% / −56.1% | 16.4% / 0.51 / −49.2% / −47.4% |
+| AI megacaps, equal weight | 32.1% / 1.01 / −51.6% / −42.1% | 23.8% / 0.68 / −46.7% / −40.4% |
+| SPY | 13.6% / 0.74 / −33.7% / −18.2% | 10.5% / 0.42 / −24.5% / −18.6% |
+| QQQ | 18.2% / 0.83 / −35.1% / −32.6% | 11.9% / 0.42 / −34.8% / −33.2% |
+
+- AI Powerhouse by calendar year: 2025 +40.8% (SPY +17.7%, QQQ +20.8%); 2026 to Dec 21 +10.7% (SPY +8.4%, QQQ +10.9%); 2022 −40.2%.
+- Magnificent 7: 2025 +28.1%, 2026 −16.8%. AI megacaps: 2025 +40.3%, 2026 +1.4%.
+- NVDA's share of the gain: 37% (AI Powerhouse), 57% (Mag 7), 43% (AI megacaps). The top three made 62%, 88% and 78%.
+- These numbers carry the hindsight warning: the pies were chosen knowing which stocks won.
+
+Open:
+- Confirm whether Trading 212 passes SEC and FINRA fees to EUR clients; switch `regulatory_fees` off if it does not.
+- The deposit split under drift is our assumption, not Trading 212's documented rule.
+- A running server needs a restart on the new code before it sees TSM, ASML and other extra columns.

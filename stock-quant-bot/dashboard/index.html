@@ -64,6 +64,37 @@
       <div id="btStrategies" class="checks"></div>
     </fieldset>
 
+    <fieldset class="field-group pie-only" id="btPieGroup" hidden>
+      <legend>Your pie</legend>
+      <label>Start from an example <select id="piePreset"></select></label>
+      <p class="hint" id="piePresetNote" hidden></p>
+      <div class="pie-ledger" role="group" aria-labelledby="pieLedgerCaption">
+        <p class="sr-only" id="pieLedgerCaption">Holdings and target weights</p>
+        <div class="pie-head" aria-hidden="true"><span>Ticker</span><span class="r">Weight</span><span></span></div>
+        <div id="pieRows"></div>
+        <div class="pie-total" id="pieTotal" aria-live="polite"></div>
+      </div>
+      <div class="pie-actions">
+        <button type="button" class="btn ghost" id="pieAdd">Add holding</button>
+        <button type="button" class="btn ghost" id="pieEqual">Equal weights</button>
+      </div>
+      <details class="more pie-paste">
+        <summary>Paste a list</summary>
+        <label for="piePaste" class="sr-only">Holdings to paste</label>
+        <textarea id="piePaste" rows="5" spellcheck="false" autocapitalize="characters" placeholder="NVDA 20&#10;MSFT 15&#10;AAPL 10" aria-describedby="piePasteHint"></textarea>
+        <p class="hint" id="piePasteHint">One ticker and weight per line, or comma-separated (NVDA 20, MSFT 15). Weights are percentages; leave them all out for equal weights. This replaces the rows above.</p>
+        <button type="button" class="btn ghost" id="piePasteUse">Use this list</button>
+        <p class="form-error" id="piePasteError" role="alert" hidden></p>
+      </details>
+      <p class="sublabel">Rebalancing</p>
+      <div class="segmented three" role="radiogroup" aria-label="Rebalancing">
+        <label><input type="radio" name="pieRebalance" value="drift" checked><span>Drift</span></label>
+        <label><input type="radio" name="pieRebalance" value="monthly"><span>Monthly</span></label>
+        <label><input type="radio" name="pieRebalance" value="none"><span>Never</span></label>
+      </div>
+      <p class="hint" id="pieRebalanceHint"></p>
+    </fieldset>
+
     <fieldset class="field-group">
       <legend>Starting sum</legend>
       <div class="money-input">
@@ -198,6 +229,7 @@
       <legend>Strategy</legend>
       <div id="pnStrategies" class="checks"></div>
     </fieldset>
+    <p class="hint pie-only" id="pnPieNote" hidden></p>
     <details class="field-group more us-portfolio">
       <summary>Sleeves and overlays</summary>
       <div class="two-col top">

@@ -1028,6 +1028,24 @@ mod tests {
     }
 
     #[test]
+    fn trading212_usd_pays_fx_on_every_buy_and_sell() {
+        // US panel (nothing flagged foreign): a EUR account still converts on both sides
+        let p = flat_panel(1, 50.0);
+        assert!(p.foreign_ccy.iter().all(|f| !f));
+        let c = BacktestConfig { rebalance_band: 0.0, rebalance_band_rel: 0.0, ..cfg("trading212_usd", 10_000.0) };
+        let r = run(&p, &targets(1, &[(9, vec![1.0]), (30, vec![0.0])]), &c, 10);
+        assert_eq!(r.trades.len(), 2);
+        let (buy, sell) = (&r.trades[0], &r.trades[1]);
+        assert!(buy.shares > 0.0 && sell.shares < 0.0);
+        assert!(buy.shares.fract() != 0.0, "fractional shares: no whole-share rounding");
+        let want = (buy.shares.abs() + sell.shares.abs()) * 50.0 * 15e-4;
+        assert!(close(r.totals.fx_fee, want, 1e-9), "15 bp on both sides: {} vs {want}", r.totals.fx_fee);
+        assert!((buy.fees - buy.shares * 50.0 * 15e-4).abs() < 0.01, "buy fees are the FX fee (plus a tiny CAT fee)");
+        assert!(sell.fees > sell.shares.abs() * 50.0 * 15e-4, "sell: FX plus SEC/FINRA");
+        assert_eq!(r.totals.commission, 0.0);
+    }
+
+    #[test]
     fn zero_band_trades_every_change() {
         let p = flat_panel(1, 50.0);
         let c = BacktestConfig { rebalance_band: 0.0, rebalance_band_rel: 0.0, ..cfg("zero_cost", 10_000.0) };

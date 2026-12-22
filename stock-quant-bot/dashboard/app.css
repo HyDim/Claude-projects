@@ -333,6 +333,46 @@ tr.subtle td { color: var(--graphite); }
 .cost-table td.amt { color: var(--red); }
 .cost-table tr.total td.amt { color: var(--red); }
 .cost-table tr.income td.amt { color: var(--ink); }
+
+/* ---------------- pie editor and pie result ----------------
+   The editor is a small ledger: ruled rows of ticker and weight, a double rule above the
+   running total, which fills toward 100%. Short or over is warn ink, never red (red is money
+   paid away). The hindsight warning is an auditor's margin note in warn ink. */
+.segmented.three { grid-template-columns: repeat(3, 1fr); }
+.pie-ledger { display: grid; }
+.pie-head, .pie-row { display: grid; grid-template-columns: minmax(0, 1fr) 6.75rem 2.25rem; gap: .5rem; align-items: center; }
+.pie-head { font-size: var(--t-xs); font-weight: 600; color: var(--graphite); padding-bottom: .3rem; border-bottom: 1px solid var(--rule); }
+.pie-head .r { text-align: right; padding-right: 1.6rem; }
+.pie-row { padding: .3rem 0; border-bottom: 1px solid var(--grid); }
+.pie-row input[type="text"] { font-weight: 700; letter-spacing: .02em; min-height: 36px; padding: .3rem .5rem; }
+.pie-row input[type="number"] { text-align: right; min-height: 36px; padding-top: .3rem; padding-bottom: .3rem; }
+.pie-remove { border: 0; background: none; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; color: var(--graphite); font-size: 1.15rem; line-height: 1; }
+.pie-remove:hover { background: var(--red-wash); color: var(--red); }
+.pie-remove:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
+.pie-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .5rem; align-items: baseline; margin-top: .15rem; padding: .5rem 2.75rem 0 0; border-top: 3px double var(--ink); font-size: var(--t-sm); }
+.pie-total b { font-size: var(--t-md); }
+.pie-total .progress-track { grid-column: 1 / -1; height: 6px; }
+.pie-total small { grid-column: 1 / -1; font-size: var(--t-xs); color: var(--graphite); }
+.pie-total.off b, .pie-total.off small { color: var(--warn); }
+.pie-total.off .progress-fill { background: var(--warn); }
+.pie-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pie-actions .btn { min-height: 36px; padding: .4rem .8rem; font-size: var(--t-sm); }
+.pie-paste textarea {
+  width: 100%; padding: .5rem .6rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--rule);
+  border-radius: var(--radius-control); font: inherit; font-size: var(--t-sm); line-height: 1.5; resize: vertical;
+}
+.pie-paste textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
+.pie-paste .btn { min-height: 36px; padding: .4rem .8rem; font-size: var(--t-sm); }
+.pie-warning { border-left: 3px solid var(--warn); background: var(--warn-wash); padding: .8rem 1rem; margin-bottom: 1.25rem; border-radius: 0 var(--radius-control) var(--radius-control) 0; max-width: 72ch; }
+.pie-warning p { line-height: 1.5; }
+.pie-warning b { color: var(--warn); }
+.pie-compare tr.pie-own td { color: var(--blue); }
+.pie-compare tr.pie-own td:first-child b { color: var(--blue); }
+.pie-concentration { margin: 1.25rem 0 1rem; max-width: 62ch; }
+.pie-concentration > p { font-size: var(--t-md); }
+.pie-concentration .meters { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1.5rem; margin-top: .75rem; }
+.meter-label { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--t-sm); margin-bottom: .25rem; }
+@media (max-width: 640px) { .pie-concentration .meters { grid-template-columns: 1fr; } }
 .cost-table tr.group td { padding-top: 1.1rem; font-weight: 700; color: var(--graphite); font-size: var(--t-xs); border-bottom: 1px solid var(--rule); }
 
 /* ---------------- charts ---------------- */

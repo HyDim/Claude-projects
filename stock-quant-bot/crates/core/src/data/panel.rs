@@ -292,6 +292,12 @@ pub fn load_full_panel(dir: &Path, start: Option<NaiveDate>, end: Option<NaiveDa
             if avail.contains(&t) && !etfs.contains(&t) { names.push(t); }
         }
     }
+    // Any other price file (e.g. a pie's TSM or ASML fetched with `qbot download --tickers`)
+    // joins as an extra column after the universe: never eligible and not an ETF, so the
+    // sleeves can't pick it and the existing columns keep their order.
+    let have: BTreeSet<&String> = names.iter().collect();
+    let extras: Vec<String> = avail.iter().filter(|t| !have.contains(t)).cloned().collect();
+    names.extend(extras);
     let mut p = load_panel(dir, &names, start, end, universe::BENCHMARK)?;
     if let Some(mem) = &membership {
         for (r, d) in p.dates.clone().iter().enumerate() {

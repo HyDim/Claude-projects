@@ -6,7 +6,7 @@ The rule for this phase was to build only strategies that beat the S&P 500. One 
 
 | Market | Currency | Benchmark | Default strategy | Cost presets |
 |---|---|---|---|---|
-| US stocks (`us`) | USD | SPY | The sleeve portfolio | `alpaca` (default), IBKR Pro tiered and fixed, IBKR Lite, Schwab, frictionless |
+| US stocks (`us`) | USD | SPY | The sleeve portfolio | `alpaca` (default), IBKR Pro tiered and fixed, IBKR Lite, Schwab, frictionless, `trading212_usd` (the pie's default) |
 | EU funds (`eu`) | EUR | SXR8 (iShares Core S&P 500 UCITS ETF on Xetra) | `eu_buy_hold` | `ibkr_eu` (default), `trading212_eur`, `eur1_per_order` |
 | Crypto (`crypto`) | EUR | Bitcoin | `crypto_trend_v1` | `bitvavo` (default), `kraken_pro_entry` |
 
@@ -17,6 +17,8 @@ Backtest numbers below use data to 21 December 2026 (crypto to 20 December). Eve
 The US market runs the original bot: trend following on asset-class ETFs, S&P 500 momentum and low-volatility stocks, with two risk overlays. It was built to fall less than the market in a crash. It was never meant to beat SPY, and it doesn't: from 2010 to 2026 it made 7.0% a year with a worst loss of 14.6%, while SPY made 13.5% with a worst loss of 33.5%. [REPORT.md](../REPORT.md) has the full results.
 
 `spy_buy_hold` is also available in the US market as a stand-alone reference.
+
+The US market also has `pie`, a fixed-weight basket you choose yourself. It has its own section below.
 
 ## EU funds
 
@@ -114,6 +116,91 @@ What the strategy does reliably is avoid the worst of crypto crashes. Bitcoin fe
 - `crypto_buy_hold_5050` holds half bitcoin, half ether, rebalanced each month end. From May 2017, €1,000 on Bitvavo made 38% a year (Sharpe 0.81) with a worst loss of 86% and €129 of fees.
 
 Both beat `crypto_trend_v1` on raw return over these periods. Both also lost more than four fifths of their value at their worst.
+
+## Backtesting a Trading 212 pie
+
+A Trading 212 pie is a basket of shares with a target weight for each slice. The `pie` strategy backtests one: you give it tickers and weights, and it buys them on the first day and then follows the rebalancing rule you pick. It ignores the stock filter and the risk overlays and holds exactly what you list. Weights are rescaled to add up to 100%. Empty lists, negative or zero weights, duplicate tickers and more than 50 holdings are refused.
+
+### Read the hindsight warning first
+
+A pie built today from stocks that have done well, then tested over the years in which they did well, will look better than anything an investor could have picked at the time. Nobody in 2010 knew that NVIDIA would be the stock to own. Treat the result as a record of what these companies did, not as evidence that the pie will beat the index from here. Every pie result carries this warning, and it also shows the pie from 1 January 2022, a period that includes the 2022 tech fall. That later window is a fairer test, but it is still flattered by knowing which companies came out on top.
+
+### Rebalancing
+
+- `drift` (the default) works like a Trading 212 pie you never rebalance. The pie is bought once and the weights then move with prices. Monthly top-ups and dividends go to the holdings that are below their target, split by how far below target each one is. Nothing is sold.
+- `monthly` sells and buys back to the target weights at the end of every month.
+- `none` buys once and never trades again. Top-ups and dividends stay as cash.
+
+If a holding has no price yet on the start date (TSLA before June 2010, META before May 2012), its weight is shared among the others until its first price. On that day the backtest buys it at its target weight and trims the other holdings in proportion. The result lists each holding's first date and the date from which every holding exists.
+
+### Costs
+
+The default broker for a pie is `trading212_usd`, which models a euro account buying US shares:
+
+- no commission, and fractional shares from $1;
+- a 0.15% currency conversion fee on every buy and every sell;
+- half the bid-ask spread for each stock's liquidity, plus 2 basis points of slippage;
+- the SEC and FINRA fees on sales. We could not confirm whether Trading 212 passes these on, so they stay on. They are a few cents on most orders;
+- no interest on uninvested cash.
+
+Results are in US dollars. Moves in EUR/USD are not modelled, so a euro investor's return will differ by the change in the exchange rate. Dividend withholding tax is off by default; set it to 15% for a non-US account with a W-8BEN form. ADR custody fees on TSM and ASML are not modelled.
+
+Two simplifications matter. Trading 212 decides how to split a deposit across a pie itself, and the backtest splits it by each holding's shortfall from target, which may not match the app. The from-2022 comparison is a fresh run that buys the pie on 3 January 2022, not a slice of the longer run.
+
+### What the result shows
+
+- The pie next to SPY and QQQ (the Nasdaq-100), each held over the same dates with the same deposits and costs, for the whole run and from 2022: yearly return, Sharpe ratio, worst drop and worst calendar year.
+- Each holding's target weight, its weight at the end, its first price date, the money it gained for the account, and its share of the total gain.
+- How much of the gain came from the single best holding and from the top three.
+- Calendar-year returns for the pie, SPY and QQQ.
+
+### Example pies
+
+These come with the dashboard as starting points. Their weights are illustrative, not advice. "AI Powerhouse" uses the weights the Trading 212 app showed for that public pie on 22 December 2026, rounded to whole percents: MSFT, GOOG, AMZN, AAPL, META and NVDA 8% each; AMD, TSM, AVGO and CSCO 7%; MU, MPWR, ANET and ASML 6%. Those are today's weights, and the pie's past weights may have been different. GOOG is the class C share. TSM and ASML are the US-listed shares.
+
+$10,000 on `trading212_usd`, drift, no top-ups, data to 21 December 2026. The whole run starts on 4 January 2010 and the second run on 3 January 2022. SPY and QQQ are held on the same terms.
+
+| Whole run, 2010 to 2026 | Yearly return | Sharpe | Worst drop | Worst year |
+|---|---|---|---|---|
+| AI Powerhouse (14 holdings) | 31.3% | 1.00 | −49.5% | −40.2% |
+| Magnificent 7, equal weight | 32.6% | 0.95 | −62.1% | −56.1% |
+| AI megacaps, equal weight (10) | 32.1% | 1.01 | −51.6% | −42.1% |
+| SPY | 13.6% | 0.74 | −33.7% | −18.2% |
+| QQQ | 18.2% | 0.83 | −35.1% | −32.6% |
+
+| From 2022 | Yearly return | Sharpe | Worst drop | Worst year |
+|---|---|---|---|---|
+| AI Powerhouse | 28.1% | 0.77 | −42.6% | −37.6% |
+| Magnificent 7 | 16.4% | 0.51 | −49.2% | −47.4% |
+| AI megacaps | 23.8% | 0.68 | −46.7% | −40.4% |
+| SPY | 10.5% | 0.42 | −24.5% | −18.6% |
+| QQQ | 11.9% | 0.42 | −34.8% | −33.2% |
+
+All three pies fell harder than QQQ in 2022, between 40% and 56% in the whole run. NVIDIA made most of the money in each: 37% of the AI Powerhouse pie's gain, 43% of the AI megacaps pie's and 57% of the Magnificent 7's. The top three holdings made 62%, 78% and 88%. Over 2010 to 2026 the drifting Magnificent 7 pie ended up more than half NVIDIA.
+
+In calendar years, the AI Powerhouse pie made 40.8% in 2025 (SPY 17.7%, QQQ 20.8%) and 10.7% in 2026 to 21 December (SPY 8.4%, QQQ 10.9%). The Magnificent 7 pie lost 16.8% in 2026.
+
+### Running a pie
+
+In the dashboard, pick US stocks and then "Your own pie". The editor has a row for each holding with its weight in percent, a running total that has to reach 100%, an Equal weights button, a list of example pies and the rebalancing choice. You can also paste a list, one "TICKER weight" per line or comma-separated; leave the weights out for equal weights. Paper trading sessions use the pie from the Backtest tab.
+
+From the command line:
+
+```sh
+./target/release/qbot backtest --strategy pie --capital 10000 --holdings "NVDA=30,MSFT=25,AAPL=25,AVGO=20" --rebalance drift
+```
+
+The pie's weights travel in the request as `params`, for example `{"strategy": "pie", "params": {"holdings": {"NVDA": 0.3, "MSFT": 0.7}, "rebalance": "drift"}}`.
+
+### Tickers without price data
+
+qbot downloads prices for the S&P 500 and its ETF list. If a pie holds anything else, the run stops and names the missing tickers. In the dashboard, the Fetch missing prices button downloads them from Yahoo Finance, reloads the data and runs the backtest again. From the command line:
+
+```sh
+./target/release/qbot download --tickers TSM,ASML
+```
+
+Tickers may contain letters, digits, dots and dashes, up to 10 characters, with at most 40 in one request. Fetched tickers go into `data/user_tickers.json` and are refreshed with the rest of the US data.
 
 ## What we tested and dropped
 

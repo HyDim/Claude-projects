@@ -105,6 +105,10 @@ pub struct CostModel {
     /// FX conversion fee in bp of notional, charged on each trade in an instrument quoted in
     /// another currency than the account's (0 on same-currency lines).
     pub fx_fee_bps: f64,
+    /// Charge the FX fee on every trade, whatever the line's quote currency: the account is
+    /// held in another currency than the whole market (a EUR account trading the US panel,
+    /// whose prices are all in USD and which the engine accounts in USD).
+    pub fx_on_all_trades: bool,
     /// Decimal places of fractional quantities (6 for fractional shares, 8 for crypto).
     pub qty_decimals: u32,
     /// Half-spread overrides in bp for named tickers (else the ADV tiers apply).
@@ -122,7 +126,7 @@ impl Default for CostModel {
             auction_spread_multiplier: 0.5, impact_coef: 0.75, max_participation: 0.01, extra_slippage_bps: 1.0,
             margin_rate_spread: 0.015, cash_rate_spread: 0.005, cash_interest_min_balance: 0.0,
             borrow_fee_annual: 0.0025, monthly_fixed: 0.0, fractional_shares: true, min_order_notional: 1.0,
-            dividend_withholding: 0.0, markets: Vec::new(), regulatory_fees: true, fx_fee_bps: 0.0, qty_decimals: 6,
+            dividend_withholding: 0.0, markets: Vec::new(), regulatory_fees: true, fx_fee_bps: 0.0, fx_on_all_trades: false, qty_decimals: 6,
             half_spread_bps_by_ticker: BTreeMap::new(),
         }
     }
@@ -157,7 +161,7 @@ impl CostModel {
     }
     /// FX fee for one trade (`foreign` = quoted in another currency than the account).
     pub fn fx_fee(&self, notional: f64, foreign: bool) -> f64 {
-        if foreign && self.fx_fee_bps > 0.0 { notional.abs() * self.fx_fee_bps / 1e4 } else { 0.0 }
+        if (foreign || self.fx_on_all_trades) && self.fx_fee_bps > 0.0 { notional.abs() * self.fx_fee_bps / 1e4 } else { 0.0 }
     }
     /// Round a fractional quantity to the preset's precision.
     pub fn round_qty(&self, q: f64) -> f64 {
@@ -232,7 +236,18 @@ pub fn presets() -> Vec<CostModel> {
             sec_fee_per_million: 0.0, finra_taf_per_share: 0.0, cat_fee_per_share: 0.0, round_reg_fees_up: false,
             half_spread_bps_tiers: vec![(0.0, 0.0)], impact_coef: 0.0, extra_slippage_bps: 0.0,
             margin_rate_spread: 0.0, cash_rate_spread: 0.0, borrow_fee_annual: 0.0, min_order_notional: 0.0,
-            regulatory_fees: false, ..base
+            regulatory_fees: false, ..base.clone()
+        },
+        CostModel {
+            // Trading 212 Invest, EUR account buying US shares (pies): no commission; every buy
+            // and sell converts EUR<->USD at a 0.15% FX fee; fractional shares (6 decimals,
+            // from USD 1); the default liquidity-tiered half-spreads plus 2 bp slippage (as on
+            // trading212_eur); no interest on the little idle cash. SEC fee and FINRA TAF on
+            // sells are kept on: we could not confirm whether T212 passes them through, and
+            // they are tiny. Results stay in USD: EUR/USD moves are not modelled.
+            id: "trading212_usd".into(), name: "Trading 212 (EUR account buying US shares, zero commission, 0.15% FX)".into(),
+            fx_fee_bps: 15.0, fx_on_all_trades: true, extra_slippage_bps: 2.0, cash_rate_spread: 1.0,
+            fractional_shares: true, qty_decimals: 6, min_order_notional: 1.0, markets: vec![Market::Us], ..base.clone()
         },
         // ---- EU: Xetra UCITS ETFs in an EUR account (research/05 §5, research/06 §4) ----
         CostModel {
@@ -376,6 +391,19 @@ mod tests {
         // old JSON without the new fields keeps the US behaviour
         let old: CostModel = serde_json::from_str(r#"{"id":"x","name":"x"}"#).unwrap();
         assert!(old.regulatory_fees && old.qty_decimals == 6 && old.markets.is_empty());
+    }
+    #[test]
+    fn trading212_usd_charges_fx_on_both_sides() {
+        let t = preset("trading212_usd").unwrap();
+        assert!(t.supports(Market::Us) && !t.supports(Market::Eu));
+        assert_eq!(t.commission.cost(3.5, 1000.0), 0.0, "zero commission");
+        assert!(t.fractional_shares && t.qty_decimals == 6, "fractional shares, no whole-share rounding");
+        // a US line is not 'foreign' on the USD panel, yet a EUR account converts every trade
+        assert!((t.fx_fee(1000.0, false) - 1.5).abs() < 1e-12, "buy");
+        assert!((t.fx_fee(-1000.0, false) - 1.5).abs() < 1e-12, "sell");
+        assert!(t.regulatory_fees, "SEC/FINRA kept on (pass-through unconfirmed)");
+        assert_eq!(preset("alpaca").unwrap().fx_fee(1000.0, false), 0.0);
+        assert_eq!(preset("trading212_eur").unwrap().fx_fee(1000.0, false), 0.0, "EUR lines in a EUR account pay none");
     }
     #[test]
     fn spread_tiers() {

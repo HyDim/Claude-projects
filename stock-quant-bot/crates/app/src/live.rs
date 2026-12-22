@@ -271,6 +271,19 @@ impl Live {
         self.runner_enabled && Utc::now().timestamp() - self.heartbeat.load(Ordering::Relaxed) < 120
     }
 
+    /// Reload market `m`'s data from disk (e.g. after `POST /api/download-tickers` added price
+    /// files) without downloading anything else.
+    pub fn reload_market(&self, m: Market) -> Result<()> {
+        let _g = lock(&self.load_lock);
+        let through = cal::m_last_settled(m, Utc::now());
+        // never move the snapshot forward past what the runner has checked: keep its last date
+        let end = self.slot(m).get().map_or(through, |e| e.last_date().min(through));
+        let eng = Engine::load_market(m, Some(end))?;
+        tracing::info!("{m} data reloaded: {} instruments through {}", eng.ctx.panel.n(), eng.last_date());
+        self.slot(m).set(eng);
+        Ok(())
+    }
+
     /// Download fresh prices for market `m` and swap in a new engine.
     pub fn refresh_market(&self, m: Market, through: NaiveDate) -> Result<()> {
         let tag = if m == Market::Us { String::new() } else { format!("{} ", m.name()) };
@@ -802,5 +815,33 @@ mod tests {
         let v = live.view(&s, true).unwrap();
         assert_eq!(v["market"], "crypto");
         assert_eq!(v["currency"], "EUR");
+    }
+
+    /// A pie paper session: `config.params` survives the journal and reaches the live engine,
+    /// whose targets are the pie's weights; the session replays with the pie's no-sell band.
+    #[test]
+    fn pie_session_uses_its_params_live() {
+        if std::env::var("QBOT_DATA").is_err() && std::path::Path::new("../../data/prices").exists() {
+            std::env::set_var("QBOT_DATA", "../../data");
+        }
+        let Ok(us) = Engine::load(None) else { eprintln!("no data; skipped"); return };
+        let live = Live::from_parts(us, Journal::in_memory().unwrap(), false);
+        let eng = live.engine();
+        let p = &eng.ctx.panel;
+        let params = serde_json::json!({"holdings": {"MSFT": 0.6, "AAPL": 0.4}, "rebalance": "drift"});
+        let cfg = BacktestRequest { strategy: Some("pie".into()), broker: "trading212_usd".into(), params: params.clone(), ..Default::default() };
+        let s = Session { id: "p".into(), name: "pie".into(), capital: 5_000.0, broker: cfg.broker.clone(), config: cfg,
+                          created: Utc::now(), first_signal: p.dates[p.t() - 1], status: "active".into() };
+        live.journal().insert_session(&s).unwrap();
+        let back = live.journal().session("p").unwrap().unwrap();
+        assert_eq!(back.config.params, params, "params stored with the session");
+        live.compute_signals_for(Market::Us).unwrap();
+        let rows = live.journal().targets("p").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].1.get("MSFT"), Some(&0.6));
+        assert_eq!(rows[0].1.get("AAPL"), Some(&0.4));
+        assert_eq!(rows[0].1.len(), 2);
+        let ec = back.config.engine_config().unwrap();
+        assert!(ec.rebalance_band_rel > 1e3 && ec.cash_buffer == 0.0 && ec.costs.id == "trading212_usd");
     }
 }

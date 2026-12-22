@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 use qbot_core::costs;
 use qbot_core::market::Market;
 use qbot_core::strategies::portfolio::{all_sleeves, OVERLAYS};
-use qbot_core::strategies::registry;
+use qbot_core::strategies::{pie, registry};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -40,14 +40,18 @@ struct AppState {
     jobs: Arc<Mutex<HashMap<String, Job>>>,
 }
 
-/// Error responses are `{"detail": "..."}`.
-struct ApiError(StatusCode, String);
+/// Error responses are `{"detail": "..."}`, plus any extra fields (e.g. `missing_tickers`).
+struct ApiError(StatusCode, String, Option<Value>);
 impl IntoResponse for ApiError {
-    fn into_response(self) -> Response { (self.0, Json(json!({"detail": self.1}))).into_response() }
+    fn into_response(self) -> Response {
+        let mut body = json!({"detail": self.1});
+        if let (Some(Value::Object(extra)), Some(b)) = (self.2, body.as_object_mut()) { b.extend(extra); }
+        (self.0, Json(body)).into_response()
+    }
 }
-fn bad(msg: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::BAD_REQUEST, msg.to_string()) }
-fn internal(e: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()) }
-fn not_found(what: &str) -> ApiError { ApiError(StatusCode::NOT_FOUND, format!("{what} not found")) }
+fn bad(msg: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::BAD_REQUEST, msg.to_string(), None) }
+fn internal(e: impl std::fmt::Display) -> ApiError { ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string(), None) }
+fn not_found(what: &str) -> ApiError { ApiError(StatusCode::NOT_FOUND, format!("{what} not found"), None) }
 type ApiResult = std::result::Result<Json<Value>, ApiError>;
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> std::result::Result<T, ApiError> {
@@ -77,7 +81,8 @@ pub fn router(live: Arc<Live>) -> Router {
         .route("/api/research", get(research))
         .route("/api/lab", get(lab_list).post(lab_start))
         .route("/api/lab/result/{spec}", get(lab_result))
-        .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "no such API route".into()) });
+        .route("/api/download-tickers", post(download_tickers))
+        .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "no such API route".into(), None) });
     Router::new()
         .merge(api)
         .fallback_service(ServeDir::new(&dir).fallback(ServeFile::new(dir.join("index.html"))))
@@ -129,8 +134,15 @@ fn markets_meta(live: &crate::live::Live) -> Vec<Value> {
             "benchmark": m.benchmark(), "periods_per_year": m.periods_per_year(), "cash_proxy": m.cash_proxy(),
             "default_broker": m.default_cost_preset(),
             "brokers": costs::presets_for(m).iter().map(|c| json!({"id": c.id, "name": c.name})).collect::<Vec<_>>(),
-            "strategies": registry::for_market(m).iter().map(|s| json!({
-                "id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on})).collect::<Vec<_>>(),
+            "strategies": registry::for_market(m).iter().map(|s| {
+                let mut v = json!({"id": s.id, "name": s.name, "description": s.description, "default_on": s.default_on});
+                if s.id == "pie" { v["default_broker"] = json!("trading212_usd"); }
+                v
+            }).collect::<Vec<_>>(),
+            "pie_presets": if m == Market::Us { pie::PRESETS.iter().map(|pr| json!({
+                "id": pr.id, "name": pr.name, "note": pr.note, "params": pie::preset_params(pr),
+                "weights_pct": pr.holdings.iter().map(|(t, w)| json!([t, w / pr.holdings.iter().map(|h| h.1).sum::<f64>() * 100.0])).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>() } else { Vec::new() },
             "sleeve_portfolio": m == Market::Us,
             "defaults": BacktestRequest::for_market(m),
             "data": data,
@@ -179,6 +191,48 @@ fn check_fundamentals(st: &AppState, req: &BacktestRequest) -> std::result::Resu
         }
     }
     Ok(())
+}
+
+/// A pie whose tickers have no price file is refused up front, naming them, so the dashboard
+/// can offer to fetch them (`missing_tickers`).
+fn check_pie_data(st: &AppState, req: &BacktestRequest) -> std::result::Result<(), ApiError> {
+    if req.market != Market::Us || req.strategy.as_deref() != Some("pie") { return Ok(()); }
+    let spec = pie::parse(&req.params).map_err(bad)?;
+    let miss = pie::missing(&st.live.engine().ctx.panel, &spec);
+    if miss.is_empty() { return Ok(()); }
+    Err(ApiError(StatusCode::BAD_REQUEST, pie::missing_error(&miss).to_string(), Some(json!({"missing_tickers": miss}))))
+}
+
+#[derive(Deserialize)]
+struct DownloadTickers { tickers: Value }
+
+/// `POST /api/download-tickers {"tickers": ["TSM", "ASML"]}` (or `"TSM,ASML"`): fetch them from
+/// Yahoo into data/prices (checked names only, at most 40), then reload the US data so the next
+/// backtest sees them. One download at a time.
+async fn download_tickers(State(st): State<AppState>, Json(body): Json<DownloadTickers>) -> ApiResult {
+    let items: Vec<String> = match &body.tickers {
+        Value::String(s) => vec![s.clone()],
+        Value::Array(a) => a.iter().map(|v| v.as_str().map(String::from).ok_or_else(|| bad("tickers must be strings"))).collect::<std::result::Result<_, _>>()?,
+        _ => return Err(bad("give tickers as a list of strings or one comma-separated string")),
+    };
+    if items.len() > crate::download::MAX_TICKERS { return Err(bad(format!("at most {} tickers per request", crate::download::MAX_TICKERS))); }
+    let list = crate::download::parse_tickers(&items).map_err(bad)?;
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if BUSY.swap(true, Ordering::SeqCst) { return Err(ApiError(StatusCode::CONFLICT, "another download is running; try again in a minute".into(), None)); }
+    let live = st.live.clone();
+    let out = blocking(move || {
+        let res = crate::download::tickers(&list);
+        let res = res.and_then(|r| {
+            let any = r.iter().any(|x| x["ok"].as_bool() == Some(true));
+            if any { live.reload_market(Market::Us)?; }
+            let eng = live.engine();
+            Ok(json!({"results": r, "reloaded": any, "data": {"last_date": eng.last_date().to_string(), "n_instruments": eng.ctx.panel.n()}}))
+        });
+        BUSY.store(false, Ordering::SeqCst);
+        res
+    }).await;
+    BUSY.store(false, Ordering::SeqCst);
+    Ok(Json(out?))
 }
 
 fn spawn_job(st: &AppState, work: Work) -> String {
@@ -230,6 +284,7 @@ async fn start_backtest(State(st): State<AppState>, Json(mut req): Json<Backtest
     req.normalize();
     validate(&req)?;
     check_fundamentals(&st, &req)?;
+    check_pie_data(&st, &req)?;
     Ok(Json(json!({"job_id": spawn_job(&st, Work::Backtest(req))})))
 }
 
@@ -237,6 +292,7 @@ async fn start_sweep(State(st): State<AppState>, Json(mut req): Json<BacktestReq
     req.normalize();
     validate(&req)?;
     check_fundamentals(&st, &req)?;
+    check_pie_data(&st, &req)?;
     Ok(Json(json!({"job_id": spawn_job(&st, Work::Sweep(req))})))
 }
 
@@ -272,7 +328,7 @@ struct NewSession {
 }
 
 async fn paper_create(State(st): State<AppState>, Json(body): Json<NewSession>) -> ApiResult {
-    if let Some(c) = &body.config { check_fundamentals(&st, c)?; }
+    if let Some(c) = &body.config { check_fundamentals(&st, c)?; check_pie_data(&st, c)?; }
     let live = st.live.clone();
     let v = blocking(move || {
         let broker = body.broker.unwrap_or_else(|| "alpaca".into());

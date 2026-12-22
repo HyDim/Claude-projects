@@ -1,6 +1,7 @@
 //! qbot: research-backed daily stock/ETF trading bot.
 //!
 //!   qbot download [--refresh] [--market us|eu|crypto]   fetch prices (US: + S&P 500 membership, risk-free rate)
+//!   qbot download --tickers TSM,ASML  fetch extra US tickers (for pies) into data/prices
 //!   qbot backtest [--market ..] [--strategy ..] [--capital ..]   run a strategy and print a summary
 //!   qbot research                  full validation run -> reports/research_results.json
 //!   qbot serve [--port 8787]       dashboard + API + 24/7 live paper-trading runner
@@ -11,6 +12,7 @@ mod download;
 mod journal;
 mod lab;
 mod live;
+mod pie;
 mod report;
 mod research;
 mod broker;
@@ -40,6 +42,9 @@ enum Cmd {
         /// us (default), eu (Xetra UCITS ETFs + SPY signal) or crypto (Coinbase EUR candles)
         #[arg(long, default_value = "us")]
         market: qbot_core::market::Market,
+        /// Fetch only these US tickers (comma-separated, e.g. TSM,ASML) into data/prices, for pies
+        #[arg(long)]
+        tickers: Option<String>,
     },
     /// Backtest a strategy (US default: the sleeve portfolio)
     Backtest {
@@ -69,6 +74,12 @@ enum Cmd {
         /// JSON file with a BacktestRequest (overrides the other flags)
         #[arg(long)]
         config: Option<std::path::PathBuf>,
+        /// For --strategy pie: the holdings, e.g. "NVDA=20,MSFT=15,AAPL=10" (weights are normalised)
+        #[arg(long)]
+        holdings: Option<String>,
+        /// For --strategy pie: drift (default), monthly or none
+        #[arg(long)]
+        rebalance: Option<String>,
     },
     /// Run the full validation study and write reports/research_results.json
     Research,
@@ -139,7 +150,8 @@ fn main() -> anyhow::Result<()> {
                 Ok(())
             }
         },
-        Cmd::Download { refresh, etfs_only, fundamentals, market } => {
+        Cmd::Download { tickers: Some(list), .. } => download::run_tickers(&list),
+        Cmd::Download { refresh, etfs_only, fundamentals, market, .. } => {
             download::run_market(market, refresh, etfs_only)?;
             if fundamentals && market == qbot_core::market::Market::Us { download::fundamentals(refresh) } else { Ok(()) }
         }
@@ -155,7 +167,7 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Backtest { market, strategy, capital, start, end, broker, contribution, config, .. } => {
+        Cmd::Backtest { market, strategy, capital, start, end, broker, contribution, config, holdings, rebalance, .. } => {
             let mut req: report::BacktestRequest = match config {
                 Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)?,
                 None => {
@@ -164,8 +176,18 @@ fn main() -> anyhow::Result<()> {
                     if let Some(c) = capital { r.capital = c; }
                     if let Some(s) = start { r.start = s.parse()?; }
                     if let Some(e) = end { r.end = Some(e.parse()?); }
+                    let pie = strategy.as_deref() == Some("pie");
+                    if pie { r.broker = "trading212_usd".into(); }
                     if let Some(b) = broker { r.broker = b; }
                     if strategy.is_some() { r.strategy = strategy; }
+                    if pie {
+                        let mut h = serde_json::Map::new();
+                        for part in holdings.as_deref().unwrap_or("").split(',').filter(|x| !x.trim().is_empty()) {
+                            let (t, w) = part.split_once('=').unwrap_or((part, "1"));
+                            h.insert(t.trim().to_string(), serde_json::json!(w.trim().parse::<f64>().map_err(|_| anyhow::anyhow!("bad weight in '{part}'"))?));
+                        }
+                        r.params = serde_json::json!({"holdings": h, "rebalance": rebalance.as_deref().unwrap_or("drift")});
+                    }
                     r.monthly_contribution = contribution;
                     r
                 }
@@ -183,6 +205,11 @@ fn main() -> anyhow::Result<()> {
                 out["request"] = serde_json::to_value(&res.request)?;
                 out["period"] = serde_json::json!([res.series["dates"][0], res.series["dates"].as_array().and_then(|a| a.last()).cloned()]);
                 out["notes"] = serde_json::json!(res.notes);
+            }
+            if let Some(pie) = &res.pie {
+                out["pie"] = pie.clone();
+                out["notes"] = serde_json::json!(res.notes);
+                out["annual"] = serde_json::json!(res.annual);
             }
             println!("{}", serde_json::to_string_pretty(&out)?);
             Ok(())
