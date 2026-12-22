@@ -74,7 +74,7 @@ def events(name,b,W,end):
         E+=[(s('wild')-.05,whoosh(.8),.35)]+[(s('wild')+.4+r.random()*.7,quack(int(r.integers(0,6))),.2) for _ in range(12)]+[(s('wild')+.7,splash(),.35)]+[(s('wild')+1.6+i*.21,quack(int(r.integers(0,6))),.13) for i in range(9)]
         E+=[(W('9','nine')-.05,fan(),.55)]+[(W('9','nine')+i*.06,quack(i%6),.25) for i in range(9)]
         E+=[(W('19','nineteen')-.1+i*.045,plop(int(r.integers(0,5))),.4) for i in range(19)]+[(W('19','nineteen'),thud(),.8),(W('19','nineteen')+.1,splash(),.5),(W('19','nineteen')+.65,wah(),.5)]
-        E+=[(s('lesson')+.05,whoosh(1.0),.4)]+[(s('lesson')+.6+i*.05,tick(),.6) for i in range(14)]+[(s('source')-.05,whoosh(.7),.3),(s('source')+.32,pop(2),.4),(s('ask')-.12,whoosh(),.35),(s('ask')+.35,quack(3),.35),(W('sank','ask')-.95,whoosh(.9),.35),(W('sank','ask')+.5,plop(1),.5),(W('sank','ask')+.85,quack(0),.3)]
+        E+=[(s('lesson')+.05,whoosh(1.0),.4)]+[(s('lesson')+.6+i*.05,tick(),.6) for i in range(14)]+[(s('source')-.05,whoosh(.7),.3),(s('source')+.32,pop(2),.4),(W('strong','source')-.05,pop(4),.5),(s('ask')-.12,whoosh(),.35),(s('ask')+.35,quack(3),.35),(W('sank','ask')-.95,whoosh(.9),.35),(W('sank','ask')-.05,thud(),.6),(W('sank','ask')+.5,plop(1),.5),(W('sank','ask')+.85,quack(0),.3)]
     if name=='copy-the-boss':
         E+=[(x-.35,whoosh(.4),.28) for x in(.95,2.35,3.6)]+[(x,ding(k),.4) for k,x in enumerate((.95,2.35,3.6))]+[(x,thud(),.25) for x in(.95,2.35,3.6)]
         E+=[(s('gold')-.12,whoosh(),.4),(s('gold')+.62,pop(1),.5),(s('gold')+1.0,ratchet(.6),.35),(W('nearly','gold')-.2,whoosh(.4),.3)]+[(W('nearly','gold')+i*.08,tick(),.7) for i in range(13)]+[(W('nearly','gold')+1.1,ding(5),.35),(s('blue')-.02,whoosh(.6),.35),(s('blue')+.66,pop(3),.5),(s('blue')+1.1,ratchet(.6),.35)]

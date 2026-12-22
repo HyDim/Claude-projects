@@ -6,11 +6,11 @@ The voice is computer-generated, so each post says so.
 
 > A grid bot can show you a profit every day while your money shrinks.
 >
-> We ran one on €100 of Bitcoin for a year. The finished trades added up to +€7. The account was down €33, because the coins it bought on the way down were still sitting there. Simply holding did worse that year (−€44), but across 122 start dates since 2016 holding made about six times as much on average.
+> We simulated one on €100 of Bitcoin, using a year of real daily prices. The finished trades added up to +€7. The account ended €33 down, because the coins it bought on the way down were still sitting there. Simply holding did worse that year (−€44), but across 122 start dates since 2016 holding made about six times as much on average. A few huge Bitcoin years do a lot of the lifting there. The bot lost money in about 1 in 4 of those years, holding in about 1 in 3.
 >
 > If you use one, look for "total profit", not "grid profit".
 >
-> Past results from our own test, with one set of settings. Not financial advice. Voice: AI.
+> A simulation with one set of settings, on past prices. Not financial advice. Voice: AI.
 >
 > #investing #bitcoin #tradingbot #moneytips #learnontiktok
 
@@ -19,6 +19,8 @@ The voice is computer-generated, so each post says so.
 > Out of 100 US stocks, about 3 doubled in six months and 5 lost half.
 >
 > Pick only the wildest ones and 9 doubled. 19 lost half.
+>
+> This was a strong market. In most years from 2010 to 2024, fewer than 2 in 100 doubled.
 >
 > Every "I doubled my money" post is one of the golden ducks. Nobody films the ones that sank.
 >

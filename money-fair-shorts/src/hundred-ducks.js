@@ -5,7 +5,7 @@ import beats from '../audio/hundred-ducks/beats.json'; import words from '../aud
 
 run((S, K) => {
   const { scene, camera, aim } = S, b = K.b, W = K.word;
-  const T = { three: b.three.start, five: b.five.start, wild: b.wild.start, nine: W('9', 'nine'), great: W('great', 'nine'), nineteen: W('19', 'nineteen'), lesson: b.lesson.start, twice: W('twice', 'lesson'), src: b.source.start, ask: b.ask.start, sank: W('sank', 'ask') };
+  const T = { three: b.three.start, five: b.five.start, wild: b.wild.start, nine: W('9', 'nine'), great: W('great', 'nine'), nineteen: W('19', 'nineteen'), lesson: b.lesson.start, twice: W('twice', 'lesson'), src: b.source.start, strong: W('strong', 'source') - 0.05, ask: b.ask.start, sank: W('sank', 'ask') };
   // fairground floor and the oval pond
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: rays('#f0b640', '#f6c763', 26, 0.5, 0.42), roughness: 0.75 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; scene.add(floor); scene.background = new THREE.Color('#f6c763');
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), new THREE.MeshBasicMaterial({ map: rays(C.aqua, '#83d2d2', 26, 0.5, 0.62), toneMapped: false })); wall.position.set(0, 18, -26); scene.add(wall);
@@ -32,7 +32,7 @@ run((S, K) => {
     { t: T.wild, d: 0.9, p: [1.0, 8.6, 13.0], l: [0, 0.2, 1.4], f: 34, creep: 0.03 },
     { t: T.nine - 0.55, d: 0.9, p: [0, 21.5, 16.6], l: [0, 0.4, -2.95], f: 34, creep: 0.012 },
     { t: T.lesson, d: 1.2, p: [0, 17.4, 18.0], l: [0, 0.4, -3.35], f: 34, creep: 0.012 },
-    { t: T.src, d: 0.9, p: [0, 10.6, 12.6], l: [0, 1.8, -5.6], f: 34, creep: 0.02 },
+    { t: T.src, d: 0.9, p: [0, 11.0, 13.6], l: [0, 1.8, -5.6], f: 34, creep: 0.006 },
     { t: T.ask, cut: 1, p: [-2.6, 2.0, 10.8], l: [-2.05, 1.35, 3.9], f: 34, creep: 0.05 },
     { t: T.sank - 0.95, d: 1.15, p: [0, 17.4, 18.0], l: [0, 0.4, -3.35], f: 34, creep: 0.02 },
   ], [{ t: T.three, a: 0.12 }, { t: T.five + 0.2, a: 0.16 }, { t: T.nine, a: 0.12 }, { t: T.nineteen, a: 0.22 }]);
@@ -41,8 +41,9 @@ run((S, K) => {
     aim(0, 0, 0, 9.5); waterTex.offset.set(0.02 * Math.sin(t * 0.7), -t * 0.012); bulbs.forEach((m, i) => (m.material.emissiveIntensity = (Math.floor(t * 5) + i) % 3 ? 0.15 : 1.6));
     const wildAt = T.wild + 0.5, second = t >= wildAt;
     up.set(t < T.three - 0.05 ? '~DOUBLED|?' : t < wildAt ? '~DOUBLED|3' : t < T.nine - 0.05 ? '~DOUBLED|?' : t < T.src + 0.3 || t > T.ask ? '~DOUBLED|9' : `${(Math.round(73 * out(seg(t, T.src + 0.3, W('73000', 'source') + 0.5)))).toString()},000|~CASES`, C.ink, (t > T.three && t < wildAt) || t > T.nine ? C.gold : C.ivory);
-    dn.set(t < T.five - 0.05 ? '~LOST HALF|?' : t < wildAt ? '~LOST HALF|5' : t < T.nineteen - 0.05 ? '~LOST HALF|?' : t < T.src + 0.3 || t > T.ask ? '~LOST HALF|19' : '~SINCE|END 2024', (t > T.five && t < wildAt) || (t > T.nineteen && (t < T.src + 0.3 || t > T.ask)) ? C.ivory : C.ink, (t > T.five && t < wildAt) || (t > T.nineteen && (t < T.src + 0.3 || t > T.ask)) ? C.ink : C.ivory);
-    up.g.scale.setScalar(1 + 0.14 * (pulse(t, T.three - 0.05, 0.4) + pulse(t, T.nine - 0.05, 0.4) + pulse(t, T.great, 0.3))); dn.g.scale.setScalar(1 + 0.14 * (pulse(t, T.five - 0.05, 0.4) + pulse(t, T.nineteen - 0.05, 0.4)));
+    const src = t >= T.src + 0.3 && t < T.ask, d5 = t >= T.five - 0.05 && t < wildAt, d19 = (t >= T.nineteen - 0.05 && t < T.src + 0.3) || t >= T.sank - 0.05, sunk = d5 || d19;
+    dn.set(src ? (t < T.strong ? '~SINCE|END 2024' : 'STRONG|~MARKET') : `~LOST HALF|${d5 ? 5 : d19 ? 19 : '?'}`, sunk ? C.ivory : C.ink, sunk ? C.ink : C.ivory);
+    up.g.scale.setScalar(1 + 0.14 * (pulse(t, T.three - 0.05, 0.4) + pulse(t, T.nine - 0.05, 0.4) + pulse(t, T.great, 0.3))); dn.g.scale.setScalar(1 + 0.14 * (pulse(t, T.five - 0.05, 0.4) + pulse(t, T.nineteen - 0.05, 0.4) + pulse(t, T.strong, 0.4) + pulse(t, T.sank - 0.05, 0.4)));
     const G = second ? g2 : g1, D = second ? s2 : s1, tg = second ? T.nine : T.three, td = second ? T.nineteen : T.five; let cr = 0;
     for (let i = 0; i < N; i++) {
       const p = info[i], w = second ? 1 : 0, amp = second ? 0.13 : 0.035, sp = second ? 7.5 : 2.6; let x = p.x + 0.06 * Math.sin(t * 0.9 + p.ph) + w * 0.07 * Math.sin(t * 5 + p.ph * 3), y = -0.02 + amp * Math.sin(t * sp + p.ph), z = p.z + 0.06 * Math.cos(t * 0.8 + p.ph), rx = amp * 1.3 * Math.sin(t * sp + p.ph + 1), ry = p.ry + 0.12 * Math.sin(t * 0.7 + p.ph) + w * 0.35 * Math.sin(t * 4 + p.ph), rz = amp * 1.2 * Math.cos(t * sp * 0.9 + p.ph), s = 0.86;

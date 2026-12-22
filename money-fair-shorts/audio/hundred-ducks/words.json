@@ -380,115 +380,175 @@
   {
     "text": "real",
     "start": 23.42,
-    "end": 23.48,
+    "end": 23.47,
     "id": "w63"
   },
   {
     "text": "cases",
-    "start": 23.49,
+    "start": 23.47,
     "end": 23.84,
     "id": "w64"
   },
   {
     "text": "since",
     "start": 23.91,
-    "end": 24.3,
+    "end": 24.25,
     "id": "w65"
   },
   {
     "text": "the",
-    "start": 24.3,
-    "end": 24.54,
+    "start": 24.25,
+    "end": 24.32,
     "id": "w66"
   },
   {
     "text": "end",
-    "start": 24.54,
-    "end": 24.78,
+    "start": 24.53,
+    "end": 24.71,
     "id": "w67"
   },
   {
     "text": "of",
-    "start": 24.78,
-    "end": 24.94,
+    "start": 24.71,
+    "end": 24.8,
     "id": "w68"
   },
   {
     "text": "2024.",
-    "start": 24.94,
-    "end": 26.13,
+    "start": 24.86,
+    "end": 26.08,
     "id": "w69"
   },
   {
-    "text": "So",
-    "start": 26.21,
+    "text": "And",
+    "start": 26.08,
     "end": 26.28,
     "id": "w70"
   },
   {
-    "text": "when",
+    "text": "that",
     "start": 26.33,
-    "end": 26.48,
+    "end": 26.59,
     "id": "w71"
   },
   {
-    "text": "someone",
-    "start": 26.48,
-    "end": 26.82,
+    "text": "was",
+    "start": 26.59,
+    "end": 26.8,
     "id": "w72"
   },
   {
-    "text": "shows",
-    "start": 26.84,
-    "end": 27.06,
+    "text": "a",
+    "start": 26.81,
+    "end": 26.88,
     "id": "w73"
   },
   {
-    "text": "you",
-    "start": 27.06,
-    "end": 27.2,
+    "text": "strong",
+    "start": 26.88,
+    "end": 27.28,
     "id": "w74"
   },
   {
-    "text": "their",
-    "start": 27.2,
-    "end": 27.43,
+    "text": "market.",
+    "start": 27.32,
+    "end": 28,
     "id": "w75"
   },
   {
-    "text": "golden",
-    "start": 27.43,
-    "end": 27.64,
+    "text": "Most",
+    "start": 28,
+    "end": 28.25,
     "id": "w76"
   },
   {
-    "text": "duck,",
-    "start": 27.92,
-    "end": 28.08,
+    "text": "years,",
+    "start": 28.45,
+    "end": 28.68,
     "id": "w77"
   },
   {
-    "text": "ask,",
-    "start": 28.45,
-    "end": 28.72,
+    "text": "fewer",
+    "start": 28.68,
+    "end": 28.81,
     "id": "w78"
   },
   {
-    "text": "how",
-    "start": 28.72,
-    "end": 28.98,
+    "text": "double.",
+    "start": 29.5,
+    "end": 29.8,
     "id": "w79"
   },
   {
-    "text": "many",
-    "start": 28.98,
-    "end": 29.21,
+    "text": "So",
+    "start": 29.8,
+    "end": 29.89,
     "id": "w80"
   },
   {
-    "text": "sank?",
-    "start": 29.21,
-    "end": 29.63,
+    "text": "when",
+    "start": 30.06,
+    "end": 30.07,
     "id": "w81"
+  },
+  {
+    "text": "someone",
+    "start": 30.07,
+    "end": 30.4,
+    "id": "w82"
+  },
+  {
+    "text": "shows",
+    "start": 30.4,
+    "end": 30.63,
+    "id": "w83"
+  },
+  {
+    "text": "you",
+    "start": 30.63,
+    "end": 30.71,
+    "id": "w84"
+  },
+  {
+    "text": "their",
+    "start": 30.81,
+    "end": 30.97,
+    "id": "w85"
+  },
+  {
+    "text": "golden",
+    "start": 31.17,
+    "end": 31.28,
+    "id": "w86"
+  },
+  {
+    "text": "duck,",
+    "start": 31.28,
+    "end": 31.6,
+    "id": "w87"
+  },
+  {
+    "text": "ask,",
+    "start": 31.6,
+    "end": 32.23,
+    "id": "w88"
+  },
+  {
+    "text": "how",
+    "start": 32.32,
+    "end": 32.35,
+    "id": "w89"
+  },
+  {
+    "text": "many",
+    "start": 32.35,
+    "end": 32.67,
+    "id": "w90"
+  },
+  {
+    "text": "sank?",
+    "start": 32.67,
+    "end": 32.92,
+    "id": "w91"
   }
 ]

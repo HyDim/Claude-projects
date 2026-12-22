@@ -1,10 +1,10 @@
 {
  "grid-bot": {"voice":"af_heart","speed":1.06,"lines":[
-  ["hook","This machine pays you coins all day. And it's quietly eating your money.",0.35],
+  ["hook","This machine pays you coins all day. And it can quietly eat your money.",0.35],
   ["how","It's called a grid bot. It buys every small dip, sells every small bounce, and keeps a little profit each time.",0.35],
-  ["test","We tested one on a hundred euros of Bitcoin, for the past year.",0.3],
-  ["app","The app said: up seven euros.",0.35],
-  ["account","The account said: down thirty-three.",0.6],
+  ["test","We simulated one. A hundred euros of Bitcoin, with the past year's real prices.",0.3],
+  ["app","The app would say: up seven euros.",0.35],
+  ["account","The account: down thirty-three.",0.6],
   ["why","How? The app only counts the trades that won. The coins that sank are still in the tank.",0.4],
   ["avg","That year, just holding lost even more. But over a hundred and twenty-two start dates, the bot made twenty-three euros on average. Just holding made a hundred and thirty-five.",0.4],
   ["ask","So when a bot shows you a profit, ask: what's still in the tank?",1.2]]},
@@ -16,7 +16,7 @@
   ["nine","Now nine double. Great!",0.45],
   ["nineteen","But nineteen lose half.",0.7],
   ["lesson","Wild stocks do win big more often. They lose big twice as often as that.",0.4],
-  ["source","That's from seventy-three thousand real cases, since the end of twenty twenty-four.",0.4],
+  ["source","That's from seventy-three thousand real cases, since the end of twenty twenty-four. And that was a strong market. Most years, fewer double.",0.4],
   ["ask","So when someone shows you their golden duck, ask: how many sank?",1.2]]},
  "copy-the-boss": {"voice":"af_heart","speed":1.06,"lines":[
   ["hook","A boss just bought shares in their own company. Should you copy them?",0.4],

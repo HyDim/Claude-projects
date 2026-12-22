@@ -32,7 +32,21 @@ US stocks at $1 or more, trading $1m+ a day, December 2024 to May 2026 (recomput
 | Calmest fifth | 0.0% | 0.2% | 0.3% |
 | Wildest fifth | 9.1% | 19.0% | 19.1% |
 
+These rows cover 73,160 pairs of a stock and a month-end, December 2024 to May 2026.
+
 This was a strong period. In most years from 2010 to 2024 only 0.4–1.6% doubled.
+
+## Single insider purchases, 2025 onwards
+
+The table above has clusters of three or more insiders. The coordinator also rechecked every clean purchase by an officer or director from January 2025, bought the day after the filing or later and held six months, before costs. Each was compared with the 20 stocks closest in price, trading volume and volatility on the same day.
+
+| | Insider purchases (1,391) | Similar stocks |
+|---|---|---|
+| Average gain | 12.8% | 12.8% |
+| Doubled | 6.3% | 5.8% |
+| Lost half | 8.2% | 10.1% |
+
+The average difference was 0.1 points, with a likely range from −4.2 to +4.1.
 
 ## The two leads that were attacked
 
