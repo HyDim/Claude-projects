@@ -20,7 +20,7 @@
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23h22M5 27h22" /><path class="brand-line" d="M6 18l6-6 5 4 9-9" /></svg>
       <div>
         <p class="brand-name">qbot</p>
-        <p class="brand-sub">Daily-rebalancing bot for US stocks and ETFs, every cost counted</p>
+        <p class="brand-sub">Daily trading bot for US stocks, EU funds and crypto, every cost counted</p>
       </div>
     </div>
     <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">
@@ -54,13 +54,25 @@
   <form class="settings" id="btForm" novalidate>
     <h2 class="settings-title">Backtest settings</h2>
 
+    <fieldset class="field-group bare">
+      <legend class="sr-only">Market</legend>
+      <div class="market-switch" id="btMarket"></div>
+    </fieldset>
+
+    <fieldset class="field-group" id="btStrategyGroup">
+      <legend>Strategy</legend>
+      <div id="btStrategies" class="checks"></div>
+    </fieldset>
+
     <fieldset class="field-group">
       <legend>Starting sum</legend>
       <div class="money-input">
-        <span aria-hidden="true">$</span>
-        <input type="number" id="btCapital" name="capital" min="100" step="100" inputmode="decimal" aria-label="Starting sum in US dollars" required>
+        <span class="cur" aria-hidden="true">$</span>
+        <input type="number" id="btCapital" name="capital" min="100" step="100" inputmode="decimal" aria-label="Starting sum" required>
       </div>
       <div class="quick-picks" id="btPicks" role="group" aria-label="Quick picks"></div>
+      <label>Monthly top-up <span class="money-input small"><span class="cur" aria-hidden="true">$</span><input type="number" id="btMonthly" min="0" step="10" inputmode="decimal" aria-describedby="btMonthlyHint"></span></label>
+      <p class="hint" id="btMonthlyHint">Paid in on the first trading day of each month. Yearly returns are time-weighted, so top-ups don’t count as gains.</p>
     </fieldset>
 
     <fieldset class="field-group">
@@ -82,31 +94,35 @@
       <p class="hint">Signals use the close; orders fill on the following trading day.</p>
     </fieldset>
 
-    <fieldset class="field-group">
+    <fieldset class="field-group us-portfolio">
       <legend>Strategy sleeves</legend>
       <div id="btSleeves" class="checks"></div>
     </fieldset>
 
-    <fieldset class="field-group">
+    <fieldset class="field-group us-portfolio">
       <legend>Risk overlays</legend>
       <div id="btOverlays" class="checks"></div>
     </fieldset>
 
     <details class="field-group more">
-      <summary>Taxes, fixed costs and leverage</summary>
+      <summary id="btMoreSummary">Taxes, fixed costs and leverage</summary>
+      <div class="us-only">
       <label class="check"><input type="checkbox" id="btTaxes"><span><b>Pay US taxes yearly</b><small>Realised gains and dividends are taxed with FIFO lots and wash-sale rules.</small></span></label>
       <div class="three-col" id="btTaxRates">
         <label>Short-term <span class="pct-input"><input type="number" id="btTaxST" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
         <label>Long-term <span class="pct-input"><input type="number" id="btTaxLT" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
         <label>Dividends <span class="pct-input"><input type="number" id="btTaxDiv" step="0.1" min="0" max="60"><span aria-hidden="true">%</span></span></label>
       </div>
-      <div class="two-col">
-        <label>Monthly fixed costs <span class="money-input small"><span aria-hidden="true">$</span><input type="number" id="btFixed" min="0" step="1" aria-describedby="btFixedHint"></span></label>
-        <label>Dividend withholding <span class="pct-input"><input type="number" id="btWithhold" min="0" max="50" step="1"><span aria-hidden="true">%</span></span></label>
       </div>
-      <p class="hint" id="btFixedHint">Data feeds, a VPS, the electricity for your PC. Withholding applies if you aren’t a US tax resident.</p>
+      <div class="two-col">
+        <label>Monthly fixed costs <span class="money-input small"><span class="cur" aria-hidden="true">$</span><input type="number" id="btFixed" min="0" step="1" aria-describedby="btFixedHint"></span></label>
+        <label class="us-only">Dividend withholding <span class="pct-input"><input type="number" id="btWithhold" min="0" max="50" step="1"><span aria-hidden="true">%</span></span></label>
+      </div>
+      <p class="hint" id="btFixedHint">Data feeds, a VPS, the electricity for your PC.<span class="us-only"> Withholding applies if you aren’t a US tax resident.</span></p>
+      <div class="us-portfolio">
       <label>Maximum leverage <input type="number" id="btLev" min="1" max="2" step="0.05"></label>
       <p class="hint">1.0 means no borrowing. Above 1, margin interest is charged at the broker’s rate.</p>
+      </div>
     </details>
 
     <div class="form-actions">
@@ -132,8 +148,8 @@
         <legend>Starting sums to compare</legend>
         <ul class="chip-list" id="swChips" aria-label="Starting sums"></ul>
         <div class="add-row">
-          <label class="sr-only" for="swAdd">Add a starting sum in dollars</label>
-          <span class="money-input small"><span aria-hidden="true">$</span><input type="number" id="swAdd" min="100" step="100" placeholder="50000"></span>
+          <label class="sr-only" for="swAdd">Add a starting sum</label>
+          <span class="money-input small"><span class="cur" aria-hidden="true">$</span><input type="number" id="swAdd" min="100" step="100" placeholder="50000"></span>
           <button type="button" class="btn ghost" id="swAddBtn">Add</button>
         </div>
       </fieldset>
@@ -166,15 +182,23 @@
   <form id="paperNew" class="paper-new" hidden novalidate>
     <h3>Start a paper session</h3>
     <div class="paper-new-grid">
+      <fieldset class="field-group bare span-all">
+        <legend class="sr-only">Market</legend>
+        <div class="market-switch" id="pnMarket"></div>
+      </fieldset>
       <label>Name <input type="text" id="pnName" maxlength="40" placeholder="e.g. 5k on Alpaca" required></label>
       <fieldset class="field-group bare">
         <legend>Starting sum</legend>
-        <div class="money-input"><span aria-hidden="true">$</span><input type="number" id="pnCapital" min="100" step="100" aria-label="Starting sum in US dollars" required></div>
+        <div class="money-input"><span class="cur" aria-hidden="true">$</span><input type="number" id="pnCapital" min="100" step="100" aria-label="Starting sum" required></div>
         <div class="quick-picks" id="pnPicks" role="group" aria-label="Quick picks"></div>
       </fieldset>
       <label>Broker cost preset <select id="pnBroker"></select></label>
     </div>
-    <details class="field-group more">
+    <fieldset class="field-group" id="pnStrategyGroup">
+      <legend>Strategy</legend>
+      <div id="pnStrategies" class="checks"></div>
+    </fieldset>
+    <details class="field-group more us-portfolio">
       <summary>Sleeves and overlays</summary>
       <div class="two-col top">
         <div><p class="sublabel">Strategy sleeves</p><div id="pnSleeves" class="checks"></div></div>
