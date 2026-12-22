@@ -1,0 +1,47 @@
+{
+ "duration": 33.39,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "You hid a hundred euros under the mattress, ten years ago. Nobody touched it. So why did it shrink?",
+   "start": 0.25,
+   "end": 5.379
+  },
+  {
+   "id": "same",
+   "text": "The note still says one hundred. But look what it buys.",
+   "start": 5.829,
+   "end": 8.598
+  },
+  {
+   "id": "basket",
+   "text": "Fill a basket for a hundred euros in twenty fifteen. Ten years later, the same basket costs a hundred and thirty.",
+   "start": 8.998,
+   "end": 15.632
+  },
+  {
+   "id": "left",
+   "text": "So your hundred now fills only seventy-seven percent of it.",
+   "start": 16.082,
+   "end": 19.198
+  },
+  {
+   "id": "why",
+   "text": "Prices rose about two and a half percent a year. You barely notice. It's a mouse, taking one crumb at a time.",
+   "start": 19.748,
+   "end": 26.035
+  },
+  {
+   "id": "fair",
+   "text": "Cash is still great for next month's rent.",
+   "start": 26.435,
+   "end": 28.423
+  },
+  {
+   "id": "ask",
+   "text": "But for money you won't touch for years, ask: what will it still buy?",
+   "start": 28.773,
+   "end": 32.194
+  }
+ ]
+}

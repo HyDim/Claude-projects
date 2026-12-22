@@ -1,12 +1,18 @@
 # The Money Fair
 
-Three short 3D cartoons about what we found while testing trading ideas for [qbot](../stock-quant-bot/). They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
+Nine short 3D cartoons about what we found while testing trading ideas for [qbot](../stock-quant-bot/). They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
 
 | Video | Length | What it teaches |
 |---|---|---|
 | [`grid-bot.mp4`](videos/grid-bot.mp4) | 41 s | A grid bot's app can show a profit while the account is losing money |
 | [`hundred-ducks.mp4`](videos/hundred-ducks.mp4) | 34 s | Wild stocks double more often, and lose half about twice as often as that |
 | [`copy-the-boss.mp4`](videos/copy-the-boss.mp4) | 35 s | Stocks that company bosses bought did no better than similar stocks |
+| [`joke-coins.mp4`](videos/joke-coins.mp4) | 29 s | Most meme coins lost money in the three months after a big listing |
+| [`mattress-money.mp4`](videos/mattress-money.mp4) | 33 s | Cash loses buying power slowly enough to miss |
+| [`seven-of-ten.mp4`](videos/seven-of-ten.mp4) | 33 s | Small fees can turn a rule that is usually right into a loss |
+| [`snail-mail.mp4`](videos/snail-mail.mp4) | 37 s | Copying politicians' reported trades didn't beat the average big stock |
+| [`best-monkey.mp4`](videos/best-monkey.mp4) | 39 s | With enough people trying, someone always looks like a genius |
+| [`fast-ride.mp4`](videos/fast-ride.mp4) | 37 s | Double and triple funds can fall so far that a boom doesn't fix it |
 
 [POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from.
 
@@ -16,7 +22,7 @@ You need Node 22.19 or newer, FFmpeg and Python 3.10 or newer.
 
 1. Run `npm install`.
 2. Change the words in `script.json`, or the pictures in `src/<video>.js`.
-3. If you changed the words, make the voice again. Download [`kokoro-v1.0.onnx` and `voices-v1.0.bin`](https://github.com/thewh1teagle/kokoro-onnx/releases) and save them in one folder as `kokoro.onnx` and `voices.bin`. Then run `pip install kokoro-onnx soundfile scipy`, `python audio/voice.py <that folder> <video>` and `bash tools/words.sh <video>`.
+3. If you changed the words, make the voice again. Download [`kokoro-v1.0.onnx` and `voices-v1.0.bin`](https://github.com/thewh1teagle/kokoro-onnx/releases) and save them in one folder as `kokoro.onnx` and `voices.bin`. Then run `pip install kokoro-onnx soundfile scipy`, `python audio/voice.py <that folder> <video>` and `bash tools/words.sh <video>`. If the captions need figures or full stops, put the text in `tools/captions.py` and run `python tools/captions.py <video>`.
 4. Run `pip install numpy scipy soundfile`, then `python audio/mix.py` to make the music and sound effects. Do this once on a fresh copy too, because the mixed sound isn't stored here.
 5. Look at a few moments first: `npm run build`, then `npm run stills -- grid-bot out/look.jpg 0,5,10`. The first time, run `npx playwright install chromium`.
 6. Run `bash tools/render.sh grid-bot`. Without a graphics card, allow around 20 to 30 minutes per video on four processor cores.

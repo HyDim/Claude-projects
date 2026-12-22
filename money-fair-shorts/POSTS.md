@@ -73,4 +73,94 @@ Video: [`copy-the-boss.mp4`](videos/copy-the-boss.mp4). Cover: [`cover-copy-the-
 >
 > #investing #stocks #stockpicking #moneytips #learnontiktok
 
+### A joke coin just launched. Too late to buy?
+
+Video: [`joke-coins.mp4`](videos/joke-coins.mp4). Cover: [`cover-joke-coins.jpg`](brand/cover-joke-coins.jpg)
+
+> A joke coin lands on a big exchange and everyone's talking about it. What if you buy the next day?
+>
+> We checked 23 of them. After three months, 15 had lost money and 10 of those had lost more than half. Two had doubled. The one in the middle was down 44%.
+>
+> 17 of the 23 did worse than Bitcoin over the same three months.
+>
+> Only 23 coins, all listed on one large exchange between 2019 and 2025, before trading fees. Past results, not financial advice. Voice: AI.
+>
+> #crypto #memecoins #bitcoin #moneytips #learnontiktok
+
+### Why your €100 shrank under the mattress
+
+Video: [`mattress-money.mp4`](videos/mattress-money.mp4). Cover: [`cover-mattress-money.jpg`](brand/cover-mattress-money.jpg)
+
+> Hide €100 for ten years and it still says €100. It just buys less.
+>
+> What cost €100 in the euro area at the end of 2015 cost about €130 at the end of 2025. So the same note now pays for about 77% of it. That works out at roughly 2.5% a year, slow enough to miss.
+>
+> Cash is still right for rent and emergencies. This is about money you won't touch for years.
+>
+> Euro-area average prices from Eurostat. Your own country and shopping will differ. Not financial advice. Voice: AI.
+>
+> #inflation #savings #personalfinance #moneytips #learnontiktok
+
+### Right 7 times out of 10, and still losing money
+
+Video: [`seven-of-ten.mp4`](videos/seven-of-ten.mp4). Cover: [`cover-seven-of-ten.jpg`](brand/cover-seven-of-ten.jpg)
+
+> You can be right most of the time and still lose money.
+>
+> We tested a popular rule on an S&P 500 fund: buy after a sharp dip, sell on the bounce. About 7 in 10 trades made money.
+>
+> With a €1 fee on every buy and every sell, €100 lost about €14 a year. With no fee it made about €2. Holding the same fund made about €15.
+>
+> Fees hurt most when the amount is small. Before you trade, work out what one click costs as a share of your money.
+>
+> One rule, €100 per trade, 2014 to 2026. Past results, not financial advice. Voice: AI.
+>
+> #investing #trading #stockmarket #moneytips #learnontiktok
+
+### Can you copy the stocks politicians buy?
+
+Video: [`snail-mail.mp4`](videos/snail-mail.mp4). Cover: [`cover-snail-mail.jpg`](brand/cover-snail-mail.jpg)
+
+> US politicians have to report their stock trades. Can you copy them and win?
+>
+> The reports are slow. Half of the trades took four weeks or longer to show up, and 18% came after the 45-day deadline.
+>
+> We copied 8,333 purchases by members of the House since 2014 anyway, buying when each report came out and holding for three months. The result was 0.6% a year behind the average big US stock. Even with no delay, the gain was only 0.2% a year. Both are small enough to be chance.
+>
+> House members only, stocks in the S&P 500, before costs. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #stockmarket #moneytips #learnontiktok
+
+### 100 monkeys, one genius
+
+Video: [`best-monkey.mp4`](videos/best-monkey.mp4). Cover: [`cover-best-monkey.jpg`](brand/cover-best-monkey.jpg)
+
+> Let 100 monkeys flip a coin every month: stocks or cash. After ten years, one of them looks like a genius.
+>
+> The best one typically turned $100 into $262, while the market made $194. So you follow that monkey for ten more years. It gets $221. The market gets $382.
+>
+> We ran this 5,000 times on real prices. The star beat the market again about 1 time in 100.
+>
+> A great track record can be plain luck, if enough people were trying. Ask how many there were.
+>
+> S&P 500 with dividends, 2007 to 2016, then 2017 to 2026. The coin flips are simulated. Not financial advice. Voice: AI.
+>
+> #investing #stocks #luck #moneytips #learnontiktok
+
+### Would you ride the market at triple speed?
+
+Video: [`fast-ride.mp4`](videos/fast-ride.mp4). Cover: [`cover-fast-ride.jpg`](brand/cover-fast-ride.jpg)
+
+> Some funds move two or three times as much as the market every day. More speed, more money?
+>
+> We put $100 on each in 1999. Eleven years later the normal ride had $109, the double $42 and the triple $10.
+>
+> Then came a long boom and the triple grew 58 times over. It still finished last: $604, against $959 for the normal ride. Double ended at $1,138, but at its lowest point it had lost 89%.
+>
+> If you lose 90%, you need ten times your money just to get back.
+>
+> A simulation on real S&P 500 prices from 1999 to December 2026, with typical fund costs. Real funds will differ. Not financial advice. Voice: AI.
+>
+> #investing #stocks #leverage #moneytips #learnontiktok
+
 For Instagram, swap the last hashtag for `#reels`.

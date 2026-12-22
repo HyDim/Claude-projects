@@ -82,13 +82,43 @@ def events(name,b,W,end):
         n1,n2=W('12.8%','result',0),W('12.8%','result',1); E+=[(n1-.05,ding(3),.5),(n1,thud(),.4),(n2-1.0,roll(1.0),.35),(n2-.03,ding(3),.5),(n2,thud(),.6),(n2+.05,fan(),.45)]
         E+=[(s('double')-.1,whoosh(),.35)]+[(W('six','double')+i*.07,pop(i),.45) for i in range(6)]+[(W('both','double')-.2+i*.07,pop(i),.45) for i in range(6)]
         E+=[(s('why')-.12,whoosh(),.35),(s('why')+.1,ratchet(4.6),.2),(W('but','why')-.1,whoosh(.7),.4),(W('but','why')+.35,wah(),.35),(s('ask')-.12,whoosh(),.35),(s('ask')+1.0,pop(4),.4),(W('what','ask')-.75,whoosh(.6),.3),(W('what','ask')+.5,ding(7),.4)]
+    wh=lambda *k:[(s(x)-.12,whoosh(),.38) for x in k]
+    if name=='mattress-money':
+        E+=[(.15,ratchet(.3),.3),(.5,whoosh(.8),.35),(1.72,thud(),.6),(W('shrink','hook')-.75,ratchet(.35),.35),(W('shrink','hook')-.4,whoosh(.5),.4),(W('shrink','hook')+.1,wah(),.5)]+[(2.1+i*.17,tick(),.8) for i in range(10)]
+        E+=wh('same','basket','left','why','fair','ask')+[(W('but','same')+.2+i*.095,plop(i%5),.16) for i in range(20)]+[(W('ten','basket')+i*.27,ding(-7+i),.16) for i in range(10)]+[(W('130','basket')-.05,ding(7),.5),(W('130','basket'),thud(),.5)]
+        E+=[(W('77%','left')-.55+i*.03,pop(i%5),.22) for i in range(23)]+[(W('77%','left')+.35,wah(),.55),(W('2.5%','why')-.05,ding(3),.4)]+[(W('mouse','why')-.1+i*.115,tick(),.7) for i in range(20)]+[(W('mouse','why')+.12+i*.62,pop(4),.35) for i in range(4)]
+        E+=[(s('fair')+.45+i*.11,ding(i%6),.17) for i in range(12)]+[(W('rent','fair')-.05,fan(),.45),(W('buy','ask')-.05,pop(1),.4),(W('buy','ask')+.35,ding(-5),.35)]
+    if name=='best-monkey':
+        E+=[(i*.17+r.random()*.1,ding(int(r.integers(-3,8))),.1) for i in range(15)]+[(W('heads','hook')-.1,whoosh(.4),.35),(W('heads','hook'),ding(4),.45),(W('tails','hook')-.05,ding(-6),.45)]
+        for k,a,z in(('best','262','194'),('next','221','382')): E+=[(s(k)-.12,whoosh(),.4)]+[(s(k)+.5+i*(W(z,k)-s(k)-.5)/36,plop(i%5),.13) for i in range(36)]+[(W(a,k)-.05,ding(4),.5),(W(z,k)-.05,ding(6),.5)]
+        E+=[(W('262','best'),fan(),.45),(W('382','next')+.1,wah(),.6),(s('genius')-.05,fan(),.6),(s('genius')+.3,pop(4),.5),(W('so','genius')-.15,whoosh(.6),.4)]+[(W('so','genius')+.1+i*.13,quack(i%6),.22) for i in range(9)]
+        E+=wh('why','runs','ask')+[(s('why')+i*.42,pop(i%5),.3) for i in range(6)]+[(W('one','why')-.05,ding(5),.5),(W('one','why')+.05,fan(),.35)]+[(s('runs')+.1+i*.05,tick(),.5) for i in range(int((W('5000','runs')+.4-s('runs'))/.05))]+[(W('1','runs')-.05,ding(2),.5),(W('1','runs'),thud(),.5),(W('how','ask')-.2,whoosh(.9),.4),(W('monkeys','ask'),pop(3),.4)]
+    if name=='fast-ride':
+        E+=[(W(k,'hook')-.05,ding(q),.45) for k,q in(('normal',0),('double',4),('triple',7))]+[(W(k,'hook'),whoosh(d),.3) for k,d in(('normal',.4),('double',.5),('triple',.6))]+wh('start','why','boom','end','ask')
+        E+=[(s('start')+1.7+i*.07,tick(),.7) for i in range(int((s('crash')-s('start')-.7)/.07))]+[(W('109','crash')-.05,ding(3),.5),(W('42','crash')-.05,ding(-2),.5),(W('10','crash')-.05,thud(),.8),(W('10','crash')+.1,wah(),.6),(W('90%','why')-.05,thud(),.6),(W('10','why')-.05,ding(3),.5)]
+        E+=[(s('boom')+.4+i*.09,ding(-10+int(i*.7)),.12) for i in range(32)]+[(s('boom')+.4,whoosh(2.6),.3),(W('58','boom')-.05,fan(),.6)]+[(W(k,'end')-.05,ding(q),.5) for k,q in(('959',2),('more',5),('604',-3))]+[(W('fall','ask')-.2,whoosh(.7),.55),(W('fall','ask')+.4,thud(),1.0),(W('fall','ask')+.75,ding(-8),.4)]
+    if name=='joke-coins':
+        E+=[(.02,whoosh(.5),.45),(.5,thud(),.8),(.55,ding(-3),.5),(1.0,fan(),.4),(W('shouting','hook')-.25,whoosh(.5),.4)]+[(W('shouting','hook')+i*.13,quack(int(r.integers(0,6))),.22) for i in range(13)]+wh('test','mid','btc','ask')
+        E+=[(W('23','test')-.4+i*.045,plop(i%5),.22) for i in range(23)]+[(W('buy','test'),ding(2),.4)]+[(W('wait','test')+i*.09,tick(),.7) for i in range(9)]+[(W('15','lost')-.05+i*.035,pop(int(r.integers(0,3))),.2) for i in range(15)]+[(W('10','lost')-.05+i*.04,plop(0),.25) for i in range(10)]+[(W('10','lost'),thud(),.7),(W('10','lost')+.35,wah(),.5)]
+        E+=[(W('two','won')-.05,ding(5),.5),(W('two','won')+.07,ding(8),.5),(W('two','won')+.1,fan(),.5),(W('44%','mid')-.7,whoosh(.5),.4),(W('44%','mid')-.03,thud(),.6),(s('btc')+.1,ding(1),.4)]+[(W('17','btc')-.05+i*.03,pop(i%4),.18) for i in range(17)]+[(s('ask')+.2+i*.15,quack(int(r.integers(0,6))),.16) for i in range(12)]+[(W('who','ask')-.15,whoosh(.8),.4),(W('before','ask')+.6,quack(2),.4)]
+    if name=='seven-of-ten':
+        H=[1,1,0,1,1,1,0,1,0,1]
+        for a,d in((.35,.23),(s('hits')+.05,.17)): E+=[(a+i*d,pop(3),.4) for i in range(10)]+[(a+(i+1)*d,ding(i%5) if h else tick(),.3 if h else .8) for i,h in enumerate(H)]
+        E+=[(W('loses','hook')-.35,whoosh(.4),.35),(W('loses','hook')+.1,wah(),.55)]+[(W('loses','hook')-.2+i*.09,ding(-6+i%5),.12) for i in range(12)]+wh('rule','hits','fee','free','ask')+[(s('rule')+.2,whoosh(1.2),.3),(W('dip','rule')-.03,plop(0),.5),(W('buy','rule'),pop(1),.4),(W('sell','rule'),pop(4),.4),(W('bounce','rule')-.03,ding(6),.4),(W('100','rule')-.1,ding(2),.35),(W('12','rule')-.05,ding(4),.35),(W('nice','hits'),fan(),.45)]
+        E+=[(W('1','fee',k)-.2,whoosh(.35),.25) for k in(0,1)]+[(W('1','fee',k)+.2,ding(-4),.5) for k in(0,1)]+[(W('1','fee',1)+1.15+i*.09,ding(-7+i%4),.2) for i in range(14)]+[(s('result')-.05,whoosh(.5),.35),(W('14','result')-.05,thud(),.8),(W('14','result')+.1,wah(),.6)]
+        E+=[(W('2','free')-.15+i*.15,plop(i),.45) for i in(0,1)]+[(W('15','free')-.93+i*.07,plop(i%5),.3) for i in range(15)]+[(W('15','free')-.05,fan(),.5),(W('click','ask')-.05,thud(),.7),(W('click','ask')+.02,pop(0),.6),(W('click','ask')+.45,ding(-4),.5)]
+    if name=='snail-mail':
+        E+=[(.1,fan(),.35),(W('can','hook')-.3,whoosh(.5),.4),(W('can','hook')+.2,quack(3),.4),(W('copy','hook'),pop(3),.4)]+wh('snail','late','test','result','fast','ask')+[(s('snail')+.3+i*.42,plop(0),.2) for i in range(11)]+[(W('report','snail')+i*.105,tick(),.7) for i in range(26)]+[(W('four','snail')+.05,ding(3),.5)]
+        E+=[(s('late')+.05+i*.09,pop(i),.35) for i in range(5)]+[(W('five','late')-.1,ding(-5),.5),(W('deadline','late'),thud(),.7),(W('deadline','late')+.12,wah(),.45)]+[(W('8000','test')-.4+i*.1,pop(int(r.integers(0,5))),.22) for i in range(40)]+[(W('2014','test')+.1,ding(5),.45),(W('three','test')-.1,ding(2),.4)]
+        E+=[(s('result')+.1,whoosh(2.2),.3),(W('behind','result')-.6,whoosh(.6),.35),(W('0.5%','result')-.3,pop(2),.45),(W('0.5%','result')-.02,thud(),.55),(W('no','fast')+.18,whoosh(1.0),.6),(W('no','fast')+.3,thud(),.6)]+[(W('no','fast')+.4+i*.13,hoof(i),.25) for i in range(24)]+[(W('zero','fast')-.1,ding(-2),.5),(W('zero','fast'),wah(),.35),(W('good','ask')-.1,ding(5),.45),(W('just','ask')-.05,ding(-1),.45),(W('famous','ask')+.6,quack(1),.35)]
     return E
-SONG={'grid-bot':(60,156,11,['I','I','V','V','ii','V7','I','I']),'hundred-ducks':(65,168,24,['I','vi','IV','V','I','vi','ii','V7']),'copy-the-boss':(62,184,37,['I','IV','I','V','I','IV','V7','I'])}
-QUIET={'grid-bot':('account','avg'),'hundred-ducks':('nineteen','source'),'copy-the-boss':('result','double')} # the tune stops here, only the beat goes on
+SONG={'grid-bot':(60,156,11,['I','I','V','V','ii','V7','I','I']),'hundred-ducks':(65,168,24,['I','vi','IV','V','I','vi','ii','V7']),'copy-the-boss':(62,184,37,['I','IV','I','V','I','IV','V7','I']),
+ 'mattress-money':(63,150,41,['I','vi','ii','V7','I','IV','V','I']),'best-monkey':(67,176,52,['I','I','IV','I','V','V7','I','I']),'fast-ride':(60,188,63,['I','V','vi','IV','I','V','V7','I']),'joke-coins':(66,172,77,['I','IV','V','I','ii','V','V7','I']),'seven-of-ten':(64,160,85,['I','V','I','V7','IV','I','V','I']),'snail-mail':(61,142,96,['I','IV','ii','V','I','vi','V7','I'])}
+QUIET={'grid-bot':('account','avg'),'hundred-ducks':('nineteen','source'),'copy-the-boss':('result','double'),'mattress-money':('left','why'),'best-monkey':('why','runs'),'fast-ride':('why','boom'),'joke-coins':('lost','won'),'seven-of-ten':('result','free'),'snail-mail':('fast','ask')} # the tune stops here, only the beat goes on
 def lufs(f):
     e=subprocess.run(['ffmpeg','-hide_banner','-i',f,'-af','ebur128=peak=true','-f','null','-'],capture_output=True,text=True).stderr; e=e[e.rindex('Summary'):]; return float(re.search(r'I:\s+(-?[\d.]+)',e)[1]),float(re.search(r'Peak:\s+(-?[\d.]+)',e)[1])
 for name in sys.argv[1:] or SONG:
-    d=f'{root}/audio/{name}'; J=json.load(open(d+'/beats.json')); b={x['id']:x for x in J['beats']}; ws=json.load(open(d+'/words.json')); nz=lambda s:re.sub(r'\.$','',re.sub(r'[^a-z0-9.%]','',s.lower()))
+    d=f'{root}/audio/{name}'; J=json.load(open(d+'/beats.json')); b={x['id']:x for x in J['beats']}; ws=json.load(open(d+'/words.json')); nz=lambda s:re.sub(r'[^a-z0-9.%]','',s.lower()).strip('.')
     def W(w,k,n=0): return [x['start'] for x in ws if b[k]['start']-.25<=x['start']<=b[k]['end']+.3 and nz(x['text'])==w][n]
     v,sr=sf.read(d+'/voice.wav'); v=resample_poly(v,2,1); v=sosfilt(butter(2,85,'high',fs=SR,output='sos'),v); v=v+.18*bp(v,2500,6500); N=len(v); dur=N/SR; v*=.8/np.abs(v).max()
     key,bpm,seed,prog=SONG[name]; q0,q1=QUIET[name]; cuts=[(b[q0]['start'],b[q1]['start'])]

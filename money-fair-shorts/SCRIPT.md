@@ -1,6 +1,6 @@
 # Scripts, numbers and sources
 
-The spoken words live in [`script.json`](script.json). All three videos describe past results. None of them is a forecast or advice.
+The spoken words live in [`script.json`](script.json). All nine videos describe past results. None of them is a forecast or advice.
 
 ## 1. The bot that pays you while you lose
 
@@ -40,3 +40,79 @@ This was a simulation on past prices. Nobody's money was in it. The bot had 20 l
 | 6 in 100 | 6.3% and 5.8% doubled |
 
 The difference was 0.1 points, with a likely range from −4 to +4. A small edge could still be hiding in there, but this test doesn't show one. The result is recorded in [research/17](../stock-quant-bot/research/17-double-in-six-months.md). [research/09](../stock-quant-bot/research/09-politician-and-insider-trades.md) is a separate, longer test on S&P 500 companies only. It found a small edge that could be luck.
+
+## 4. The joke coin
+
+> A joke coin just landed on a big crypto exchange. Everyone's shouting about it. Too late to buy? We checked twenty-three of them. Buy one day after the listing. Wait three months. Fifteen lost money. Ten of those lost more than half. And two doubled! Those are the two you hear about. The coin in the middle was down forty-four percent. And seventeen of the twenty-three did worse than plain Bitcoin. So when everyone is shouting about a coin, ask: who bought it before me?
+
+| Number | Meaning |
+|---|---|
+| 23 coins | Every meme coin in our list with a spot listing on one large exchange and three months of prices after it, July 2019 to October 2025. Bought at the close one day after listing, held 90 days, before fees |
+| 15, 10 and 2 | 15 lost money, 10 lost at least half (the tenth lost 56%, the eleventh 46%), 2 doubled |
+| −44% | The median. The average was −12%, pulled up by the few winners |
+| 17 of 23 | Did worse than Bitcoin over the same 90 days |
+
+With only 23 coins the exact shares could easily have come out differently. The coin sizes and order on screen follow the real results, but no coin is named. More in [research/11](../stock-quant-bot/research/11-memecoins.md).
+
+## 5. The €100 under the mattress
+
+> You hid a hundred euros under the mattress, ten years ago. Nobody touched it. So why did it shrink? The note still says one hundred. But look what it buys. Fill a basket for a hundred euros in twenty fifteen. Ten years later, the same basket costs a hundred and thirty. So your hundred now fills only seventy-seven percent of it. Prices rose about two and a half percent a year. You barely notice. It's a mouse, taking one crumb at a time. Cash is still great for next month's rent. But for money you won't touch for years, ask: what will it still buy?
+
+| Number | Meaning |
+|---|---|
+| €100 to €130 | Euro-area consumer prices rose 29.5% from December 2015 to December 2025 (Eurostat HICP, all items, index 100.03 to 129.56) |
+| 77% | 100 ÷ 129.5 |
+| 2.5% a year | The yearly rate is 2.6% |
+
+The sign on the shelf shows the real index for each December. Prices in Bulgaria rose more, 44% over the same ten years, so €100 worth of money there kept about 69% of what it bought. The voice says "about two and a half percent".
+
+## 6. Right seven times out of ten
+
+> This trader is right seven times out of ten. And still loses money. The rule is popular. Buy the dip, sell the bounce. We tested it with a hundred euros, on twelve years of real prices. Seven in ten trades made money. Nice shooting. But every buy costs one euro. And every sell costs one more. That's about seventeen euros a year. So the trader loses fourteen euros a year. With no fee at all? Up two. And just holding the fund, doing nothing? Up fifteen. So before you trade, ask: what does one click cost?
+
+| Number | Meaning |
+|---|---|
+| 7 in 10 | 67% to 70% of trades made money, depending on whether you buy at the close or the next morning |
+| €17 a year | 8.3 trades a year, €1 to buy and €1 to sell |
+| −€14, +€2, +€15 | Average yearly result on a steady €100: with the €1 fees (−€14.2), with no fee (+€2.4) and holding the fund (+€14.8) |
+
+The rule is RSI(2): buy when the last two days fell sharply, sell on the rebound. Tested on an S&P 500 fund traded in euros, 2014 to 2026, with 0.07% lost to the price gap on each side. From [research/06](../stock-quant-bot/research/06-small-account-short-term.md), table 6.2.
+
+## 7. Copying politicians by snail mail
+
+> US politicians have to tell you which stocks they buy. So, can you just copy them? There's a catch. The report comes by snail. Half of them took four weeks or longer. And almost one in five came after the legal deadline. We copied them anyway. Over eight thousand purchases by members of the House, since twenty fourteen. Each one held for three months. Against the average big stock, we ended up a bit behind. A little over half a percent a year. Blame the snail? No. Even with no delay at all, the gain was close to zero. So before you copy someone famous, ask: are they good, or just famous?
+
+| Number | Meaning |
+|---|---|
+| Half, four weeks | The median time from trade to report is 28 days, from 6,038 electronic House reports, 2014 to 2026 |
+| Almost one in five | 18% were filed after the 45-day deadline |
+| 8,333 purchases | Purchases of S&P 500 stocks by House members, bought when the report came out and held for three months |
+| −0.6% a year | Against an equal mix of all S&P 500 stocks, before costs (t = −0.6, so it could be chance) |
+| Close to zero | +0.2% a year when bought on the trade date itself, which nobody outside could do |
+
+House members only. The Senate isn't in the test. From [research/09](../stock-quant-bot/research/09-politician-and-insider-trades.md). The video names nobody and no party, and doesn't say anyone broke a law.
+
+## 8. A hundred monkeys
+
+> A hundred monkeys flip a coin every month. Heads, they own the stock market. Tails, they sit in cash. Ten years later, the best monkey turned a hundred dollars into two hundred and sixty-two. The market made a hundred and ninety-four. A genius! So you follow that monkey. Ten more years. The genius: two hundred and twenty-one. The market: three hundred and eighty-two. It was never skill. With a hundred monkeys, one of them always gets lucky. We ran this five thousand times, on real prices. The star beat the market again about one time in a hundred. So when someone shows you a winning record, ask: how many monkeys were there?
+
+| Number | Meaning |
+|---|---|
+| $262 and $194 | The typical best of 100 monkeys after January 2007 to December 2016, and the S&P 500 with dividends |
+| $221 and $382 | The same monkey over January 2017 to December 2026, and the S&P 500. A random monkey typically got $222 |
+| 1 in 100 | The star beat the market again in 1.1% of 5,000 rounds |
+
+Each month a coin flip puts the monkey in the S&P 500 or in US Treasury bills, with no costs. "Typical" means the median over 5,000 rounds. December 2026 is counted up to the last price we had. The code is in [`facts/more_numbers.py`](facts/more_numbers.py).
+
+## 9. The triple-speed ride
+
+> Three rides on one stock market. Normal. Double speed. Triple speed. Which one do you pick? A hundred dollars on each, in nineteen ninety-nine. Eleven years later. Normal: a hundred and nine. Double: forty-two. Triple: ten. Triple speed works on the way down, too. And when you lose ninety percent, you need ten times your money just to get back. Then came seventeen great years. Triple grew fifty-eight times over! The final score? Normal: nine hundred and fifty-nine. Double: a bit more. Triple: six hundred and four. So before you pick the fast ride, ask: how far can it fall?
+
+| Number | Meaning |
+|---|---|
+| $109, $42, $10 | $100 from January 1999 to December 2009 in the S&P 500 with dividends, and in a fund that moves two or three times as much each day |
+| 58 times | Triple grew from $10.35 to $604 between January 2010 and December 2026 |
+| $959, $1,138, $604 | The whole stretch, January 1999 to 18 December 2026 |
+| 90% and ten times | From $10 back to $100 |
+
+These funds didn't exist in 1999, so the early years are a model: two or three times the daily return, minus interest on the borrowed part and 1.7% or 2.5% a year in costs. Double ended slightly ahead of normal after falling 89% on the way. Start in 2010 instead and both fast rides win easily. The code is in [`facts/more_numbers.py`](facts/more_numbers.py), and [research/05](../stock-quant-bot/research/05-leveraged-sp500.md) has more.

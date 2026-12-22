@@ -3,7 +3,8 @@
 ## Plan and state
 
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
-- [ ] Ideas for later: why a stop-loss doesn't always save you, inflation against cash, memecoins
+- [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
+- [ ] Ideas for later: why a stop-loss doesn't always save you, backtests that look perfect, adding a little every month
 
 ## Decisions
 
@@ -17,6 +18,8 @@
 
 ## Traps
 
+- For the newer six videos, `tools/captions.py` holds the caption text and puts it back on whisper's timings. Run it after `tools/words.sh`.
+- A toy or sign that is never placed sits at 0, 0, 0 and shows up in the first set.
 - Whisper writes "gridbot", "3." and a capital after "ask,". `tools/words.sh` corrects these.
 - `hyperframes check` reports `Math.random`, `performance.now`, timers and a missing timeline. The first three are inside three.js and are never called while drawing. The scenes listen to `hf-seek`, so they need no timeline.
 - A frame takes 0.4 to 1 second to draw without a graphics card. Look at stills before rendering.
@@ -34,6 +37,12 @@ Three posts a week: Monday, Wednesday and Friday at 18:30 Sofia time, on all thr
 | `grid-bot` | Wed 23 Dec 2026 |
 | `hundred-ducks` | Fri 25 Dec 2026 |
 | `copy-the-boss` | Mon 28 Dec 2026 |
+| `joke-coins` | Wed 30 Dec 2026 |
+| `mattress-money` | Fri 1 Jan 2027 |
+| `seven-of-ten` | Mon 4 Jan 2027 |
+| `snail-mail` | Wed 6 Jan 2027 |
+| `best-monkey` | Fri 8 Jan 2027 |
+| `fast-ride` | Mon 11 Jan 2027 |
 
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.

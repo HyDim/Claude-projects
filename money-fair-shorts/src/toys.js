@@ -7,7 +7,7 @@ export class Flock {
   // parts: [{geo, color, ink, tint}] ; tint:true parts take the per-toy colour
   constructor(to, n, parts) { this.n = n; this.d = new THREE.Object3D(); this.c = new THREE.Color(); this.c2 = new THREE.Color(); this.t = []; this.all = [];
     for (const p of parts) { const m = new THREE.InstancedMesh(p.geo, p.tint ? new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.32, metalness: 0.14 }) : paint(p.color), n); m.castShadow = true; m.receiveShadow = true; this.all.push(m); if (p.tint) this.t.push(m); if (p.ink !== 0) this.all.push(new THREE.InstancedMesh(p.geo, ink(p.ink || 3.5), n)); }
-    for (const m of this.all) { m.frustumCulled = false; to.add(m); } for (let i = 0; i < n; i++) this.tint(i, C.ivory); }
+    for (const m of this.all) { m.frustumCulled = false; to.add(m); } for (let i = 0; i < n; i++) { this.tint(i, C.ivory); this.put(i, 0, -50, 0); } }
   put(i, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { const d = this.d; d.position.set(x, y, z); d.rotation.set(rx, ry, rz, 'YXZ'); d.scale.setScalar(Math.max(0.0001, s)); d.updateMatrix(); for (const m of this.all) m.setMatrixAt(i, d.matrix); }
   tint(i, a, b, k = 0) { this.c.set(a); if (b) this.c.lerp(this.c2.set(b), k); for (const m of this.t) m.setColorAt(i, this.c); }
   flush() { for (const m of this.all) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
