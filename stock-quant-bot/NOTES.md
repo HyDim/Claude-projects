@@ -305,3 +305,11 @@ Open:
 - A day without every final price isn't traded and its orders lapse. If the price comes later, that day is booked at its own close. `plan.unbooked` lists such days since the last booked one, with the missing prices and the orders the reader may have placed.
 - Xetra closes at 14:00 on its last trading day of the year (`calendar::xetra_early_close`, source in its comment). `plan.trade_at` carries the real time.
 - Real money: `broker::alpaca::BrokerSession` is needed to make an Alpaca client and refuses `Market::paper_only()`. A session whose saved settings can't be read now gets status "error" instead of turning into a US session.
+
+## Doubling €300 in six months (research/17), 2026-12-22
+
+- Seven searches, about 280 tests: no repeatable 2x. Insider clusters doubled as often as similar stocks (about 7% each since 2025).
+- Two leads (20%+ jump on results; biotech below net cash) shrank to about 1–6 and 4–9 points after a red-team check, and to about zero without the best five trades. Not built.
+- Lesson: when matching control stocks, measure volatility BEFORE the event. Including the jump made an edge look twice as big.
+- Lesson: the shared Hugging Face price copy lacks companies gone before late 2024 and misses many reverse splits. Report 2025 onwards separately and correct splits.
+- Paper-track only: backlog growth (February 2027), biotech below net cash (March 2027), crypto trend plus SXR8 (dashboard).
