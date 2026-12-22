@@ -3,24 +3,24 @@
 Researcher brief, written 2026-12-22. The question: is there any systematic, long-only memecoin strategy that an EU retail trader can run, that beats the S&P 500 in EUR (SXR8) after every cost, and that adds something to `crypto_trend_v1` (research/07)? This file uses the published evidence and our own backtests on a Binance universe that keeps delisted symbols. It follows research/07 (crypto) and research/10 (crypto branch-out), and it adds its trials to their count.
 
 **How to read this.**
-- Literature figures are as the authors report them. Each reference is marked **[full text]**, **[abstract]** or **[secondary]** for what I actually opened (§9).
-- "Our numbers" come from my own Python replication. The pre-registration (§3) was written before any memecoin price series was loaded. Scripts and data are listed in §8.
+- Literature figures are as the authors report them. Each reference is marked **[full text]**, **[abstract]** or **[secondary]** for what I actually opened (§11).
+- "Our numbers" come from my own Python replication. The pre-registration (§3) was written before any memecoin price series was loaded. Scripts and data are listed in §10.
 - Returns are in **EUR**. Binance prices are in USDT and were converted with the daily EURUSD rate, assuming USDT = USD (§3).
 - Crypto Sharpe ratios are annualised with √365 and SXR8's with √252, both against zero. Cash earns 0%.
 - Full sample: **2019-07-05 to 2026-11-30.** It starts on DOGE's first Binance close. Sub-periods are S1 2019-07 to 2021 (mania), S2 2022 (bust) and S3 2023 to 2026-11.
 
 **Bottom line: no. Build nothing.** Of 29 pre-registered trials, none clears the bar.
 - **Buy-and-hold meme baskets beat the S&P 500 on CAGR, but only because of one year.**
-  - The equal-weight basket made **+54.5%/yr** against SXR8's **+14.7%**. Its Sharpe was **0.75** against **0.89**, and it fell **−92%** from peak to trough.
-  - All of the gain comes from DOGE and SHIB in 2021 (+15,000% that year). From 2022 to 2026-11 the basket returned **−30%/yr**.
+  - The equal-weight basket made +54.5%/yr against SXR8's +14.7%. Its Sharpe was 0.75 against 0.89, and it fell −92% from peak to trough.
+  - All of the gain comes from DOGE and SHIB in 2021 (+15,000% that year). From 2022 to 2026-11 the basket returned −30%/yr.
   - It lost money in 2022, 2023–26 as a whole, 2025 and 2026.
 - **Trend-following on each memecoin** (the `crypto_trend_v1` rule, vol-scaled) is the best family. It still fails.
   - The three versions made 22–32%/yr with a Sharpe of 0.78–0.84 and a max drawdown of −28% to −37%.
   - They beat SXR8 on CAGR but **not on Sharpe**. They lose to it in 2023–26, the only period with a real meme universe (6 to 40 coins).
   - Since 2022 the best version returned +10.7%/yr against SXR8's +11.1%.
-  - Their Sharpe is exactly what the best of 29 zero-skill random timers on the same coins produces: median **0.84**, P = 0.50.
+  - Their Sharpe is exactly what the best of 29 zero-skill random timers on the same coins produces: median 0.84, P = 0.50.
 - **Buying after a Binance listing loses.** This held at every entry delay and holding period we tested.
-  - Median excess return over BTC: **−8% (7 days), −18% (30 days) and −46% (90 days)** after day-1 entry on 23 spot listings.
+  - Median excess return over BTC after day-1 entry on 23 spot listings: −8% (7 days), −18% (30 days) and −46% (90 days).
   - 55 perp listings give the same picture.
   - The listing pop belongs to holders *before* the listing. This replicates research/10's B09 result for memecoins specifically.
 - **Attention breakouts** (a 7-day high on at least 2× volume) made +11%/yr at a Sharpe of 0.45 with a −72% drawdown. A cost drag of 9%/yr eats most of the gross edge. At Kraken costs the CAGR is −2%/yr.
@@ -36,7 +36,7 @@ Researcher brief, written 2026-12-22. The question: is there any systematic, lon
     - 0.2–2% of pump.fun launches "graduate" to a DEX.
     - 76% of new Solana DEX tokens in H1 2025 were flagged as rug pulls.
     - 11.6 million tokens stopped trading in 2025 alone.
-  - A truly unfiltered universe would look worse than ours, not better.
+  - A truly unfiltered universe would look worse than ours.
 
 ---
 
@@ -98,7 +98,7 @@ I found **no peer-reviewed paper that tests a systematic, long-only, net-of-cost
 
 ## 3. Pre-registration (written before any memecoin return was computed)
 
-The full text is in `PREREGISTRATION.txt` (§8). Before writing it I had seen only symbol lists, one order-book snapshot and the literature. Four clarifications (C1–C4) were added while coding, before any result existed.
+The full text is in `PREREGISTRATION.txt` (§10). Before writing it I had seen only symbol lists, one order-book snapshot and the literature. Four clarifications (C1–C4) were added while coding, before any result existed.
 
 **Hypotheses.**
 - H1: a meme basket beats SXR8.
@@ -184,7 +184,7 @@ PAPER ONLY means passing the first leg but not the others. Otherwise EXCLUDE.
   - The fall from 40 to 22 eligible coins in 2026 is volume dying away, not delistings.
 - **Delistings: zero.** All 55 STRICT coins still traded on 2026-11-30, and none has an internal gap. Binance has listed memes late and rarely delisted them. The survivorship problem sits upstream of Binance (§6).
 - **Reproduction:** our `crypto_trend_v1` on Coinbase EUR data, 2017-07 to 2026-11, gives **CAGR 31.6%, Sharpe 1.12, MaxDD −37.2%**. That matches research/07 §8.1 exactly.
-- **Order books (§3 and §7):** at €1k, DOGE, SHIB and PEPE cost 2–3 bp beyond the fee. Most mid-cap memes cost 5–30 bp. PONKE, GIGA and BOB cost 150–1,200 bp. Kraken's EUR meme books are much thinner: of the 39 we fetched, 12 had less than €50 of asks within 2% of mid.
+- **Order books (§3 and §9):** at €1k, DOGE, SHIB and PEPE cost 2–3 bp beyond the fee. Most mid-cap memes cost 5–30 bp. PONKE, GIGA and BOB cost 150–1,200 bp. Kraken's EUR meme books are much thinner: of the 39 we fetched, 12 had less than €50 of asks within 2% of mid.
 
 ---
 
@@ -235,8 +235,7 @@ PAPER ONLY means passing the first leg but not the others. Otherwise EXCLUDE.
 | M10b v1 + 20% M05 | 1.80 / +66% | −1.46 / −21% | 0.89 / +21% | 0.57 / +11.2% | yes | 1 |
 | M10c v1 + 10% M02 | 1.85 / +150% | −1.51 / −29% | 0.75 / +21% | 0.42 / +8.5% | yes | 1 |
 
-Two patterns stand out:
-- **Every positive meme result is S1, which means DOGE and SHIB in 2021.** In S3, the only period where the universe holds more than two coins, *no* meme strategy beats SXR8's Sharpe of 1.27, and every buy-and-hold basket loses money.
+- **Every positive meme result comes from S1, that is, from DOGE and SHIB in 2021.** In S3, the only period where the universe holds more than two coins, *no* meme strategy beats SXR8's Sharpe of 1.27, and every buy-and-hold basket loses money.
 - The trend rules "beat" SXR8 in S2 only by being flat (0–3%) while SXR8 fell 14%.
 
 ### 5.3 Calendar years (%)
@@ -284,7 +283,7 @@ Two patterns stand out:
 ---
 
 ## 6. Survivorship: what we could and could not measure
-1. **Within Binance, survivorship bias is zero by construction:** none of the 55 STRICT memes was delisted, so the survivors-only reruns D1 and D2 equal M02 and M05. That is not reassuring. It shows that Binance's filter acts *before* listing.
+1. **Within Binance, survivorship bias is zero by construction:** none of the 55 STRICT memes was delisted, so the survivors-only reruns D1 and D2 equal M02 and M05. That is not reassuring: it means Binance's filter acts *before* listing.
    - Binance lists a meme once its volume and market cap make it listable, which is after the early run that created them. We can't measure that run: there are no pre-listing prices in the archive.
    - Our listing table shows what happens next: a median −13% to −44% over 30–90 days.
 2. **The relevant base rate is on-chain**, and it is dreadful:
@@ -299,7 +298,7 @@ Two patterns stand out:
    - Gate.io's public archive starts in 2023 and has no index of delisted pairs.
    - Tickers get reused: Gate's "ELON" is now "Echelon", not Dogelon Mars.
    - A keyword-based DEX universe in the style of Li et al. would need paid on-chain data.
-4. **Direction of the bias.** Every exclusion removes coins that went to zero. A truly survivorship-free meme basket would therefore do *worse* than our M02, which already fails. **The conclusion is robust to the bias we couldn't measure.**
+4. **Direction of the bias.** Every exclusion removes coins that went to zero. A truly survivorship-free meme basket would therefore do *worse* than our M02, which already fails, so the bias we couldn't measure can't overturn the conclusion.
 5. **Classification check:** widening the list to the ambiguous BROAD set (D3, D4) changes almost nothing (M02 Sharpe 0.75 → 0.77; M05 0.78 → 0.78).
 
 ---
@@ -344,7 +343,7 @@ The SXR8 comparison uses calendar-day SXR8 returns, with zeros on Xetra holidays
 **Noise null.** I simulated 1,000 sets of 29 zero-skill, long/flat random timers on the EW meme basket. Each is on half the time with a mean spell of 20 days, sized to M06's average exposure (0.15), at 55 bp per side.
 - A single random timer has a median Sharpe of 0.48.
 - **The best of 29 has a median Sharpe of 0.84 and a 90th percentile of 0.99.** P(best ≥ 0.84) = **0.50**, so our best meme strategy is exactly as good as the luckiest of 29 coin-flippers.
-- Only 1% of single random timers beat SXR8's Sharpe, but the max-of-29 does so half the time. That is the trap a 29-strategy search sets.
+- Only 1% of single random timers beat SXR8's Sharpe, but the best of 29 does so half the time. So a search over 29 strategies has even odds of turning up one that beats SXR8's Sharpe by luck alone.
 
 **Correlation.**
 - Meme trend sleeves correlate 0.37–0.40 daily with `crypto_trend_v1` and 0.04–0.05 with SXR8.
@@ -369,11 +368,9 @@ The SXR8 comparison uses calendar-day SXR8 returns, with zeros on Xetra holidays
 
 **Nothing passes, so there is no spec to hand to a coder.** `crypto_trend_v1` stays as it is: BTC and ETH only.
 
-If the user wants memecoin exposure anyway, the least-bad form found here is M05:
-- the `crypto_trend_v1` rule on each liquid meme, vol-scaled, at most 20% of the crypto sleeve;
-- but it adds operational load and tax lots for a Sharpe gain the data can't distinguish from zero.
+If the user wants memecoin exposure anyway, the least-bad form found here is M05: the `crypto_trend_v1` rule on each liquid meme, vol-scaled, at most 20% of the crypto sleeve. It adds operational load and tax lots for a Sharpe gain the data can't distinguish from zero, and I recommend against it.
 
-I recommend against it. No paper tracker is proposed: the user asked for builds that beat the S&P 500 only, and none does.
+I'm not proposing a paper tracker either: the user asked only for builds that beat the S&P 500, and none does.
 
 ---
 

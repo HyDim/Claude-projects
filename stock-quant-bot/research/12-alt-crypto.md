@@ -11,14 +11,14 @@ Researcher brief, written 2026-12-22. This follows research/07, which recommende
 **Bottom line.**
 - **Nothing passes the BUILD bar. Add no alt strategy to the bot.** I ran 32 pre-registered trials, which brings the running total to **N = 171**.
 - **Trend-following on large alts (idea 1) works less well than on BTC/ETH and does not diversify.**
-  - The `crypto_trend_v1` rule applied to the top-10 non-meme alts by volume, chosen point in time with delisted coins included, earned **6.8%/yr at Sharpe 0.42**. SXR8 earned 14.6%/yr at Sharpe 0.89, and `crypto_trend_v1` on the same data 25.7% at Sharpe 0.95.
+  - The `crypto_trend_v1` rule applied to the top-10 non-meme alts by volume, chosen point in time with delisted coins included, earned 6.8%/yr at Sharpe 0.42. SXR8 earned 14.6%/yr at Sharpe 0.89, and `crypto_trend_v1` on the same data 25.7% at Sharpe 0.95.
   - Adding the alt sleeve to `crypto_trend_v1` **lowered** the Sharpe: 0.95 → 0.88 at a 25% weight, and 0.77 at 50%. The bootstrap probability that the 25% blend beats v1 is 8%.
-  - Alts are **0.60 correlated with each other and with BTC** (0.68 when BTC is below its 200-day average). Eleven coins behave like about 2.5 independent bets, and 2.0 in downtrends.
+  - Alts are 0.60 correlated with each other and with BTC (0.68 when BTC is below its 200-day average). Eleven coins behave like about 2.5 independent bets, and 2.0 in downtrends.
   - Alts fall more than BTC on bad days (downside beta 1.14) and rise less on good days (upside beta 0.84). Breadth does not help the way it does in managed futures.
-- **The best published claim does not replicate on our data.** Zarattini, Pagani & Barbon (2025) report Sharpe 1.57 for a Donchian ensemble on the top-20 coins over 2015–2025 at 10 bp costs. Our replication over 2018–2026 at 35 bp earned **3.8%/yr at Sharpe 0.70**.
+- **The best published claim does not replicate on our data.** Zarattini, Pagani & Barbon (2025) report Sharpe 1.57 for a Donchian ensemble on the top-20 coins over 2015–2025 at 10 bp costs. Our replication over 2018–2026 at 35 bp earned 3.8%/yr at Sharpe 0.70.
 - **BTC-dominance / "alt season" rotation (idea 2) loses to plain trend.** Rotating risk-on capital between BTC and an alt basket on relative strength gave Sharpe 0.76 (fast) and 0.64 (slow), with 8–11%/yr of cost drag.
 - **Exchange listings (idea 3) are a strong *negative* signal for a buyer after the listing.** This is the clearest new result.
-  - In excess of BTC, a coin bought at the close of its first trading day on the new venue loses on average **−16% over 30 days after a Coinbase listing** (n = 145, t −5.6), **−25% after a Binance listing** (n = 37, t −5.4) and **−19% after an Upbit KRW listing** (n = 100, t −6.2).
+  - In excess of BTC, a coin bought at the close of its first trading day on the new venue loses on average −16% over 30 days after a Coinbase listing (n = 145, t −5.6), −25% after a Binance listing (n = 37, t −5.4) and −19% after an Upbit KRW listing (n = 100, t −6.2).
   - The unconditional 30-day excess return of a top-100 alt is −7.5%, so the extra loss is 8 to 17 points.
   - The listing pop belongs to holders before the listing. Upbit and Binance listings add +21% on day 0. Coinbase listings ran up +19% in the 30 days *before* the first candle and add only +1% on day 0.
   - This can't be traded long-only. It is a guard-rail: never buy a coin in the 90 days after a big-exchange listing.
@@ -250,7 +250,7 @@ Calendar years (%):
 
 ### 5.2 Idea 2 — BTC-dominance / alt-season rotation
 
-Free point-in-time dominance history requires paid CoinGecko or CoinMarketCap keys, so the test uses the tradable equivalent: the ratio of an equal-weight top-10 alt index to BTC.
+Point-in-time dominance history isn't free (it needs paid CoinGecko or CoinMarketCap keys), so the test uses the tradable equivalent: the ratio of an equal-weight top-10 alt index to BTC.
 
 | Trial | CAGR | Vol | Sharpe | MaxDD | Turnover/yr | Cost drag | 2018–20 | 2021 | 2022 | 2023–26 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -260,7 +260,7 @@ Free point-in-time dominance history requires paid CoinGecko or CoinMarketCap ke
 
 - The alt/BTC ratio has almost no weekly persistence. AR(1) coefficients: 2018–20 +0.07, 2021 +0.10, 2022 +0.01, 2023–26 +0.11 (t ≈ 1.6).
 - The rule held alts on 34% (fast) and 25% (slow) of risk-on days, and switching cost 8–11%/yr.
-- D1 does beat SXR8 on CAGR. Its Sharpe is lower (0.76 vs 0.89), and so is its Sharpe against v1: −0.19, 90% CI [−0.49, +0.10].
+- D1 does beat SXR8 on CAGR, but its Sharpe is lower (0.76 vs 0.89). It also trails v1's Sharpe by 0.19 (90% CI of the difference [−0.49, +0.10]).
 - D3 lowers v1's Sharpe from 0.95 to 0.86. **Reject.**
 
 ### 5.3 Idea 3 — listing events, measured from when a retail bot can act
@@ -322,7 +322,7 @@ Tax (Germany):
 - Staking rewards are income under §22 Nr. 3 EStG at market value when received (BMF letter of 2025-03-06) [secondary].
 - In a trend strategy that sells often, the coins are taxed again on disposal within a year.
 
-**Verdict:** +0.1–0.5%/yr is noise relative to the strategy's ±0.6 Sharpe CI. It adds custody, commission and tax-bookkeeping work. **PAPER ONLY:** use it if the venue does it automatically on held ETH and the tax handling is trivial. Not a strategy. I did not evaluate alt staking (SOL, ADA, DOT), because no alt sleeve passes.
+**Verdict:** +0.1–0.5%/yr is noise relative to the strategy's ±0.6 Sharpe CI. It adds custody, commission and tax-bookkeeping work. **PAPER ONLY:** use it if the venue does it automatically on held ETH and the tax handling is trivial, but don't treat it as a strategy. I did not evaluate alt staking (SOL, ADA, DOT), because no alt sleeve passes.
 
 ### 5.6 Idea 6 — other
 
