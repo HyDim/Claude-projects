@@ -24,3 +24,17 @@
 ## Posting
 
 `../post-everywhere/` reads `videos/` and takes each title and text from `POSTS.md`. For every new video, add a section there in the same shape: a `###` title, a line with the file name in backticks, then the text as a `>` quote.
+
+### Scheduled through Buffer's Claude connector
+
+Three posts a week: Monday, Wednesday and Friday at 18:30 Sofia time, on all three networks.
+
+| Video | Goes out |
+|---|---|
+| `grid-bot` | Wed 23 Dec 2026 |
+| `hundred-ducks` | Fri 25 Dec 2026 |
+| `copy-the-boss` | Mon 28 Dec 2026 |
+
+- Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
+- YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
+- The post-everywhere app doesn't know about these posts, so it won't warn before posting the same videos again.
