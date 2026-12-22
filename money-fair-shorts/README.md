@@ -21,7 +21,7 @@ You need Node 22.19 or newer, FFmpeg and Python 3.10 or newer.
 5. Look at a few moments first: `npm run build`, then `npm run stills -- grid-bot out/look.jpg 0,5,10`. The first time, run `npx playwright install chromium`.
 6. Run `bash tools/render.sh grid-bot`. Without a graphics card, allow around 20 to 30 minutes per video on four processor cores.
 
-The icon and covers are in `brand/`. `node tools/brand.mjs icon` and `node tools/brand.mjs covers` draw them again.
+The icon, covers and YouTube banner are in `brand/`. Draw them again with `node tools/brand.mjs` followed by `icon`, `covers` or `banner`.
 
 ## Credits
 

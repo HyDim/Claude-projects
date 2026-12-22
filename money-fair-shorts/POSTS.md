@@ -7,6 +7,7 @@
 | Name | The Money Fair |
 | Handle | `@themoneyfair`. If it is taken: `@moneyfairshorts` or `@the.money.fair` |
 | Picture | [`brand/icon.png`](brand/icon.png) |
+| YouTube banner | [`brand/youtube-banner.jpg`](brand/youtube-banner.jpg), 2560 × 1440. Phones show only the middle strip |
 
 Short bio, 129 characters (Instagram allows 150, TikTok only 80):
 

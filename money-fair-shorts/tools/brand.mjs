@@ -1,4 +1,4 @@
-// Channel icon and video covers: node tools/brand.mjs icon | covers     -> brand/*.png|jpg  (covers need npm run build first)
+// Channel icon and video covers: node tools/brand.mjs icon | banner | covers     -> brand/*.png|jpg  (covers need npm run build first)
 import { build } from 'esbuild'; import { chromium } from 'playwright'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http';
 const root = path.resolve(import.meta.dirname, '..'), what = process.argv[2] || 'icon'; fs.mkdirSync(root + '/brand', { recursive: true });
 const opt = { executablePath: process.env.CHROME_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }, b = await chromium.launch(opt);
@@ -7,6 +7,9 @@ if (what === 'icon') {
   const p = await b.newPage({ viewport: { width: 1080, height: 1080 } }); p.on('pageerror', e => console.log(e.message)); await p.setContent('<body style="margin:0"><canvas id="stage" width="1080" height="1080" style="display:block"></canvas>'); await p.addScriptTag({ content: js }); await p.waitForFunction(() => window.__ready); await p.screenshot({ path: root + '/brand/icon.png' });
   // how it looks as a small round profile picture
   const src = 'data:image/png;base64,' + fs.readFileSync(root + '/brand/icon.png').toString('base64'); await p.setContent(`<body style="margin:0;background:#fff;display:flex;gap:50px;align-items:flex-start;padding:50px">${[420, 150, 64, 40].map(s => `<img src="${src}" style="width:${s}px;height:${s}px;border-radius:50%">`).join('')}`); fs.mkdirSync(root + '/out', { recursive: true }); await p.screenshot({ path: root + '/out/icon-sizes.png', clip: { x: 0, y: 0, width: 1000, height: 520 } });
+} else if (what === 'banner') {
+  const js = (await build({ entryPoints: [root + '/src/banner.js'], bundle: true, format: 'iife', write: false, logLevel: 'error' })).outputFiles[0].text, font = fs.readFileSync(root + '/node_modules/@fontsource/bungee/files/bungee-latin-400-normal.woff2').toString('base64');
+  const p = await b.newPage({ viewport: { width: 2560, height: 1440 } }); p.on('pageerror', e => console.log(e.message)); await p.setContent(`<style>@font-face{font-family:Bungee;src:url(data:font/woff2;base64,${font})}</style><body style="margin:0"><canvas id="stage" width="2560" height="1440" style="display:block"></canvas>`); await p.addScriptTag({ content: js }); await p.waitForFunction(() => window.__ready, null, { timeout: 80000 }); await p.screenshot({ path: root + '/brand/youtube-banner.jpg', quality: 93 });
 } else {
   const T = { 'grid-bot': [1.2, 'IT PAYS YOU|WHILE YOU LOSE', 1, 0], 'hundred-ducks': [0.9, '100 DUCKS|HOW MANY SINK?', 1.1, 0], 'copy-the-boss': [6.4, 'COPY|THE BOSS?', 1.3, -60] };
   const type = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
