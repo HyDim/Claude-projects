@@ -269,3 +269,11 @@ Open:
 - Confirm whether Trading 212 passes SEC and FINRA fees to EUR clients; switch `regulatory_fees` off if it does not.
 - The deposit split under drift is our assumption, not Trading 212's documented rule.
 - A running server needs a restart on the new code before it sees TSM, ASML and other extra columns.
+
+## AI-infrastructure pie (research/13), 2026-12-22
+
+- Researcher: value chain map, pre-registered rules (T1–T8, pass bars P1–P3). Quant: point-in-time walk-forward, N = 60 trials.
+- Verdict: no rule is reliably better than SPY. 2012–2026, M2 (top 2 per layer by 12-1 momentum) made 28.9% vs SPY 14.5% and SMH 27.1%; equal-weighting all 57 names gave 28.8%, so selection adds nothing; beta 1.4; beta-adjusted alpha ~9 pp (DSR 0.89 < 0.95). 2001–2011: 2.6% vs SPY 1.5%, max DD −70%.
+- 70% SMH + 30% XLU: 22.5%, Sharpe 0.91, max DD −36% (qbot reproduces the quant's number). Wins on the researcher's P3 bar.
+- Presets added: `ai_infra_rules_2027` (M2 picks with data to 2026-12-21; INTC removed by the E3 profit screen, its weight to TSM) and `semis_utilities_etf`. Suggested use: 30% next to 70% S&P 500 fund.
+- Open: the researcher's T1–T7 (market-cap selection, bubble brake) weren't run. The E4 late-filing screen would exclude NVDA (NT 10-Q 2026-12-04, 10-Q filed 2026-12-09).

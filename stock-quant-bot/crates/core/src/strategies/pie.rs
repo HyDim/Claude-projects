@@ -185,6 +185,18 @@ pub const PRESETS: &[PiePreset] = &[
                     ("TSM", 7.0), ("AVGO", 7.0), ("CSCO", 7.0), ("MU", 6.0), ("MPWR", 6.0), ("ANET", 6.0), ("ASML", 6.0)],
     },
     PiePreset {
+        id: "ai_infra_rules_2027", name: "AI infrastructure, rules-based (January 2027 picks)",
+        note: "From research/13: 11 layers of the AI supply chain with fixed weights, top 2 names per layer by 12-1 month momentum, picked with data to 2026-12-21. INTC fails the profitability screen (losses in 2026), so the foundry layer is all TSM. Re-pick every January; the evidence is for the rule, not these names. A backtest of this exact list over past years is hindsight.",
+        holdings: &[("AMD", 5.0), ("MRVL", 4.0), ("TSM", 9.0), ("ENTG", 5.0), ("AMAT", 4.0), ("CDNS", 5.0), ("SNPS", 4.0),
+                    ("MU", 5.0), ("STX", 4.0), ("TXN", 5.0), ("MPWR", 4.0), ("LITE", 5.0), ("ANET", 4.0), ("DELL", 5.0),
+                    ("HPE", 4.0), ("POWL", 5.0), ("PWR", 4.0), ("TLN", 5.0), ("VST", 4.0), ("EQIX", 5.0), ("DLR", 5.0)],
+    },
+    PiePreset {
+        id: "semis_utilities_etf", name: "Semiconductor ETF + utilities ETF (70/30)",
+        note: "The simple baseline from research/13: 70% SMH, 30% XLU, rebalanced each January. 2012-2026 it matched the stock-picking pies on risk-adjusted return. EU accounts usually can't buy US ETFs: use UCITS versions (e.g. VanEck Semiconductor UCITS, IE00BMC38736, plus a UCITS utilities sector fund).",
+        holdings: &[("SMH", 70.0), ("XLU", 30.0)],
+    },
+    PiePreset {
         id: "mag7_equal", name: "Magnificent 7 (equal weight)",
         note: "Example only: the seven largest US tech-led companies, equal weights.",
         holdings: &[("AAPL", 1.0), ("MSFT", 1.0), ("NVDA", 1.0), ("GOOGL", 1.0), ("AMZN", 1.0), ("META", 1.0), ("TSLA", 1.0)],
@@ -388,8 +400,13 @@ mod tests {
         let ai = &PRESETS[0];
         assert_eq!(ai.holdings.iter().map(|h| h.1).sum::<f64>(), 100.0, "the Trading 212 pie's weights add to 100%");
         assert!(ai.holdings.iter().any(|h| h.0 == "GOOG") && !ai.holdings.iter().any(|h| h.0 == "GOOGL"));
-        for pr in &PRESETS[1..] {
+        for pr in PRESETS.iter().filter(|p| p.id == "mag7_equal" || p.id == "ai_megacaps") {
             assert!(pr.holdings.iter().all(|h| h.1 == 1.0), "the examples are equal weight");
+        }
+        for id in ["ai_infra_rules_2027", "semis_utilities_etf"] {
+            let pr = PRESETS.iter().find(|p| p.id == id).expect("research/13 presets");
+            assert_eq!(pr.holdings.iter().map(|h| h.1).sum::<f64>(), 100.0, "{id} adds to 100%");
+            assert!(!pr.holdings.iter().any(|h| ["MSFT", "AMZN", "AAPL", "GOOG", "GOOGL", "META", "INTC"].contains(&h.0)), "{id}: no platforms, no INTC");
         }
     }
 }

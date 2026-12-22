@@ -252,3 +252,15 @@ Outside the US the default starting sum is €1,000, the default start is the fi
 **In the dashboard,** the Backtest tab opens with a market switch at the top: US stocks, EU funds or Crypto. Pick one, choose a strategy, set the starting sum and monthly top-up, and run it. Money is shown in that market's currency and compared with its benchmark.
 
 **Paper trading.** On the Paper trading tab, press New session, pick the market and strategy, and choose a starting sum and broker preset. EU sessions trade at each Xetra open and crypto sessions once a day after 00:05 UTC. Sessions survive restarts like the US ones. There is no live broker connection for the EU or crypto markets yet; see [DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md).
+
+### The AI-infrastructure pie (research/13)
+
+Two research notes looked at a chip and AI-infrastructure pie without the big platforms (Microsoft, Amazon, Apple, Alphabet, Meta): `research/13-ai-infrastructure.md` (the supply chain, layer by layer) and `research/13-quant-ai-infra.md` (backtests, 60 trials counted).
+
+- A rule applied each January with only the data known then (11 layers at fixed weights, the two strongest names per layer by 12-1 month momentum) made 28.9% a year from 2012 to 2026, against 14.5% for SPY and 27.1% for the SMH semiconductor ETF. Its worst drop was 43%.
+- The stock picking added nothing: holding every name on the list at equal weight did as well. A third of the edge is plain leverage to the market (beta 1.4).
+- From 2001 to 2011 the same rule made 2.6% a year with a 70% fall. The 2012–2026 result belongs to one long boom.
+- 70% SMH plus 30% XLU, two ETFs, made 22.5% a year with a 36% worst drop and almost the same Sharpe. On the pre-set bar it is the better choice.
+- From the 22 June 2026 peak the rule pie fell 43% by 20 November, while SPY fell 12%.
+
+The dashboard has both as presets: "AI infrastructure, rules-based (January 2027 picks)" and "Semiconductor ETF + utilities ETF (70/30)". The suggested use is 70% S&P 500 fund and 30% one of these, set back to that split each January. A backtest of the January 2027 list over past years is hindsight; the evidence is for the rule.
