@@ -16,6 +16,8 @@ Nine short 3D cartoons about what we found while testing trading ideas for [qbot
 
 [POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from.
 
+Videos after these nine aren't stored here, to keep the project small. Everything needed to render them is.
+
 ## Change something and render again
 
 You need Node 22.19 or newer, FFmpeg and Python 3.10 or newer.

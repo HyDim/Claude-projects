@@ -15,6 +15,7 @@
 - **Each video ends on a question.** That is the series' signature.
 - The boss is a cat. The first version, a man with a top hat and white moustache, looked too much like a well-known board game character.
 - We only state what the tests measured. The race video gives no reason why insiders didn't win.
+- **Finished films are no longer committed**, starting with the tenth. Each one is about 20 MB and Git keeps old copies forever. Send the film to the user to save, and commit the scene, script, sound, cover and texts, which are enough to render it again. In `POSTS.md` write the file name in backticks without a link.
 
 ## Traps
 
