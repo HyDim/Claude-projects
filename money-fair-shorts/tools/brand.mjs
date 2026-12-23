@@ -13,7 +13,7 @@ if (what === 'icon') {
 } else {
   const T = { 'grid-bot': [1.2, 'IT PAYS YOU|WHILE YOU LOSE', 1, 0], 'hundred-ducks': [0.9, '100 DUCKS|HOW MANY SINK?', 1.1, 0], 'copy-the-boss': [6.4, 'COPY|THE BOSS?', 1.3, -60],
     'joke-coins': [2.0, 'JOKE COIN|TOO LATE?', 1, 0], 'mattress-money': [5.35, 'WHY DID MY|€100 SHRINK?', 1, 0], 'seven-of-ten': [3.9, 'RIGHT 7 OF 10|STILL LOSING', 1, 0], 'snail-mail': [6.6, 'COPY THE|POLITICIANS?', 1.1, 0], 'best-monkey': [14.75, 'GENIUS|OR LUCKY?', 1.1, 0], 'fast-ride': [4.7, 'WOULD YOU|RIDE TRIPLE?', 1.1, 0],
-    'night-shift': [8.6, 'DAY OR|NIGHT?', 1.15, 0], 'unlucky-duck': [2.0, 'WORST DAY|EVERY YEAR', 1.1, 0], 'cheating-robot': [10.3, 'HOW DOES|IT CHEAT?', 1, 0], 'safety-button': [3.0, 'HOW SAFE|IS IT?', 1.05, 0], 'ten-days': [1.75, 'WHAT IF YOU|MISS 10 DAYS?', 1, 0] }, only = process.argv.slice(3);
+    'night-shift': [8.6, 'DAY OR|NIGHT?', 1.15, 0], 'unlucky-duck': [2.0, 'WORST DAY|EVERY YEAR', 1.1, 0], 'cheating-robot': [10.3, 'HOW DOES|IT CHEAT?', 1, 0], 'safety-button': [3.0, 'HOW SAFE|IS IT?', 1.05, 0], 'ten-days': [0.62, 'WHAT IF YOU|MISS 10 DAYS?', 1, 0] }, only = process.argv.slice(3);
   const type = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
   for (const [n, [t, title, zoom, dx]] of Object.entries(T)) {
     if (only.length && !only.includes(n)) continue;
