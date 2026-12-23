@@ -1,6 +1,6 @@
 # The Money Fair
 
-Nine short 3D cartoons about what we found while testing trading ideas for [qbot](../stock-quant-bot/). They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
+Fourteen short 3D cartoons about what we found while testing trading ideas for [qbot](../stock-quant-bot/). They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
 
 | Video | Length | What it teaches |
 |---|---|---|
@@ -13,10 +13,15 @@ Nine short 3D cartoons about what we found while testing trading ideas for [qbot
 | [`snail-mail.mp4`](videos/snail-mail.mp4) | 37 s | Copying politicians' reported trades didn't beat the average big stock |
 | [`best-monkey.mp4`](videos/best-monkey.mp4) | 39 s | With enough people trying, someone always looks like a genius |
 | [`fast-ride.mp4`](videos/fast-ride.mp4) | 37 s | Double and triple funds can fall so far that a boom doesn't fix it |
+| `night-shift.mp4` | 28 s | Stocks earned nearly everything overnight, and small fees eat the trick |
+| `unlucky-duck.mp4` | 29 s | Buying on the worst day every year still worked, because the duck never sold |
+| `cheating-robot.mp4` | 31 s | Perfect buy and sell arrows are drawn after the fact |
+| `safety-button.mp4` | 29 s | A tight stop-loss on a big stock fund earned far less than staying in |
+| `ten-days.mp4` | 27 s | The best days arrive right next to the worst ones |
 
-[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from.
+[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one.
 
-Videos after these nine aren't stored here, to keep the project small. Everything needed to render them is.
+The last five videos aren't stored here, to keep the project small. Everything needed to render them is.
 
 ## Change something and render again
 

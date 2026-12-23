@@ -4,7 +4,8 @@
 
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
-- [ ] Ideas for later: why a stop-loss doesn't always save you, backtests that look perfect, adding a little every month
+- [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
+- [ ] Ideas for later: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), and adding a little every month
 
 ## Decisions
 
@@ -12,14 +13,14 @@
 - **three.js, not Blender.** The machine that made these has no graphics card. Blender's realistic renderer would take days here.
 - **Every picture depends only on the time.** Words come from `audio/<video>/words.json`, so a scene asks for the moment a word is spoken and stays in step when the voice changes.
 - **Safe area:** Instagram covers the top 15% and the bottom 35%. Captions sit at 296 to 408 px from the top, and nothing you must read goes below 1248 px.
-- **Each video ends on a question.** That is the series' signature.
+- **New videos follow [VIDEO_PROMPT.md](VIDEO_PROMPT.md).** The first nine all ended on a question. Now the ending changes, and the table at the bottom of that file says which ones were used last.
 - The boss is a cat. The first version, a man with a top hat and white moustache, looked too much like a well-known board game character.
 - We only state what the tests measured. The race video gives no reason why insiders didn't win.
 - **Finished films are no longer committed**, starting with the tenth. Each one is about 20 MB and Git keeps old copies forever. Send the film to the user to save, and commit the scene, script, sound, cover and texts, which are enough to render it again. In `POSTS.md` write the file name in backticks without a link.
 
 ## Traps
 
-- For the newer six videos, `tools/captions.py` holds the caption text and puts it back on whisper's timings. Run it after `tools/words.sh`.
+- For every video after the first three, `tools/captions.py` holds the caption text and puts it back on whisper's timings. Run it after `tools/words.sh`.
 - A toy or sign that is never placed sits at 0, 0, 0 and shows up in the first set.
 - Whisper writes "gridbot", "3." and a capital after "ask,". `tools/words.sh` corrects these.
 - `hyperframes check` reports `Math.random`, `performance.now`, timers and a missing timeline. The first three are inside three.js and are never called while drawing. The scenes listen to `hf-seek`, so they need no timeline.
@@ -44,7 +45,13 @@ Five posts a week: Monday to Friday at 18:30 Sofia time, on all three networks. 
 | `snail-mail` | Thu 31 Dec 2026 |
 | `best-monkey` | Fri 1 Jan 2027 |
 | `fast-ride` | Mon 4 Jan 2027 |
+| `night-shift` | Tue 5 Jan 2027 |
+| `unlucky-duck` | Wed 6 Jan 2027 |
+| `cheating-robot` | Thu 7 Jan 2027 |
+| `safety-button` | Fri 8 Jan 2027 |
+| `ten-days` | Mon 11 Jan 2027 |
 
+- The free Buffer plan holds ten waiting posts per channel, so a long backlog has to be added in parts as posts go out.
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
 - The post-everywhere app doesn't know about these posts, so it won't warn before posting the same videos again.

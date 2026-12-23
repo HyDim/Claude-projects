@@ -116,3 +116,66 @@ Each month a coin flip puts the monkey in the S&P 500 or in US Treasury bills, w
 | 90% and ten times | From $10 back to $100 |
 
 These funds didn't exist in 1999, so the early years are a model: two or three times the daily return, minus interest on the borrowed part and 1.7% or 2.5% a year in costs. Double ended slightly ahead of normal after falling 89% on the way. Start in 2010 instead and both fast rides win easily. The code is in [`facts/more_numbers.py`](facts/more_numbers.py), and [research/05](../stock-quant-bot/research/05-leveraged-sp500.md) has more.
+
+## 10. The night shift
+
+> The stock market earned its money while you slept. The cat owns stocks by day. But the owl only owns them at night. We gave both a hundred dollars, back in nineteen ninety-nine. The cat now has ninety-nine. The owl? Nine hundred and sixty-six! So, be the owl? That means trading twice every day. Add a tiny fee each time, and the owl's pile melts away. The tortoise never trades. It has nine hundred and fifty-nine. It bought once, and went to bed. Because...
+
+| Number | Meaning |
+|---|---|
+| $966 and $99 | $100 from January 1999 to 18 December 2026 in the S&P 500 with dividends, owned only from close to next open, or only from open to close |
+| $959 | The same money, never sold |
+| "melts away" | With 0.05% lost a day to costs, the night pile ends at $29. With 0.02% it ends at $237 |
+
+Night beat day in 19 of 28 years. We didn't test why. The code for this and the next four is in [`facts/backlog_numbers.py`](facts/backlog_numbers.py).
+
+## 11. The unlucky duck
+
+> This duck buys stocks on the worst day. Every single year. It always pays the highest price. But it never sells. A hundred dollars a year, for twenty-eight years. Then came the big crash. Almost half its money was gone. The duck kept going. Today, its twenty-eight hundred dollars are worth fourteen thousand seven hundred. A duck with perfect timing got only a third more. That's one country's past. It isn't a promise. Worry less about the day. More about staying.
+
+| Number | Meaning |
+|---|---|
+| $100 a year, 28 years | One payment a year, 1999 to 2026, on the day the S&P 500 closed highest that year |
+| "Almost half" | On 9 March 2009 the $1,000 paid in was worth $556 |
+| $2,800 and $14,700 | Paid in, and worth on 18 December 2026 with dividends |
+| "a third more" | Buying on each year's lowest close gave about $19,400 |
+
+This is one market in one good stretch. Other countries have had much longer slumps.
+
+## 12. The cheating robot
+
+> This robot made seventy-seven thousand euros. By cheating. With just a hundred, it bought Bitcoin at every bottom. And sold at every top. But look what it's reading. Next week's newspaper! In real life, you only know it was the bottom days later. So we took the paper away. Same robot, same five years. Now its hundred euros became... eighty. Doing nothing? A hundred and five. Perfect arrows on a chart are easy. They can be drawn afterwards. Would you have spotted the trick? Yes or no?
+
+| Number | Meaning |
+|---|---|
+| €77,000 | €100 in Bitcoin from January 2022 to December 2026, bought at every swing low and sold at every swing high, using the days before and after to spot them. Exactly €77,475 |
+| €80 | The same rule, acting five days later, when you could really know |
+| €105 | Holding the whole time |
+
+A swing low here is the lowest close within five days on either side. There are no trading costs; with 0.2% a trade the honest robot ends at €55. Other swing sizes and start dates gave honest results both above and below holding, so €80 is one example. The cheating version won hugely every time. The chart in the video is a drawing, not real prices.
+
+## 13. The safety button
+
+> This button protects your money. It also ate most of it. Stocks fall five percent? Press it, and you're out. Safe! But then you have to buy a ticket back in. Most of the time, that ticket cost more. We tried seventeen versions of the button, on real prices. The middle one turned a hundred dollars into two hundred and sixty-nine. Staying on? Nine hundred and fifty-nine. Not one of them won. The falls did hurt a bit less. And a bigger button? Basically a coin flip.
+
+| Number | Meaning |
+|---|---|
+| 17 versions | Sell when the S&P 500 fund closes 5% below its last top, then buy back after a set wait (12 lengths, 1 to 126 trading days) or after a rebound (5 sizes, 3% to 15%) |
+| $269 and $959 | The middle result, and never selling, January 1999 to 18 December 2026. The best version got $828 |
+| 65 in 100 | How often the price was higher when buying back in |
+| 45% and 55% | The typical worst fall with the button, and without it |
+| "a coin flip" | With a 10% or a 20% button, 8 of 17 versions beat staying in |
+
+The result depends a lot on the rule for buying back. From three later start dates (2003, 2010, 2016) the 5% button lost to staying in 50 of 51 tries. This is about one broad fund. A single company can fall and never come back.
+
+## 14. Ten days
+
+> Miss ten days, and more than half this money disappears. Just ten days. But which ten? A hundred dollars, left alone, became nine hundred and fifty-nine. Take away the ten best days. Four hundred and sixteen. So the cat only wants the good days. Easy! But look where they hide. Eight of them came within a week of the worst days. Skipping the worst days would be even better. But they arrive together. So the tortoise just stays in its seat. Because if you...
+
+| Number | Meaning |
+|---|---|
+| $959 and $416 | $100 from January 1999 to 18 December 2026 in the S&P 500 with dividends, with every day and without the ten best |
+| Eight of ten | Best days that came within seven days of one of the twenty worst |
+| "even better" | Without the ten worst days: $2,264. Without the ten best and the ten worst: $982 |
+
+There were 7,033 trading days. Each tile in the wall is one of them.

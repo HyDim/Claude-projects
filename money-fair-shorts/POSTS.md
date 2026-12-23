@@ -163,4 +163,80 @@ Video: [`fast-ride.mp4`](videos/fast-ride.mp4). Cover: [`cover-fast-ride.jpg`](b
 >
 > #investing #stocks #leverage #moneytips #learnontiktok
 
+### Stocks earned their money while you slept
+
+Video: `night-shift.mp4`. Cover: [`cover-night-shift.jpg`](brand/cover-night-shift.jpg)
+
+> The stock market can be split in two: the hours when it's open, and the hours when it's closed.
+>
+> We gave each half $100 in 1999. The day half ended with $99. The night half ended with $966.
+>
+> So buy every evening and sell every morning? Lose just 0.05% a day to costs and the $966 becomes $29.
+>
+> Buying once and never selling gave $959.
+>
+> S&P 500 with dividends, January 1999 to December 2026, before tax. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #stockmarket #moneytips #learnontiktok
+
+### It bought stocks on the worst day, every year
+
+Video: `unlucky-duck.mp4`. Cover: [`cover-unlucky-duck.jpg`](brand/cover-unlucky-duck.jpg)
+
+> Imagine the worst timing possible. Every year you buy stocks on the single most expensive day.
+>
+> The duck did that with $100 a year from 1999 to 2026 and never sold. In 2009 its $1,000 was worth $556.
+>
+> Today the $2,800 it paid in is worth about $14,700. Perfect timing would have made about $19,400.
+>
+> This is the US market in one good stretch. Other countries have had much longer slumps.
+>
+> S&P 500 with dividends, before costs and tax. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #beginners #moneytips #learnontiktok
+
+### This robot made €77,000 by cheating
+
+Video: `cheating-robot.mp4`. Cover: [`cover-cheating-robot.jpg`](brand/cover-cheating-robot.jpg)
+
+> Buy at every bottom, sell at every top. On a chart it looks easy, because the chart is already finished.
+>
+> Our robot turned €100 into €77,000 with Bitcoin by peeking at the days ahead. When it had to wait until a bottom was really clear, five days later, it ended with €80. Doing nothing gave €105.
+>
+> Did you spot the trick before the newspaper came out? Yes or no?
+>
+> Bitcoin in euros, January 2022 to December 2026, before costs. Other settings gave other results, some above just holding. Past results, not financial advice. Voice: AI.
+>
+> #bitcoin #crypto #trading #moneytips #learnontiktok
+
+### The safety button that ate most of the money
+
+Video: `safety-button.mp4`. Cover: [`cover-safety-button.jpg`](brand/cover-safety-button.jpg)
+
+> A stop-loss sells for you when the price drops. It sounds safe, but you still have to decide when to buy back in.
+>
+> We tried 17 versions of a 5% stop on a big US stock fund. The middle one turned $100 into $269. Staying in gave $959, and none of the 17 beat it.
+>
+> The typical worst fall was a bit smaller: 45% instead of 55%.
+>
+> With a 10% stop, 8 of the 17 versions beat staying in.
+>
+> S&P 500 with dividends, January 1999 to December 2026, before costs. A single company is different, because it can fall and never come back. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #stoploss #moneytips #learnontiktok
+
+### Miss 10 days and more than half is gone
+
+Video: `ten-days.mp4`. Cover: [`cover-ten-days.jpg`](brand/cover-ten-days.jpg)
+
+> $100 in big American stocks in 1999 grew to $959. Without the ten best days, out of 7,033, it's $416.
+>
+> So just be there for the good days? Eight of those ten came within a week of one of the worst days.
+>
+> And yes, missing the ten worst days would have been even better: $2,264. Missing both the best and the worst gives $982, about the same as staying in.
+>
+> S&P 500 with dividends, January 1999 to December 2026, before costs. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #stockmarket #moneytips #learnontiktok
+
 For Instagram, swap the last hashtag for `#reels`.

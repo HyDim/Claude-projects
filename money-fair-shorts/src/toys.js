@@ -17,3 +17,8 @@ export function duckParts() {
   const head = move(ball(0.31, 18, 13), 0, 0.66, 0.34); const key = merge([move(drum(0.035, 0.26, 0.01, 10), 0, 0.5, -0.12), ...[-1, 1].map(s => move(new THREE.TorusGeometry(0.1, 0.038, 6, 12), s * 0.11, 0.68, -0.12))]);
   return [{ geo: body, tint: true, ink: 3 }, { geo: head, tint: true, ink: 3 }, { geo: move(ball(0.15, 12, 8), 0, 0.6, 0.66, 0, 0, 0, 1.15, 0.5, 1.1), color: '#e8641b', ink: 2.5 }, { geo: merge([-1, 1].map(s => move(ball(0.055, 8, 6), s * 0.165, 0.74, 0.585))), color: C.ink, ink: 0 }, { geo: key, color: C.blue, ink: 2.5 }, { geo: merge([-1, 1].flatMap(s => [move(drum(0.045, 0.34, 0.01, 8), s * 0.17, -0.32, -0.02), move(ball(0.15, 10, 6), s * 0.18, -0.5, 0.07, 0, 0, 0, 0.95, 0.3, 1.35)])), color: '#e8641b', ink: 2.5 }];
 }
+// A tower of coins that shows an amount: how many coins (a fraction makes the last one drop in)
+export class Tower {
+  constructor(CoinsClass, to, max, r = 0.52, th = 0.046, seed = 1) { this.c = new CoinsClass(to, max, r, th); this.max = max; this.th = th; this.seed = seed; }
+  show(n, x, y, z, color, s = 1) { for (let i = 0; i < this.max; i++) { const k = Math.min(1, n - i); if (k <= 0) { this.c.hide(i); continue; } const a = Math.sin(i * 12.9 + this.seed) * 0.045, b = Math.cos(i * 7.3 + this.seed) * 0.045; this.c.put(i, x + a, y + (i + 0.5) * this.th + (1 - k) * 0.4, z + b, 0, i * 0.7, 0, color, s); } this.c.flush(); return y + n * this.th; }
+}
