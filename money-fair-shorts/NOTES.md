@@ -31,19 +31,19 @@
 
 ### Scheduled through Buffer's Claude connector
 
-Three posts a week: Monday, Wednesday and Friday at 18:30 Sofia time, on all three networks.
+Five posts a week: Monday to Friday at 18:30 Sofia time, on all three networks. It was three a week until 23 December 2026.
 
 | Video | Goes out |
 |---|---|
 | `grid-bot` | Wed 23 Dec 2026 |
-| `hundred-ducks` | Fri 25 Dec 2026 |
-| `copy-the-boss` | Mon 28 Dec 2026 |
-| `joke-coins` | Wed 30 Dec 2026 |
-| `mattress-money` | Fri 1 Jan 2027 |
-| `seven-of-ten` | Mon 4 Jan 2027 |
-| `snail-mail` | Wed 6 Jan 2027 |
-| `best-monkey` | Fri 8 Jan 2027 |
-| `fast-ride` | Mon 11 Jan 2027 |
+| `hundred-ducks` | Thu 24 Dec 2026 |
+| `copy-the-boss` | Fri 25 Dec 2026 |
+| `joke-coins` | Mon 28 Dec 2026 |
+| `mattress-money` | Tue 29 Dec 2026 |
+| `seven-of-ten` | Wed 30 Dec 2026 |
+| `snail-mail` | Thu 31 Dec 2026 |
+| `best-monkey` | Fri 1 Jan 2027 |
+| `fast-ride` | Mon 4 Jan 2027 |
 
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
