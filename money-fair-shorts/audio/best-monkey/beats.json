@@ -1,0 +1,47 @@
+{
+ "duration": 39.34,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "A hundred monkeys flip a coin every month. Heads, they own the stock market. Tails, they sit in cash.",
+   "start": 0.25,
+   "end": 6.166
+  },
+  {
+   "id": "best",
+   "text": "Ten years later, the best monkey turned a hundred dollars into two hundred and sixty-two. The market made a hundred and ninety-four.",
+   "start": 6.566,
+   "end": 13.673
+  },
+  {
+   "id": "genius",
+   "text": "A genius! So you follow that monkey.",
+   "start": 14.073,
+   "end": 16.164
+  },
+  {
+   "id": "next",
+   "text": "Ten more years. The genius: two hundred and twenty-one. The market: three hundred and eighty-two.",
+   "start": 16.664,
+   "end": 22.134
+  },
+  {
+   "id": "why",
+   "text": "It was never skill. With a hundred monkeys, one of them always gets lucky.",
+   "start": 22.684,
+   "end": 26.761
+  },
+  {
+   "id": "runs",
+   "text": "We ran this five thousand times, on real prices. The star beat the market again about one time in a hundred.",
+   "start": 27.161,
+   "end": 33.974
+  },
+  {
+   "id": "ask",
+   "text": "So when someone shows you a winning record, ask: how many monkeys were there?",
+   "start": 34.374,
+   "end": 38.135
+  }
+ ]
+}

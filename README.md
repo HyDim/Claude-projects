@@ -2,6 +2,14 @@
 
 This repo is home for my Claude projects. Each project gets its own folder. The repo comes with a set of tools that Claude Code turns on automatically.
 
+## Projects
+
+| Folder | What it is |
+|---|---|
+| [`stock-quant-bot/`](stock-quant-bot/) | qbot: a daily trading bot in Rust for US stocks, EU funds and crypto, with a backtest and paper-trading dashboard. Start with its [README](stock-quant-bot/README.md). |
+| [`money-fair-shorts/`](money-fair-shorts/) | The Money Fair: three short 3D cartoons for Instagram about what qbot's research found. The finished videos are in [`videos/`](money-fair-shorts/videos/). |
+| [`post-everywhere/`](post-everywhere/) | A small app for your computer that posts one video to YouTube, TikTok and Instagram at once, through a free Buffer account. |
+
 ## What's set up
 
 | File | What it does |

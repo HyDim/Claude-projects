@@ -1,0 +1,457 @@
+[
+ {
+  "text": "This",
+  "start": 0.26,
+  "end": 0.29
+ },
+ {
+  "text": "trader",
+  "start": 0.29,
+  "end": 0.73
+ },
+ {
+  "text": "is",
+  "start": 0.73,
+  "end": 0.87
+ },
+ {
+  "text": "right",
+  "start": 0.87,
+  "end": 1.14
+ },
+ {
+  "text": "7",
+  "start": 1.34,
+  "end": 1.45
+ },
+ {
+  "text": "times",
+  "start": 1.46,
+  "end": 1.83
+ },
+ {
+  "text": "out",
+  "start": 1.83,
+  "end": 2.05
+ },
+ {
+  "text": "of",
+  "start": 2.05,
+  "end": 2.19
+ },
+ {
+  "text": "10.",
+  "start": 2.19,
+  "end": 2.83
+ },
+ {
+  "text": "And",
+  "start": 2.86,
+  "end": 3.06
+ },
+ {
+  "text": "still",
+  "start": 3.06,
+  "end": 3.42
+ },
+ {
+  "text": "loses",
+  "start": 3.44,
+  "end": 3.81
+ },
+ {
+  "text": "money.",
+  "start": 3.81,
+  "end": 4.46
+ },
+ {
+  "text": "The",
+  "start": 4.46,
+  "end": 4.73
+ },
+ {
+  "text": "rule",
+  "start": 4.73,
+  "end": 5
+ },
+ {
+  "text": "is",
+  "start": 5,
+  "end": 5.15
+ },
+ {
+  "text": "popular.",
+  "start": 5.15,
+  "end": 5.96
+ },
+ {
+  "text": "Buy",
+  "start": 5.96,
+  "end": 6.23
+ },
+ {
+  "text": "the",
+  "start": 6.23,
+  "end": 6.36
+ },
+ {
+  "text": "dip,",
+  "start": 6.4,
+  "end": 6.75
+ },
+ {
+  "text": "sell",
+  "start": 6.77,
+  "end": 7.05
+ },
+ {
+  "text": "the",
+  "start": 7.05,
+  "end": 7.1
+ },
+ {
+  "text": "bounce.",
+  "start": 7.3,
+  "end": 7.94
+ },
+ {
+  "text": "We",
+  "start": 7.94,
+  "end": 8.21
+ },
+ {
+  "text": "tested",
+  "start": 8.21,
+  "end": 8.47
+ },
+ {
+  "text": "it",
+  "start": 8.47,
+  "end": 8.6
+ },
+ {
+  "text": "with",
+  "start": 8.6,
+  "end": 8.85
+ },
+ {
+  "text": "€100,",
+  "start": 8.85,
+  "end": 9.46
+ },
+ {
+  "text": "on",
+  "start": 9.79,
+  "end": 9.92
+ },
+ {
+  "text": "12",
+  "start": 9.92,
+  "end": 10.31
+ },
+ {
+  "text": "years",
+  "start": 10.31,
+  "end": 10.42
+ },
+ {
+  "text": "of",
+  "start": 10.42,
+  "end": 10.8
+ },
+ {
+  "text": "real",
+  "start": 10.8,
+  "end": 11.04
+ },
+ {
+  "text": "prices.",
+  "start": 11.04,
+  "end": 11.68
+ },
+ {
+  "text": "7",
+  "start": 11.68,
+  "end": 11.94
+ },
+ {
+  "text": "in",
+  "start": 11.94,
+  "end": 12.04
+ },
+ {
+  "text": "10",
+  "start": 12.04,
+  "end": 12.47
+ },
+ {
+  "text": "trades",
+  "start": 12.49,
+  "end": 12.82
+ },
+ {
+  "text": "made",
+  "start": 13.02,
+  "end": 13.21
+ },
+ {
+  "text": "money.",
+  "start": 13.21,
+  "end": 13.72
+ },
+ {
+  "text": "Nice",
+  "start": 13.72,
+  "end": 14
+ },
+ {
+  "text": "shooting.",
+  "start": 14,
+  "end": 14.88
+ },
+ {
+  "text": "But",
+  "start": 14.88,
+  "end": 15.15
+ },
+ {
+  "text": "every",
+  "start": 15.15,
+  "end": 15.52
+ },
+ {
+  "text": "buy",
+  "start": 15.53,
+  "end": 15.76
+ },
+ {
+  "text": "costs",
+  "start": 15.76,
+  "end": 16.02
+ },
+ {
+  "text": "€1.",
+  "start": 16.22,
+  "end": 16.4
+ },
+ {
+  "text": "And",
+  "start": 16.88,
+  "end": 17.11
+ },
+ {
+  "text": "every",
+  "start": 17.11,
+  "end": 17.36
+ },
+ {
+  "text": "sell",
+  "start": 17.73,
+  "end": 17.83
+ },
+ {
+  "text": "costs",
+  "start": 17.94,
+  "end": 18.24
+ },
+ {
+  "text": "€1",
+  "start": 18.24,
+  "end": 18.45
+ },
+ {
+  "text": "more.",
+  "start": 18.48,
+  "end": 18.81
+ },
+ {
+  "text": "That's",
+  "start": 19.34,
+  "end": 19.47
+ },
+ {
+  "text": "about",
+  "start": 19.47,
+  "end": 19.8
+ },
+ {
+  "text": "€17",
+  "start": 19.8,
+  "end": 20.19
+ },
+ {
+  "text": "a",
+  "start": 20.54,
+  "end": 20.58
+ },
+ {
+  "text": "year.",
+  "start": 20.58,
+  "end": 21.08
+ },
+ {
+  "text": "So",
+  "start": 21.08,
+  "end": 21.34
+ },
+ {
+  "text": "the",
+  "start": 21.34,
+  "end": 21.46
+ },
+ {
+  "text": "trader",
+  "start": 21.46,
+  "end": 21.93
+ },
+ {
+  "text": "loses",
+  "start": 21.93,
+  "end": 22.22
+ },
+ {
+  "text": "€14",
+  "start": 22.42,
+  "end": 22.79
+ },
+ {
+  "text": "a",
+  "start": 23.16,
+  "end": 23.25
+ },
+ {
+  "text": "year.",
+  "start": 23.25,
+  "end": 23.56
+ },
+ {
+  "text": "With",
+  "start": 24.1,
+  "end": 24.13
+ },
+ {
+  "text": "no",
+  "start": 24.13,
+  "end": 24.24
+ },
+ {
+  "text": "fee",
+  "start": 24.28,
+  "end": 24.48
+ },
+ {
+  "text": "at",
+  "start": 24.49,
+  "end": 24.63
+ },
+ {
+  "text": "all?",
+  "start": 24.63,
+  "end": 24.99
+ },
+ {
+  "text": "Up",
+  "start": 24.99,
+  "end": 25.18
+ },
+ {
+  "text": "€2.",
+  "start": 25.18,
+  "end": 25.46
+ },
+ {
+  "text": "And",
+  "start": 25.54,
+  "end": 25.71
+ },
+ {
+  "text": "just",
+  "start": 25.71,
+  "end": 25.92
+ },
+ {
+  "text": "holding",
+  "start": 26.01,
+  "end": 26.32
+ },
+ {
+  "text": "the",
+  "start": 26.69,
+  "end": 26.73
+ },
+ {
+  "text": "fund,",
+  "start": 26.73,
+  "end": 27.02
+ },
+ {
+  "text": "doing",
+  "start": 27.02,
+  "end": 27.37
+ },
+ {
+  "text": "nothing?",
+  "start": 27.37,
+  "end": 28.03
+ },
+ {
+  "text": "Up",
+  "start": 28.03,
+  "end": 28.28
+ },
+ {
+  "text": "€15.",
+  "start": 28.28,
+  "end": 28.8
+ },
+ {
+  "text": "So",
+  "start": 28.9,
+  "end": 29.02
+ },
+ {
+  "text": "before",
+  "start": 29.17,
+  "end": 29.39
+ },
+ {
+  "text": "you",
+  "start": 29.41,
+  "end": 29.57
+ },
+ {
+  "text": "trade,",
+  "start": 29.57,
+  "end": 30
+ },
+ {
+  "text": "ask,",
+  "start": 30,
+  "end": 30.33
+ },
+ {
+  "text": "what",
+  "start": 30.36,
+  "end": 30.5
+ },
+ {
+  "text": "does",
+  "start": 30.52,
+  "end": 30.7
+ },
+ {
+  "text": "one",
+  "start": 30.7,
+  "end": 30.83
+ },
+ {
+  "text": "click",
+  "start": 30.85,
+  "end": 30.98
+ },
+ {
+  "text": "cost?",
+  "start": 31.07,
+  "end": 31.38
+ }
+]

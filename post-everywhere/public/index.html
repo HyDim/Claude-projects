@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post everywhere</title>
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="awning" aria-hidden="true"></div><h1>Post everywhere</h1></header>
+<p id="problem" class="problem" role="alert" hidden></p>
+
+<main id="setup" class="setup" hidden>
+  <h2>Connect your three accounts</h2>
+  <p>You do this once. Buffer is a posting service that YouTube, TikTok and Instagram have approved. Its free plan covers three accounts.</p>
+  <ol>
+    <li><h3>Connect the accounts in Buffer</h3><p>Make a free account at <a href="https://buffer.com" target="_blank" rel="noopener">buffer.com</a>, then add your YouTube channel, TikTok and Instagram there. Instagram must be a creator or business account. You can switch for free in the Instagram app.</p></li>
+    <li><h3>Make a key</h3><p>In Buffer, open <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noopener">Settings, API</a> and create a key. Tick every permission, or the videos can't upload.</p></li>
+    <li><h3>Paste the key here</h3><form id="keyform"><label for="key">Buffer key</label><div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" required><button class="main">Connect</button></div><p class="hint">The key stays on this computer. Don't put it in a chat or in GitHub.</p></form></li>
+  </ol>
+</main>
+
+<main id="booth" hidden>
+  <section class="stage" aria-label="Video preview">
+    <div class="screen"><video id="player" controls playsinline preload="metadata"></video><p id="novideo">Choose a video to start.</p></div>
+    <div class="cover"><p>Cover frame: <b id="covertime">0:00.0</b></p><button id="setcover" type="button">Use the frame showing now</button><p class="hint">For TikTok and Instagram. YouTube picks its own.</p></div>
+  </section>
+
+  <form id="form" class="desk" novalidate>
+    <div class="field"><label for="pick">Video</label><div class="row"><select id="pick"></select><label class="button" for="file">Add a video</label><input id="file" type="file" accept=".mp4,.mov,.m4v,.webm,video/*" class="away"></div><p id="adding" class="hint" role="status"></p></div>
+    <div class="field"><label for="title">Title <span class="hint">YouTube only</span></label><input id="title" maxlength="200" autocomplete="off"><span class="count" id="titlecount"></span></div>
+    <div class="field"><label for="text">Text under the video</label><textarea id="text" rows="9"></textarea><p class="hint">#learnontiktok changes to #shorts on YouTube and #reels on Instagram.</p></div>
+
+    <fieldset class="strip"><legend>Where it goes</legend><div id="tickets"></div></fieldset>
+
+    <fieldset class="when"><legend>When</legend>
+      <label><input type="radio" name="when" value="now" checked> Now</label>
+      <label><input type="radio" name="when" value="schedule"> At a set time</label>
+      <label><input type="radio" name="when" value="draft"> Save as drafts in Buffer</label>
+      <div id="timebox" hidden><label for="dueat">Date and time on this computer</label><input id="dueat" type="datetime-local"></div>
+    </fieldset>
+    <div class="extras">
+      <label><input id="ai" type="checkbox" checked> Label it as AI-generated <span class="hint">Instagram can't undo this later</span></label>
+      <label for="privacy">On YouTube <select id="privacy"><option value="public">Everyone can see it</option><option value="unlisted">Only people with the link</option><option value="private">Only you</option></select></label>
+    </div>
+    <p id="wrong" class="wrong" role="alert"></p>
+    <div class="go"><button id="post" class="main big" type="button">Post</button><button id="again" type="button" hidden>Post it again anyway</button></div>
+  </form>
+
+  <section class="past"><h2>Posted before</h2><ul id="jobs"></ul><p id="nojobs" class="hint">Your posts will show up here with a link to each one.</p></section>
+  <details class="settings"><summary>Settings</summary>
+    <form id="folderform"><label for="folder">Folder with your videos</label><div class="row"><input id="folder" autocomplete="off" spellcheck="false"><button>Use this folder</button></div></form>
+    <div class="row"><button id="refresh" type="button">Check the accounts again</button><button id="forget" type="button">Remove the key from this computer</button></div>
+  </details>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

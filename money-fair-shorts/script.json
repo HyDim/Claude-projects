@@ -1,0 +1,854 @@
+{
+ "grid-bot": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This machine pays you coins all day. And it can quietly eat your money.",
+    0.35
+   ],
+   [
+    "how",
+    "It's called a grid bot. It buys every small dip, sells every small bounce, and keeps a little profit each time.",
+    0.35
+   ],
+   [
+    "test",
+    "We simulated one. A hundred euros of Bitcoin, with the past year's real prices.",
+    0.3
+   ],
+   [
+    "app",
+    "The app would say: up seven euros.",
+    0.35
+   ],
+   [
+    "account",
+    "The account: down thirty-three.",
+    0.6
+   ],
+   [
+    "why",
+    "How? The app only counts the trades that won. The coins that sank are still in the tank.",
+    0.4
+   ],
+   [
+    "avg",
+    "That year, just holding lost even more. But over a hundred and twenty-two start dates, the bot made twenty-three euros on average. Just holding made a hundred and thirty-five.",
+    0.4
+   ],
+   [
+    "ask",
+    "So when a bot shows you a profit, ask: what's still in the tank?",
+    1.2
+   ]
+  ]
+ },
+ "hundred-ducks": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "A hundred ducks. Every duck is a stock. In six months, how many will double?",
+    0.7
+   ],
+   [
+    "three",
+    "Three.",
+    0.6
+   ],
+   [
+    "five",
+    "And five lose half their value, or more.",
+    0.45
+   ],
+   [
+    "wild",
+    "So you go for the wild ones. The stocks that jump around the most.",
+    0.4
+   ],
+   [
+    "nine",
+    "Now nine double. Great!",
+    0.45
+   ],
+   [
+    "nineteen",
+    "But nineteen lose half.",
+    0.7
+   ],
+   [
+    "lesson",
+    "Wild stocks do win big more often. They lose big twice as often as that.",
+    0.4
+   ],
+   [
+    "source",
+    "That's from seventy-three thousand real cases, since the end of twenty twenty-four. And that was a strong market. Most years, fewer double.",
+    0.4
+   ],
+   [
+    "ask",
+    "So when someone shows you their golden duck, ask: how many sank?",
+    1.2
+   ]
+  ]
+ },
+ "copy-the-boss": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "A boss just bought shares in their own company. Should you copy them?",
+    0.4
+   ],
+   [
+    "gold",
+    "Let's race it. The gold horse is stocks that bosses and directors bought. Nearly fourteen hundred cases, since twenty twenty-five.",
+    0.35
+   ],
+   [
+    "blue",
+    "The blue horse is similar stocks, on the same day. No boss needed.",
+    0.4
+   ],
+   [
+    "race",
+    "Six months later...",
+    0.9
+   ],
+   [
+    "result",
+    "Gold is up twelve point eight percent. And blue is up... twelve point eight percent.",
+    0.6
+   ],
+   [
+    "double",
+    "About six in a hundred doubled. On both sides.",
+    0.4
+   ],
+   [
+    "why",
+    "Copying the boss looked smart, because the stocks went up. But so did the ones just like them.",
+    0.4
+   ],
+   [
+    "ask",
+    "So before you copy anyone, ask: compared to what?",
+    1.2
+   ]
+  ]
+ },
+ "mattress-money": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "You hid a hundred euros under the mattress, ten years ago. Nobody touched it. So why did it shrink?",
+    0.45
+   ],
+   [
+    "same",
+    "The note still says one hundred. But look what it buys.",
+    0.4
+   ],
+   [
+    "basket",
+    "Fill a basket for a hundred euros in twenty fifteen. Ten years later, the same basket costs a hundred and thirty.",
+    0.45
+   ],
+   [
+    "left",
+    "So your hundred now fills only seventy-seven percent of it.",
+    0.55
+   ],
+   [
+    "why",
+    "Prices rose about two and a half percent a year. You barely notice. It's a mouse, taking one crumb at a time.",
+    0.4
+   ],
+   [
+    "fair",
+    "Cash is still great for next month's rent.",
+    0.35
+   ],
+   [
+    "ask",
+    "But for money you won't touch for years, ask: what will it still buy?",
+    1.2
+   ]
+  ]
+ },
+ "best-monkey": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "A hundred monkeys flip a coin every month. Heads, they own the stock market. Tails, they sit in cash.",
+    0.4
+   ],
+   [
+    "best",
+    "Ten years later, the best monkey turned a hundred dollars into two hundred and sixty-two. The market made a hundred and ninety-four.",
+    0.4
+   ],
+   [
+    "genius",
+    "A genius! So you follow that monkey.",
+    0.5
+   ],
+   [
+    "next",
+    "Ten more years. The genius: two hundred and twenty-one. The market: three hundred and eighty-two.",
+    0.55
+   ],
+   [
+    "why",
+    "It was never skill. With a hundred monkeys, one of them always gets lucky.",
+    0.4
+   ],
+   [
+    "runs",
+    "We ran this five thousand times, on real prices. The star beat the market again about one time in a hundred.",
+    0.4
+   ],
+   [
+    "ask",
+    "So when someone shows you a winning record, ask: how many monkeys were there?",
+    1.2
+   ]
+  ]
+ },
+ "fast-ride": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Three rides on one stock market. Normal. Double speed. Triple speed. Which one do you pick?",
+    0.4
+   ],
+   [
+    "start",
+    "A hundred dollars on each, in nineteen ninety-nine.",
+    0.4
+   ],
+   [
+    "crash",
+    "Eleven years later. Normal: a hundred and nine. Double: forty-two. Triple: ten.",
+    0.6
+   ],
+   [
+    "why",
+    "Triple speed works on the way down, too. And when you lose ninety percent, you need ten times your money just to get back.",
+    0.4
+   ],
+   [
+    "boom",
+    "Then came seventeen great years. Triple grew fifty-eight times over!",
+    0.45
+   ],
+   [
+    "end",
+    "The final score? Normal: nine hundred and fifty-nine. Double: a bit more. Triple: six hundred and four.",
+    0.6
+   ],
+   [
+    "ask",
+    "So before you pick the fast ride, ask: how far can it fall?",
+    1.2
+   ]
+  ]
+ },
+ "joke-coins": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "A joke coin just landed on a big crypto exchange. Everyone's shouting about it. Too late to buy?",
+    0.4
+   ],
+   [
+    "test",
+    "We checked twenty-three of them. Buy one day after the listing. Wait three months.",
+    0.45
+   ],
+   [
+    "lost",
+    "Fifteen lost money. Ten of those lost more than half.",
+    0.5
+   ],
+   [
+    "won",
+    "And two doubled! Those are the two you hear about.",
+    0.45
+   ],
+   [
+    "mid",
+    "The coin in the middle was down forty-four percent.",
+    0.4
+   ],
+   [
+    "btc",
+    "And seventeen of the twenty-three did worse than plain Bitcoin.",
+    0.4
+   ],
+   [
+    "ask",
+    "So when everyone is shouting about a coin, ask: who bought it before me?",
+    1.2
+   ]
+  ]
+ },
+ "seven-of-ten": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This trader is right seven times out of ten. And still loses money.",
+    0.45
+   ],
+   [
+    "rule",
+    "The rule is popular. Buy the dip, sell the bounce. We tested it with a hundred euros, on twelve years of real prices.",
+    0.4
+   ],
+   [
+    "hits",
+    "Seven in ten trades made money. Nice shooting.",
+    0.4
+   ],
+   [
+    "fee",
+    "But every buy costs one euro. And every sell costs one more. That's about seventeen euros a year.",
+    0.45
+   ],
+   [
+    "result",
+    "So the trader loses fourteen euros a year.",
+    0.5
+   ],
+   [
+    "free",
+    "With no fee at all? Up two. And just holding the fund, doing nothing? Up fifteen.",
+    0.5
+   ],
+   [
+    "ask",
+    "So before you trade, ask: what does one click cost?",
+    1.2
+   ]
+  ]
+ },
+ "snail-mail": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "US politicians have to tell you which stocks they buy. So, can you just copy them?",
+    0.4
+   ],
+   [
+    "snail",
+    "There's a catch. The report comes by snail. Half of them took four weeks or longer.",
+    0.4
+   ],
+   [
+    "late",
+    "And almost one in five came after the legal deadline.",
+    0.45
+   ],
+   [
+    "test",
+    "We copied them anyway. Over eight thousand purchases by members of the House, since twenty fourteen. Each one held for three months.",
+    0.4
+   ],
+   [
+    "result",
+    "Against the average big stock, we ended up a bit behind. A little over half a percent a year.",
+    0.55
+   ],
+   [
+    "fast",
+    "Blame the snail? No. Even with no delay at all, the gain was close to zero.",
+    0.45
+   ],
+   [
+    "ask",
+    "So before you copy someone famous, ask: are they good, or just famous?",
+    1.2
+   ]
+  ]
+ },
+ "night-shift": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "The stock market earned its money while you slept.",
+    0.4
+   ],
+   [
+    "race",
+    "The cat owns stocks by day. But the owl only owns them at night.",
+    0.35
+   ],
+   [
+    "test",
+    "We gave both a hundred dollars, back in nineteen ninety-nine.",
+    0.45
+   ],
+   [
+    "cat",
+    "The cat now has ninety-nine.",
+    0.45
+   ],
+   [
+    "owl",
+    "The owl? Nine hundred and sixty-six!",
+    0.5
+   ],
+   [
+    "catch",
+    "So, be the owl? That means trading twice every day.",
+    0.35
+   ],
+   [
+    "fee",
+    "Add a tiny fee each time, and the owl's pile melts away.",
+    0.45
+   ],
+   [
+    "hold",
+    "The tortoise never trades. It has nine hundred and fifty-nine.",
+    0.4
+   ],
+   [
+    "loop",
+    "It bought once, and went to bed. Because...",
+    0.12
+   ]
+  ]
+ },
+ "cheating-robot": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This robot made seventy-seven thousand euros. By cheating.",
+    0.4
+   ],
+   [
+    "how",
+    "With just a hundred, it bought Bitcoin at every bottom. And sold at every top.",
+    0.4
+   ],
+   [
+    "but",
+    "But look what it's reading. Next week's newspaper!",
+    0.45
+   ],
+   [
+    "truth",
+    "In real life, you only know it was the bottom days later.",
+    0.4
+   ],
+   [
+    "test",
+    "So we took the paper away. Same robot, same five years.",
+    0.45
+   ],
+   [
+    "result",
+    "Now its hundred euros became... eighty.",
+    0.5
+   ],
+   [
+    "hold",
+    "Doing nothing? A hundred and five.",
+    0.45
+   ],
+   [
+    "chart",
+    "Perfect arrows on a chart are easy. They can be drawn afterwards.",
+    0.4
+   ],
+   [
+    "ask",
+    "Would you have spotted the trick? Yes or no?",
+    1.1
+   ]
+  ]
+ },
+ "unlucky-duck": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This duck buys stocks on the worst day. Every single year.",
+    0.4
+   ],
+   [
+    "never",
+    "It always pays the highest price. But it never sells.",
+    0.4
+   ],
+   [
+    "test",
+    "A hundred dollars a year, for twenty-eight years.",
+    0.4
+   ],
+   [
+    "crash",
+    "Then came the big crash. Almost half its money was gone.",
+    0.45
+   ],
+   [
+    "on",
+    "The duck kept going.",
+    0.45
+   ],
+   [
+    "result",
+    "Today, its twenty-eight hundred dollars are worth fourteen thousand seven hundred.",
+    0.5
+   ],
+   [
+    "luck",
+    "A duck with perfect timing got only a third more.",
+    0.4
+   ],
+   [
+    "fair",
+    "That's one country's past. It isn't a promise.",
+    0.4
+   ],
+   [
+    "rule",
+    "Worry less about the day. More about staying.",
+    1.1
+   ]
+  ]
+ },
+ "safety-button": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This button protects your money. It also ate most of it.",
+    0.4
+   ],
+   [
+    "how",
+    "Stocks fall five percent? Press it, and you're out. Safe!",
+    0.35
+   ],
+   [
+    "but",
+    "But then you have to buy a ticket back in.",
+    0.35
+   ],
+   [
+    "ticket",
+    "Most of the time, that ticket cost more.",
+    0.45
+   ],
+   [
+    "test",
+    "We tried seventeen versions of the button, on real prices.",
+    0.4
+   ],
+   [
+    "result",
+    "The middle one turned a hundred dollars into two hundred and sixty-nine.",
+    0.35
+   ],
+   [
+    "stay",
+    "Staying on? Nine hundred and fifty-nine.",
+    0.45
+   ],
+   [
+    "none",
+    "Not one of them won. The falls did hurt a bit less.",
+    0.4
+   ],
+   [
+    "twist",
+    "And a bigger button? Basically a coin flip.",
+    1.1
+   ]
+  ]
+ },
+ "ten-days": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Miss ten days, and more than half this money disappears.",
+    0.4
+   ],
+   [
+    "which",
+    "Just ten days. But which ten?",
+    0.4
+   ],
+   [
+    "all",
+    "A hundred dollars, left alone, became nine hundred and fifty-nine.",
+    0.4
+   ],
+   [
+    "skip",
+    "Take away the ten best days. Four hundred and sixteen.",
+    0.5
+   ],
+   [
+    "cat",
+    "So the cat only wants the good days. Easy!",
+    0.35
+   ],
+   [
+    "where",
+    "But look where they hide. Eight of them came within a week of the worst days.",
+    0.45
+   ],
+   [
+    "fair",
+    "Skipping the worst days would be even better. But they arrive together.",
+    0.4
+   ],
+   [
+    "loop",
+    "So the tortoise just stays in its seat. Because if you...",
+    0.12
+   ]
+  ]
+ },
+ "gold-race": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "You have a hundred dollars in nineteen ninety-nine. Gold, or stocks?",
+    0.4
+   ],
+   [
+    "go",
+    "The mole takes the gold balloon. The tortoise takes stocks.",
+    0.35
+   ],
+   [
+    "early",
+    "The tortoise jumps ahead. Then comes a crash, and gold flies past!",
+    0.4
+   ],
+   [
+    "mid",
+    "For years, it isn't even close. But then, the tortoise catches up!",
+    0.4
+   ],
+   [
+    "end",
+    "Today, stocks are at nine hundred and fifty-nine. Gold? Eleven hundred and thirty-six!",
+    0.5
+   ],
+   [
+    "twist",
+    "So, always gold? Start in nineteen eighty instead.",
+    0.35
+   ],
+   [
+    "wait",
+    "Then gold needed twenty-seven years, just to get back to even.",
+    0.4
+   ],
+   [
+    "last",
+    "And the tortoise? Almost out of sight.",
+    0.6
+   ]
+  ]
+ },
+ "all-at-once": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "All your money today, or a bit every month?",
+    0.4
+   ],
+   [
+    "race",
+    "The cat jumps in with twelve hundred dollars. The duck adds a hundred a month.",
+    0.4
+   ],
+   [
+    "fear",
+    "The duck feels clever. What if prices fall tomorrow?",
+    0.4
+   ],
+   [
+    "test",
+    "So we raced them. Once for every month since nineteen ninety-nine.",
+    0.4
+   ],
+   [
+    "result",
+    "The cat won almost three races out of four!",
+    0.5
+   ],
+   [
+    "why",
+    "Stocks rose more often than they fell. And the duck's money was still waiting outside.",
+    0.4
+   ],
+   [
+    "crash",
+    "But jump in right before the crash of two thousand and eight? The cat lost two hundred and thirty-five. The duck made money.",
+    0.45
+   ],
+   [
+    "rule",
+    "If a crash would scare you out, split it.",
+    0.6
+   ]
+  ]
+ },
+ "lucky-coin": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Heads wins sixty percent of the time. And people still went broke.",
+    0.4
+   ],
+   [
+    "test",
+    "This was a real experiment. Sixty-one people. Twenty-five dollars each. Half an hour to bet.",
+    0.4
+   ],
+   [
+    "knew",
+    "They all knew the odds. Most even worked in finance, or studied it.",
+    0.4
+   ],
+   [
+    "guess",
+    "So how many lost everything? None? Six? Or seventeen?",
+    1.9
+   ],
+   [
+    "reveal",
+    "Seventeen!",
+    0.5
+   ],
+   [
+    "why",
+    "Some bet it all on one flip. And some even bet on tails.",
+    0.4
+   ],
+   [
+    "fix",
+    "With small bets, almost everyone should have won the top prize. Two hundred and fifty dollars.",
+    0.45
+   ],
+   [
+    "ask",
+    "How many of your twenty-five dollars would you bet first?",
+    0.6
+   ]
+  ],
+  "note": "Experiment from 2016. Not financial advice."
+ },
+ "old-notes": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Which of these banknotes will die first?",
+    0.35
+   ],
+   [
+    "guess",
+    "The one? The ten? Or the hundred?",
+    1.9
+   ],
+   [
+    "reveal",
+    "The ten! It lasts less than six years.",
+    0.45
+   ],
+   [
+    "how",
+    "When American cash goes back to the central bank, every note gets checked. Too worn out? Into the shredder.",
+    0.4
+   ],
+   [
+    "one",
+    "The one makes it past seven.",
+    0.4
+   ],
+   [
+    "old",
+    "But the hundred lives for twenty-four. People often don't spend it. They keep it.",
+    0.45
+   ],
+   [
+    "twist",
+    "And here's the strange part. There are more hundreds out there than ones. They're just hiding.",
+    0.6
+   ]
+  ],
+  "note": "US figures from 2025."
+ },
+ "stone-money": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This money sank in the sea. Its owners stayed rich.",
+    0.4
+   ],
+   [
+    "what",
+    "On the island of Yap, big money was a stone wheel. Some were twelve feet wide.",
+    0.35
+   ],
+   [
+    "storm",
+    "A storm took this one. Nobody ever saw it again.",
+    0.4
+   ],
+   [
+    "agree",
+    "But everyone still agreed whose it was.",
+    0.35
+   ],
+   [
+    "loop",
+    "So it was still good money, even though...",
+    0.12
+   ]
+  ],
+  "note": "As told in a book from 1910."
+ }
+}
