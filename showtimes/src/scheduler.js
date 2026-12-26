@@ -102,7 +102,7 @@ export function scheduler(ctx) {
         const { provider } = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
         return set(t.id, {
           remote_id: copy.id, remote_url: copy.url, caption: t.progress.text ?? t.caption, error: null, progress: JSON.stringify({ ...t.progress, stale: undefined }),
-          warning: 'This was already out when you changed it, so the change is not online.',
+          warning: 'An earlier attempt had already gone out, so your last change is not online.',
           ...(provider.check ? { status: 'handed_off', next_at: now } : { status: 'published', published_at: Math.min(now, t.progress.containerAt ?? now), next_at: null }),
         });
       }
@@ -127,7 +127,7 @@ export function scheduler(ctx) {
       const route = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
       if (!route) return set(t.id, { next_at: now + 6 * HOUR, error: 'Reconnect this channel to see whether this post went out.' });
       const r = await route.provider.check({ account: route.account, target: t });
-      if (r.state === 'published') return set(t.id, { status: 'published', published_at: r.publishedAt ?? Math.min(t.due_at, now), remote_url: r.remoteUrl ?? t.remote_url, next_at: null, error: null });
+      if (r.state === 'published') return set(t.id, { status: 'published', published_at: r.publishedAt ?? Math.min(t.due_at ?? now, now), remote_url: r.remoteUrl ?? t.remote_url, next_at: null, error: null });
       if (r.state === 'failed') return fail(t, r.error);
       set(t.id, { next_at: now + ctx.wait(again), error: late > HOUR ? 'This should be out by now, but it has not been confirmed. Check the channel.' : null });
     } catch (e) {
@@ -166,7 +166,7 @@ export function scheduler(ctx) {
   const self = {
     /** After a restart, anything that was mid-flight carries on from its saved progress. */
     recover() {
-      db.run("UPDATE targets SET status = 'scheduled', next_at = ? WHERE status = 'publishing'", ctx.now());
+      db.run("UPDATE targets SET status = 'scheduled', next_at = ? WHERE status = 'publishing' OR (status = 'scheduled' AND next_at IS NULL)", ctx.now());
     },
     tick() {
       const now = ctx.now();

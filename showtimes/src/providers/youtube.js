@@ -57,7 +57,7 @@ export function youtube(ctx) {
 
   /** Ask an upload session where it got to. */
   async function sessionState(account, uri, size) {
-    const r = await yt(account, uri, { method: 'PUT', headers: { 'Content-Length': '0', 'Content-Range': `bytes */${size}` }, okStatus: [308, 404, 410] });
+    const r = await yt(account, uri, { method: 'PUT', headers: { 'Content-Length': '0', 'Content-Range': `bytes */${size ?? '*'}` }, okStatus: [308, 404, 410] });
     if (r.status === 308) {
       const range = r.headers.get('range');
       return { offset: range ? Number(range.split('-')[1]) + 1 : 0 };

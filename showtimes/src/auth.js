@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { newId } from './db.js';
 import { UserError } from './errors.js';
+import { isPrivate } from './download.js';
 
 const LIFE = 30 * 86400000;
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -55,7 +56,10 @@ export function auth(ctx) {
     /** Ten tries per visitor, so a stranger guessing cannot lock the owner out. The total covers faked addresses. */
     login(password, req) {
       const now = ctx.now();
-      const from = (req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() || req.socket.remoteAddress;
+      // Only a proxy in front of us may say who the visitor is. Anyone else could make addresses up.
+      const socket = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+      const proxied = config.publicUrl.startsWith('https://') && isPrivate(socket);
+      const from = (proxied && (req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim()) || socket;
       failures = failures.filter((f) => now - f.at < 15 * 60000);
       if (failures.length >= 300 || failures.filter((f) => f.from === from).length >= 10) throw new UserError('Too many wrong passwords. Wait 15 minutes and try again.', 429);
       const same = crypto.timingSafeEqual(Buffer.from(hash(String(password ?? ''))), Buffer.from(hash(config.password)));

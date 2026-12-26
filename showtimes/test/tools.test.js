@@ -207,7 +207,7 @@ test('AI tools: changing one platform leaves the others alone, failed and late o
 
 test('on a server, private addresses cannot be reached through a tool', async (t) => {
   const { isPrivate, openUrl } = await import('../src/download.js');
-  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '::1', '::ffff:7f00:1', 'fd00::1', 'fe80::1']) assert.ok(isPrivate(ip), ip);
+  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '::1', '::ffff:7f00:1', 'fd00::1', 'fe80::1', '64:ff9b:1::a00:5']) assert.ok(isPrivate(ip), ip);
   for (const ip of ['1.1.1.1', '142.250.1.1', '2606:4700::1111']) assert.ok(!isPrivate(ip), ip);
   const w = await setup(t, { password: 'long enough password' });
   for (const host of ['127.0.0.1', 'localhost', '[::ffff:127.0.0.1]', '2130706433']) {
@@ -219,6 +219,8 @@ test('on a server, private addresses cannot be reached through a tool', async (t
 
 test('password: a new one signs everyone out, and a guesser does not lock the owner out', async (t) => {
   const w = await world(t, { password: 'first password' });
+  const local = w.config.publicUrl;
+  w.config.publicUrl = 'https://posts.example.com';
   const login = (password, from) => fetch(`${w.url}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(from ? { 'X-Forwarded-For': from } : {}) }, body: JSON.stringify({ password }) });
   for (let i = 0; i < 12; i++) await login('guess', '203.0.113.9');
   assert.equal((await login('first password', '203.0.113.9')).status, 429);
@@ -226,6 +228,10 @@ test('password: a new one signs everyone out, and a guesser does not lock the ow
   assert.equal(ok.status, 200);
   const cookie = ok.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${w.url}/api/state`, { headers: { cookie } })).status, 200);
+  // Without a proxy, a made-up address does not buy more guesses.
+  w.config.publicUrl = local;
+  for (let i = 0; i < 10; i++) await login('guess', `10.0.0.${i}`);
+  assert.equal((await login('guess', '10.0.0.99')).status, 429);
   w.config.password = 'second password';
   await w.restart();
   assert.equal((await fetch(`${w.url}/api/state`, { headers: { cookie } })).status, 401);

@@ -146,7 +146,7 @@ export function buffer(ctx) {
     /** The post an attempt without an answer left behind. The uploaded file belongs to that post alone, so it identifies it. */
     async find({ account, bufferId, progress }) {
       const post = progress.postId ? await getPost(account, progress.postId)
-        : progress.createTried ? (await list(account, { channelIds: [bufferId], status: ['scheduled', 'sending', 'sent', 'error'] })).find((p) => p.assets?.some((a) => a.id === progress.assetId))
+        : progress.createTried ? (await list(account, { channelIds: [bufferId], status: ['scheduled', 'sending', 'sent', 'error', 'needs_approval', 'draft'] })).find((p) => p.assets?.some((a) => a.id === progress.assetId))
           : null;
       return post ? { id: post.id, out: isOut(post), url: post.externalLink ?? null } : null;
     },

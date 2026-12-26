@@ -66,11 +66,56 @@ test('a lost copy that is already public is kept and reported, never posted agai
       edit(w, p, service);
       for (let i = 2; i < 8; i++) await w.at(START + i * MIN);
       assert.equal(p.t().status, 'published', p.t().error);
-      assert.match(p.t().warning, /already out/);
+      assert.match(p.t().warning, /already gone out/);
       assert.equal(copies(w, service).length, 1);
       assert.ok(p.t().published_at <= START + 8 * MIN);
     });
   }
+});
+
+test('retrying without a change adopts the lost copy and finishes the rest', async (t) => {
+  const w = await world(t); await w.connectAll();
+  for (const [service, extra] of [['instagram', { options: { firstComment: 'Source' } }], ['youtube', { thumb: { imageId: (await w.image()).id, own: true } }]]) {
+    w.state.faults.push({ on: LOST[service], times: 1, do: 'process-then-drop' });
+    const p = await w.post(service, 'now', extra);
+    for (let i = 0; i < 4 && w.state.faults.at(-1).times; i++) await w.at(w.clock.now + 20000);
+    w.app.db.run("UPDATE targets SET status = 'failed', next_at = NULL WHERE id = ?", p.t().id);
+    w.app.posts.retry(p.t().id);
+    for (let i = 0; i < 4; i++) await w.at(w.clock.now + MIN);
+    assert.equal(p.t().status, 'published', p.t().error);
+    assert.equal(p.t().warning, null);
+    assert.equal(copies(w, service).length, 1);
+  }
+  assert.equal(w.state.instagram.comments[0].message, 'Source');
+  assert.equal(Object.keys(w.state.youtube.thumbs).length, 1);
+});
+
+test('after a disconnect a lost copy blocks a second one, but the post can still be deleted', async (t) => {
+  const w = await world(t); await w.connectAll();
+  w.app.channels.update(w.ch.youtube, { publishVia: 'buffer' });
+  w.state.faults.push({ on: /Create$/, times: 1, do: 'process-then-drop' });
+  const p = await w.post('youtube', START + 5 * HOUR);
+  await w.settle();
+  w.app.channels.disconnect('buffer', w.state.buffer.org.id);
+  await w.app.posts.move(p.t().id, START + 6 * HOUR);
+  await w.at(START + 10 * MIN);
+  assert.equal(w.state.youtube.videos.length, 0);
+  assert.match(p.t().error, /Connect this channel again/);
+  await w.app.posts.remove(p.id);
+  assert.equal(p.t(), undefined);
+});
+
+test('a delete that fails halfway leaves everything else scheduled', async (t) => {
+  const w = await world(t); await w.connectAll();
+  const media = await w.video();
+  w.state.faults.push({ on: /Create$/, times: 1, do: 'process-then-drop' });
+  const id = w.app.posts.save(null, { caption: 'x', mediaId: media.id, targets: [{ channelId: w.ch.tiktok, options: {}, when: START + 5 * HOUR }, { channelId: w.ch.youtube, options: { title: 'T' }, when: START + 5 * HOUR }] });
+  await w.settle();
+  w.state.faults.push({ on: /DELETE \/youtube/, times: 1, do: { status: 503, body: {} } });
+  await assert.rejects(w.app.posts.remove(id));
+  await w.settle();
+  assert.deepEqual(w.app.posts.targetsOf(id).map((x) => x.status), ['handed_off', 'handed_off']);
+  assert.equal(w.state.buffer.posts.length, 1);
 });
 
 test('YouTube: a time within ten minutes is kept, not published at once', async (t) => {
@@ -170,10 +215,25 @@ test('one account under two names is never posted to twice', async (t) => {
   const two = app.channels.list().filter((c) => c.service === 'instagram');
   assert.equal(two.length, 2);
   assert.equal(app.channels.get(id).publish_via, 'none', 'not used until the owner decides');
+  app.channels.addDirect('instagram', await app.providers.instagram.connect('ig-first'));
+  assert.equal(app.channels.get(id).publish_via, 'none', 'signing in again does not answer the question');
   app.channels.merge(id, two.find((c) => c.id !== id).id);
   const [one, ...none] = app.channels.list().filter((c) => c.service === 'instagram');
   assert.equal(none.length, 0);
   assert.deepEqual([one.publish_via, one.stats_via, one.direct_account, Boolean(one.buffer_channel)], ['buffer', 'direct', '178414', true]);
+});
+
+test('TikTok numbers first, Buffer second: joining them turns posting on', async (t) => {
+  const w = await world(t);
+  const { app } = w;
+  app.connections.setAppKeys('tiktok', { clientId: 'a', clientSecret: 'b' });
+  const id = app.channels.addDirect('tiktok', await app.providers.tiktok.connect('good-code', 'x', 'v'));
+  app.db.run("UPDATE channels SET name = 'Another name' WHERE id = ?", id);
+  app.channels.addBuffer(await app.providers.buffer.connect('buffer-key'));
+  const other = app.channels.list().find((c) => c.service === 'tiktok' && c.id !== id);
+  assert.equal(other.publish_via, 'none');
+  app.channels.merge(other.id, id);
+  assert.equal(app.channels.get(id).publish_via, 'buffer');
 });
 
 test('reconnecting a platform brings early hand-over back', async (t) => {

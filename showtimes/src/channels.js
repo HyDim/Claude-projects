@@ -50,7 +50,9 @@ export function channelStore(ctx) {
         // TikTok reports a display name, not the handle Buffer uses, so a lone channel is the match.
         ?? (service === 'tiktok' && same.length === 1 && !same[0].direct_account ? same[0] : null);
       if (match) {
-        db.run('UPDATE channels SET handle = COALESCE(handle, ?), direct_account = ?, avatar = COALESCE(?, avatar), publish_via = COALESCE(?, publish_via), stats_via = ? WHERE id = ?', a.handle || null, a.account, a.avatar, publish, 'direct', match.id);
+        // Signing in again must not undo the owner's choice, or the open question whether this is a duplicate.
+        const via = match.direct_account === a.account ? null : publish;
+        db.run('UPDATE channels SET handle = COALESCE(handle, ?), direct_account = ?, avatar = COALESCE(?, avatar), publish_via = COALESCE(?, publish_via), stats_via = ? WHERE id = ?', a.handle || null, a.account, a.avatar, via, 'direct', match.id);
         ctx.posts.replan(match.id);
         return match.id;
       }
@@ -89,6 +91,9 @@ export function channelStore(ctx) {
         db.run('DELETE FROM channels WHERE id = ?', a.id);
         db.run('UPDATE channels SET handle = COALESCE(handle, ?), buffer_channel = COALESCE(buffer_channel, ?), direct_account = COALESCE(direct_account, ?), publish_via = CASE publish_via WHEN \'none\' THEN ? ELSE publish_via END, stats_via = CASE WHEN ? THEN \'direct\' ELSE stats_via END WHERE id = ?',
           a.handle, a.buffer_channel, a.direct_account, a.publish_via, a.direct_account ? 1 : 0, b.id);
+        const joined = channels.get(b.id);
+        const routes = channels.routes(joined).publish;
+        if (joined.publish_via === 'none' && routes.length) db.run('UPDATE channels SET publish_via = ? WHERE id = ?', joined.service === 'instagram' && !reachable() && routes.includes('buffer') ? 'buffer' : routes[0], b.id);
       });
       ctx.posts.replan(b.id);
     },

@@ -1,5 +1,6 @@
 import { newId } from './db.js';
 import { UserError } from './errors.js';
+import { PlatformError } from './http.js';
 import { cleanOptions, problems, SERVICES } from '../public/js/rules.js';
 import { nextFreeSlot } from '../public/js/time.js';
 
@@ -165,7 +166,7 @@ export function postStore(ctx) {
       const now = ctx.now();
       if (['scheduled', 'draft'].includes(t.status)) {
         ready(t);
-        db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, progress = ? WHERE id = ?", now, now, JSON.stringify(unresolved(t.progress)), id);
+        db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, progress = ? WHERE id = ?", now, now, JSON.stringify(resumed(t, now)), id);
         return;
       }
       await outside(t, async (route) => {
@@ -179,9 +180,9 @@ export function postStore(ctx) {
       if (t.status !== 'failed') throw new UserError('This post has not failed.', 409);
       ready(t);
       // A post that failed after it was accepted (remote_id set) needs a fresh copy. Otherwise carry on where it stopped.
-      const progress = t.remote_id ? {} : unresolved(t.progress);
       const now = ctx.now();
-      db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = ?, progress = ? WHERE id = ? AND status = 'failed'", now, now, progress.stale ? t.via : null, JSON.stringify(progress), id);
+      const progress = t.remote_id ? {} : resumed(t, now);
+      db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = ?, progress = ? WHERE id = ? AND status = 'failed'", now, now, maybeOut(progress) ? t.via : null, JSON.stringify(progress), id);
     },
 
     /** Take a post back from YouTube or Buffer and turn it into a draft that can be edited. */
@@ -203,7 +204,7 @@ export function postStore(ctx) {
      */
     async untangle(t) {
       const route = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
-      if (!route) return null;
+      if (!route) throw new PlatformError('Connect this channel again the way it was, so the earlier attempt can be checked.', 'auth');
       const copy = await route.provider.find({ account: route.account, bufferId: route.bufferId, progress: t.progress });
       if (!copy || copy.out) return copy;
       await route.provider.recall({ account: route.account, target: { ...t, remote_id: copy.id } });
@@ -211,19 +212,11 @@ export function postStore(ctx) {
     },
 
     async remove(postId) {
-      for (const t of posts.targetsOf(postId)) {
-        if (t.status === 'publishing') throw new UserError('This post is going out right now. Try again in a minute.', 409);
-        if (EDITABLE.includes(t.status) && !t.remote_id && maybeOut(t.progress)) {
-          // Hold the scheduler off while we look.
-          db.run('UPDATE targets SET next_at = NULL WHERE id = ?', t.id);
-          try { await posts.untangle(t); } catch (e) { db.run('UPDATE targets SET next_at = ? WHERE id = ?', t.next_at, t.id); throw e; }
-        }
-        if (t.status === 'handed_off' && t.due_at > ctx.now() - HOUR) {
-          await outside(t, async (route) => {
-            await route.provider.recall({ account: route.account, target: t });
-            db.run('DELETE FROM targets WHERE id = ?', t.id);
-          });
-        }
+      // Hold the scheduler off while we look, and let go again if the post turns out to stay.
+      const paused = [];
+      try { await takeAllBack(postId, paused); } catch (e) {
+        for (const t of paused) db.run("UPDATE targets SET next_at = ? WHERE id = ? AND next_at IS NULL AND status IN ('scheduled', 'draft')", t.status === 'scheduled' ? ctx.now() : t.next_at, t.id);
+        throw e;
       }
       if (posts.targetsOf(postId).some((t) => t.status === 'publishing')) throw new UserError('This post is going out right now. Try again in a minute.', 409);
       db.run('DELETE FROM posts WHERE id = ?', postId);
@@ -294,6 +287,26 @@ export function postStore(ctx) {
   };
 
   const busy = new Set();
+  async function takeAllBack(postId, paused) {
+    for (const t of posts.targetsOf(postId)) {
+      if (t.status === 'publishing') throw new UserError('This post is going out right now. Try again in a minute.', 409);
+      if (EDITABLE.includes(t.status) && !t.remote_id && maybeOut(t.progress)) {
+        // Without the connection nothing can be checked, and the owner still has to be able to delete.
+        if (!ctx.channels.route(ctx.channels.get(t.channel_id), t.via)) continue;
+        paused.push(t);
+        db.run('UPDATE targets SET next_at = NULL WHERE id = ?', t.id);
+        const copy = await posts.untangle(t);
+        if (!copy) db.run("UPDATE targets SET progress = '{}' WHERE id = ?", t.id);
+      }
+      if (t.status === 'handed_off' && t.due_at > ctx.now() - HOUR) {
+        await outside(t, async (route) => {
+          await route.provider.recall({ account: route.account, target: t });
+          db.run('DELETE FROM targets WHERE id = ?', t.id);
+        });
+      }
+    }
+  }
+
   /** Run a change on a post that YouTube or Buffer is holding. One change at a time. */
   async function outside(t, fn) {
     if (t.status !== 'handed_off') throw new UserError(t.status === 'publishing' ? 'This post is going out right now.' : 'This post cannot be changed any more.', 409);
@@ -339,6 +352,12 @@ export const maybeOut = (p = {}) => Boolean(p.videoId || p.sessionUri || p.postI
  * scheduler then finds that copy and takes it back before anything new is sent. Otherwise start clean.
  */
 const unresolved = (progress) => (maybeOut(progress) ? { ...progress, stale: true } : {});
+
+/**
+ * Posting now without a change. A lost copy that was due already is simply adopted, with its thumbnail and first
+ * comment still to do. One set for a later time has to be replaced.
+ */
+const resumed = (t, now) => (maybeOut(t.progress) && !t.progress.stale && t.due_at <= now ? t.progress : unresolved(t.progress));
 
 const text = (v) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').slice(0, 20000) : '');
 

@@ -28,7 +28,7 @@ const SECURITY = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
 };
 
-const KEYS_STAY_OUT = /^\/(oauth|api\/(keys|connect|connections|apps|logout))(\/|$)/;
+const KEYS_STAY_OUT = /^\/(oauth|api\/(keys|connect|connections|apps|logout|channels\/[\w-]+\/merge))(\/|$)/;
 
 export function createApp(config, overrides = {}) {
   const ctx = {

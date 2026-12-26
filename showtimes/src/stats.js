@@ -25,7 +25,7 @@ export function statsStore(ctx) {
     db.tx(() => {
       for (const item of live.items) {
         // Buffer lists a post before it knows the link. Once it does, carry the same row on.
-        if (item.provisional && item.key !== item.provisional) db.run('UPDATE OR REPLACE content SET key = ? WHERE channel_id = ? AND key = ?', item.key, channel.id, item.provisional);
+        if (item.provisional && item.key !== item.provisional) settleKey(channel.id, item.provisional, item.key);
         const metrics = Object.fromEntries(Object.entries(item.metrics).filter(([, v]) => Number.isFinite(v)));
         db.run(`INSERT INTO content (channel_id, key, title, url, thumb, published_at, metrics, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(channel_id, key) DO UPDATE SET title = excluded.title, url = excluded.url, thumb = excluded.thumb, published_at = excluded.published_at, metrics = excluded.metrics, updated_at = excluded.updated_at`,
@@ -39,6 +39,15 @@ export function statsStore(ctx) {
       const first = channel.stats?.since ?? now;
       db.run('UPDATE channels SET stats_at = ?, stats_error = NULL, stats = ? WHERE id = ?', now, JSON.stringify({ since: first, followers: live.followers }), channel.id);
     });
+  }
+
+  function settleKey(channelId, from, to) {
+    const row = (key) => db.get('SELECT id FROM content WHERE channel_id = ? AND key = ?', channelId, key);
+    const old = row(from), kept = row(to);
+    if (!old) return;
+    if (!kept) { db.run('UPDATE content SET key = ? WHERE id = ?', to, old.id); return; }
+    db.run('UPDATE OR IGNORE readings SET content_id = ? WHERE content_id = ?', kept.id, old.id);
+    db.run('DELETE FROM content WHERE id = ?', old.id);
   }
 
   const stats = {

@@ -8,7 +8,7 @@ import { UserError } from './errors.js';
 const inside4 = new net.BlockList(), inside6 = new net.BlockList();
 for (const [ip, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]]) inside4.addSubnet(ip, bits, 'ipv4');
 // Includes the IPv6 spellings of IPv4 addresses.
-for (const [ip, bits] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) inside6.addSubnet(ip, bits, 'ipv6');
+for (const [ip, bits] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['fec0::', 10], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) inside6.addSubnet(ip, bits, 'ipv6');
 
 export const isPrivate = (ip) => (net.isIPv6(ip) ? inside6.check(ip, 'ipv6') : inside4.check(ip, 'ipv4'));
 const refuse = () => new UserError('That address is inside a private network, so it was not opened. Upload the file instead.');
@@ -30,7 +30,7 @@ export async function openUrl(address, { publicOnly = false, redirects = 5, time
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (publicOnly && net.isIP(host) && isPrivate(host)) throw refuse();
   const res = await new Promise((ok, no) => {
-    const req = (url.protocol === 'https:' ? https : http).get(url, { ...(publicOnly ? { lookup: publicLookup } : {}), timeout, headers: { Accept: '*/*' } }, ok);
+    const req = (url.protocol === 'https:' ? https : http).get(url, { ...(publicOnly ? { lookup: publicLookup } : {}), timeout, headers: { Accept: '*/*', 'User-Agent': 'Showtimes/1.0' } }, ok);
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', no);
   }).catch((e) => { throw e instanceof UserError ? e : new UserError('Nothing could be downloaded from that address.'); });
