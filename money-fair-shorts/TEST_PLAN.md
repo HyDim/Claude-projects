@@ -1,16 +1,16 @@
 # Test plan
 
-One video a day to find out which openings, formats and endings work. The first test video goes out on Monday 28 December 2026. The order is a table in [`experiments/`](experiments/).
+One video a day to find out which openings, formats and endings work. The first test video goes out on Sunday 27 December 2026. The order is a table in [`experiments/`](experiments/).
 
 ## Posting times
 
-Every day at 18:30 Sofia time, weekends included, the same video on YouTube, TikTok and Instagram.
+Every day, weekends included, the same video everywhere: TikTok and Instagram at 18:30 Sofia time, YouTube at 19:00.
 
 - [Buffer's study of 1.8 million YouTube videos](https://buffer.com/resources/best-time-to-post-on-youtube/) found evenings best for Shorts on most days and early afternoons worst.
 - We don't know yet which countries our viewers live in. If most are in the US, the time should move later.
 - We planned two a day and dropped it on 26 December 2026. [Buffer's free plan sends one YouTube Short per channel every 24 hours](https://support.buffer.com/articles/temporary-youtube-shorts-limits-Ao73PFhXaG), and a second one fails.
 
-## What we test until 16 February
+## What we test until 15 February
 
 The table has 52 videos. Six were made in the old style and don't count. The other 46 are shared out evenly:
 
@@ -39,7 +39,7 @@ Otherwise the answer is "no clear winner" and the test goes on. Likes and commen
 
 | Review | Test videos old enough | What it can say |
 |---|---|---|
-| 28 January | 20 of 46 | Probably too few to name a winner. Look for problems |
+| 28 January | 21 of 46 | Probably too few to name a winner. Look for problems |
 | 28 February | all 46 | Verdict |
 
 In a simulation with all 46 videos, the tool found a choice that doubled the views about 8 times in 10. It usually missed smaller gains, and when nothing differed it still named a winner about 1 time in 10.
@@ -48,7 +48,7 @@ In a simulation with all 46 videos, the tool found a choice that doubled the vie
 
 | When | What happens |
 |---|---|
-| 27 December | Make the five videos for 7 to 11 January |
+| 26 December | Five videos made: one for 27 December, four for 7 to 10 January |
 | Every day | Check yesterday's post, research something new, make one video, fill Buffer's free slots |
 | 28th of the month | Check the numbers, research competitors, write down what worked, plan the next month's openings, formats and endings |
 

@@ -24,7 +24,7 @@ Nineteen short 3D cartoons about money. Most show what we found while testing tr
 | `old-notes.mp4` | 27 s | A $100 note lasts 24 years because people keep it |
 | `stone-money.mp4` | 15 s | Money works because everyone agrees whose it is |
 
-[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the test of openings, formats and endings that starts on 28 December 2026.
+[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the test of openings, formats and endings that starts on 27 December 2026.
 
 The last ten videos aren't stored here, to keep the project small. Everything needed to render them is.
 

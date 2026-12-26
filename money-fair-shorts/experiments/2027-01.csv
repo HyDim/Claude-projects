@@ -1,5 +1,6 @@
 date,time,video,opening,format,ending,idea,source
-2026-12-27,18:30,fast-ride,Scene,Old style,Question,Triple-speed fund against the normal one,done
+2026-12-26,18:46,fast-ride,Scene,Old style,Question,Triple-speed fund against the normal one,done
+2026-12-27,18:30,old-notes,Question,Guess,Twist,"How long a $1, $10 and $100 note lasts",done
 2026-12-28,18:30,unlucky-duck,Clash,Story,Rule,Buying on the worst day every year,done
 2026-12-29,18:30,mattress-money,Scene,Old style,Question,Cash losing buying power,done
 2026-12-30,18:30,safety-button,Clash,Story,Twist,A 5% stop-loss,done
@@ -13,41 +14,40 @@ date,time,video,opening,format,ending,idea,source
 2027-01-07,18:30,gold-race,You,Race,Twist,"Gold against stocks since 1999, then again from 1980",done
 2027-01-08,18:30,all-at-once,Question,Race,Rule,"All your money today, or a bit every month?",done
 2027-01-09,18:30,lucky-coin,Result,Guess,Question,"A coin that wins 60% of the time, and 17 of 61 people went broke",done
-2027-01-10,18:30,old-notes,Question,Guess,Twist,"How long a $1, $10 and $100 note lasts",done
-2027-01-11,18:30,stone-money,Clash,Quick,Loop,The sunken stone money of Yap,done
-2027-01-12,18:30,sleepy-pc,Result,Quick,Question,A PC left on for a trading bot costs more than €300 can be expected to earn,research 18
-2027-01-13,18:30,day-traders,Clash,Story,Twist,"Of those who day-traded for 300 days, 97% lost money","research 02, section 10"
-2027-01-14,18:30,home-market,You,Race,Loop,A home stock market had a record year. The fund you could buy made less,"research 15, short version"
-2027-01-15,18:30,up-days,Result,Guess,Rule,How many days does the market go up? Barely more than a coin,new test on S&P 500 prices
-2027-01-16,18:30,biggest-day,Question,Quick,Twist,"The best and worst single days, and how close together they came",new test on S&P 500 prices
-2027-01-17,18:30,coin-a-month,You,Story,Rule,"A little every month, starting at the 2000 peak",new test on S&P 500 prices
-2027-01-18,18:30,cheap-ticket,Clash,Race,Question,A cheap fund against one that costs 1% more,new test on S&P 500 prices
-2027-01-19,18:30,dividend-grab,You,Quick,Rule,"Buy for the dividend, sell the next day","research 02, section 9"
-2027-01-20,18:30,hot-streak,Clash,Guess,Loop,An industry that beat the market by 100%: how often did it crash?,"research 13 ai, section 3.2 (published study)"
-2027-01-21,18:30,half-and-half,Result,Race,Rule,"Half stocks, half cash: how much growth you give up for a smaller fall","research 18, simple portfolios"
-2027-01-22,18:30,longest-slump,Question,Guess,Loop,The longest wait to get back to even,new test on S&P 500 prices
-2027-01-23,18:30,empty-january,Clash,Quick,Rule,"The January effect, mostly gone","research 01, section 6"
-2027-01-24,18:30,dusty-trick,Result,Story,Loop,A famous trick that stopped working after it was published,"research 01, section 6"
-2027-01-25,18:30,listing-day,Question,Guess,Twist,A coin arrives on a big exchange. The next 30 days,"research 12, section 5.3"
-2027-01-26,18:30,staking-jar,You,Quick,Question,What staking paid after the exchange took its share,"research 12, section 5.5"
-2027-01-27,18:30,reinvest-or-spend,Result,Race,Twist,"Dividends put back in, or spent",new test on S&P 500 prices
-2027-01-28,18:30,hindsight-pie,Question,Story,Question,Picking today's winners and testing them on the past,"research 13 quant, section 3"
-2027-01-29,18:30,tier-list,Clash,Guess,Twist,"The best of 15 strategies looks great, even when all are random","research 10, section 3.3"
-2027-01-30,18:30,monday-coin,Result,Quick,Rule,Is there a best weekday to buy Bitcoin? No,"research 07, section 2.6"
-2027-01-31,18:30,slow-switch,Question,Race,Loop,"A slow on-off switch: smaller falls, but at what price?",research 05
-2027-02-01,18:30,ninety-nine-shares,You,Story,Twist,"A real price gap for small investors, eaten by tax","research 14, short version"
-2027-02-02,18:30,small-coins,Question,Race,Loop,Smaller coins against Bitcoin,"research 12, section 4"
-2027-02-03,18:30,medicine-day,Result,Guess,Question,Holding a small medicine company through its big decision,"research 17, avoid list"
-2027-02-04,18:30,nobody-came,Clash,Quick,Twist,73% of developers selling small tools had no real users,research 18
-2027-02-05,18:30,doubling-clock,You,Guess,Rule,"How many years to double, at different speeds",arithmetic
-2027-02-06,18:30,coin-switch,Clash,Race,Question,Bitcoin with a slow on-off switch against just holding,"research 07, own replication"
-2027-02-07,18:30,floor-rule,Question,Story,Rule,A rule that moves to cash before you lose 10%: what it cost,"research 18, floor plus boom"
-2027-02-08,18:30,swap-fee,You,Guess,Question,What changing euros to dollars and back costs,"research 06, section 3 (check the fees again)"
-2027-02-09,18:30,hundred-euros,Clash,Guess,Rule,What €100 can really make in a year,"research 06, section 2"
-2027-02-10,18:30,bonus-hunt,Question,Quick,Loop,"Sign-up bonuses: small, real and only once","research 17, small-account offers"
-2027-02-11,18:30,crypto-slice,Result,Race,Twist,A small fixed slice of crypto next to stocks,"research 16, version 5"
-2027-02-12,18:30,famous-theme,Question,Story,Question,"Funds built on a hot theme, bought after everyone knew it","research 13 ai, section 3.1 (published study)"
-2027-02-13,18:30,night-heater,Result,Quick,Loop,Heating water at night saved more than the bot could make,research 18
-2027-02-14,18:30,good-news,You,Race,Rule,Stocks that jumped on good results against similar ones,"research 17, attacked leads"
-2027-02-15,18:30,two-wallets,Clash,Race,Question,"The same US fund, counted in dollars and in euros","research 06, section 2"
-2027-02-16,18:30,feed-the-pig,You,Quick,Twist,€25 a month beats a clever trick on €100,"research 06, section 2"
+2027-01-10,18:30,stone-money,Clash,Quick,Loop,The sunken stone money of Yap,done
+2027-01-11,18:30,sleepy-pc,Result,Quick,Question,A PC left on for a trading bot costs more than €300 can be expected to earn,research 18
+2027-01-12,18:30,day-traders,Clash,Story,Twist,"Of those who day-traded for 300 days, 97% lost money","research 02, section 10"
+2027-01-13,18:30,home-market,You,Race,Loop,A home stock market had a record year. The fund you could buy made less,"research 15, short version"
+2027-01-14,18:30,up-days,Result,Guess,Rule,How many days does the market go up? Barely more than a coin,new test on S&P 500 prices
+2027-01-15,18:30,biggest-day,Question,Quick,Twist,"The best and worst single days, and how close together they came",new test on S&P 500 prices
+2027-01-16,18:30,coin-a-month,You,Story,Rule,"A little every month, starting at the 2000 peak",new test on S&P 500 prices
+2027-01-17,18:30,cheap-ticket,Clash,Race,Question,A cheap fund against one that costs 1% more,new test on S&P 500 prices
+2027-01-18,18:30,dividend-grab,You,Quick,Rule,"Buy for the dividend, sell the next day","research 02, section 9"
+2027-01-19,18:30,hot-streak,Clash,Guess,Loop,An industry that beat the market by 100%: how often did it crash?,"research 13 ai, section 3.2 (published study)"
+2027-01-20,18:30,half-and-half,Result,Race,Rule,"Half stocks, half cash: how much growth you give up for a smaller fall","research 18, simple portfolios"
+2027-01-21,18:30,longest-slump,Question,Guess,Loop,The longest wait to get back to even,new test on S&P 500 prices
+2027-01-22,18:30,empty-january,Clash,Quick,Rule,"The January effect, mostly gone","research 01, section 6"
+2027-01-23,18:30,dusty-trick,Result,Story,Loop,A famous trick that stopped working after it was published,"research 01, section 6"
+2027-01-24,18:30,listing-day,Question,Guess,Twist,A coin arrives on a big exchange. The next 30 days,"research 12, section 5.3"
+2027-01-25,18:30,staking-jar,You,Quick,Question,What staking paid after the exchange took its share,"research 12, section 5.5"
+2027-01-26,18:30,reinvest-or-spend,Result,Race,Twist,"Dividends put back in, or spent",new test on S&P 500 prices
+2027-01-27,18:30,hindsight-pie,Question,Story,Question,Picking today's winners and testing them on the past,"research 13 quant, section 3"
+2027-01-28,18:30,tier-list,Clash,Guess,Twist,"The best of 15 strategies looks great, even when all are random","research 10, section 3.3"
+2027-01-29,18:30,monday-coin,Result,Quick,Rule,Is there a best weekday to buy Bitcoin? No,"research 07, section 2.6"
+2027-01-30,18:30,slow-switch,Question,Race,Loop,"A slow on-off switch: smaller falls, but at what price?",research 05
+2027-01-31,18:30,ninety-nine-shares,You,Story,Twist,"A real price gap for small investors, eaten by tax","research 14, short version"
+2027-02-01,18:30,small-coins,Question,Race,Loop,Smaller coins against Bitcoin,"research 12, section 4"
+2027-02-02,18:30,medicine-day,Result,Guess,Question,Holding a small medicine company through its big decision,"research 17, avoid list"
+2027-02-03,18:30,nobody-came,Clash,Quick,Twist,73% of developers selling small tools had no real users,research 18
+2027-02-04,18:30,doubling-clock,You,Guess,Rule,"How many years to double, at different speeds",arithmetic
+2027-02-05,18:30,coin-switch,Clash,Race,Question,Bitcoin with a slow on-off switch against just holding,"research 07, own replication"
+2027-02-06,18:30,floor-rule,Question,Story,Rule,A rule that moves to cash before you lose 10%: what it cost,"research 18, floor plus boom"
+2027-02-07,18:30,swap-fee,You,Guess,Question,What changing euros to dollars and back costs,"research 06, section 3 (check the fees again)"
+2027-02-08,18:30,hundred-euros,Clash,Guess,Rule,What €100 can really make in a year,"research 06, section 2"
+2027-02-09,18:30,bonus-hunt,Question,Quick,Loop,"Sign-up bonuses: small, real and only once","research 17, small-account offers"
+2027-02-10,18:30,crypto-slice,Result,Race,Twist,A small fixed slice of crypto next to stocks,"research 16, version 5"
+2027-02-11,18:30,famous-theme,Question,Story,Question,"Funds built on a hot theme, bought after everyone knew it","research 13 ai, section 3.1 (published study)"
+2027-02-12,18:30,night-heater,Result,Quick,Loop,Heating water at night saved more than the bot could make,research 18
+2027-02-13,18:30,good-news,You,Race,Rule,Stocks that jumped on good results against similar ones,"research 17, attacked leads"
+2027-02-14,18:30,two-wallets,Clash,Race,Question,"The same US fund, counted in dollars and in euros","research 06, section 2"
+2027-02-15,18:30,feed-the-pig,You,Quick,Twist,€25 a month beats a clever trick on €100,"research 06, section 2"

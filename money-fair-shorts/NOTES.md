@@ -5,8 +5,8 @@
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
-- [x] The five for 7 to 11 January: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
-- [ ] 36 more for the test, one a day until 16 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [x] Five made on 26 December: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
+- [ ] 36 more for the test, one a day until 15 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
 - [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money
 
 ## Decisions
@@ -35,14 +35,15 @@
 
 ### Scheduled through Buffer's Claude connector
 
-One video a day at 18:30 Sofia time, weekends included, the same on YouTube, TikTok and Instagram. `experiments/2027-01.csv` has the order and dates.
+One video a day, weekends included, the same everywhere: TikTok and Instagram at 18:30 Sofia time, YouTube at 19:00. `experiments/2027-01.csv` has the order and dates.
 
 | Video | Goes out |
 |---|---|
 | `grid-bot` | Wed 23 Dec 2026 |
 | `hundred-ducks` | Thu 24 Dec 2026 |
 | `copy-the-boss` | Fri 25 Dec 2026 |
-| `fast-ride` | Sun 27 Dec 2026 |
+| `fast-ride` | Sat 26 Dec 2026 (18:46) |
+| `old-notes` | Sun 27 Dec 2026 |
 | `unlucky-duck` | Mon 28 Dec 2026 |
 | `mattress-money` | Tue 29 Dec 2026 |
 | `safety-button` | Wed 30 Dec 2026 |
@@ -56,10 +57,10 @@ One video a day at 18:30 Sofia time, weekends included, the same on YouTube, Tik
 | `gold-race` | Thu 7 Jan 2027 (uploaded, cover at 31250 ms, needs a free slot) |
 | `all-at-once` | Fri 8 Jan 2027 (uploaded, cover at 31650 ms, needs a free slot) |
 | `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, needs a free slot) |
-| `old-notes` | Sun 10 Jan 2027 (uploaded, cover at 26850 ms, needs a free slot) |
-| `stone-money` | Mon 11 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
+| `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
 
-- **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day.
+- **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
+- After any change to the schedule, list the posts and check every day from today on, one by one.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
