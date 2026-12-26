@@ -1,6 +1,6 @@
 # The video prompt
 
-How a new Money Fair video gets written. In use since the tenth video. From January 2027 the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
+How a new Money Fair video gets written. In use since the tenth video. From the two-a-day test on, the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
 
 ## The prompt
 
@@ -59,7 +59,7 @@ How a new Money Fair video gets written. In use since the tenth video. From Janu
 
 ## Endings and openings used so far
 
-From January 2027 the tables in [`experiments/`](experiments/) list them. These came before.
+From 27 December 2026 the tables in [`experiments/`](experiments/) list them. These came before.
 
 | Video | Opening | Ending |
 |---|---|---|

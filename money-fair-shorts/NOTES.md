@@ -5,7 +5,7 @@
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
-- [ ] January 2027: 34 new videos for the two-a-day test, ten a week. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [ ] 27 December to 29 January: 41 new videos for the two-a-day test. `half-and-half` comes first, for 1 January, then ten a week. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
 - [ ] Ideas for later: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), and adding a little every month
 
 ## Decisions
@@ -33,20 +33,25 @@
 
 ### Scheduled through Buffer's Claude connector
 
-One post a day, Monday to Friday at 18:30 Sofia time, until 1 January 2027. From Monday 4 January two a day, at 18:30 and 21:30, on all three networks. The order is in `experiments/2027-01.csv`.
+One post a day until 25 December. From Sunday 27 December TikTok and Instagram get two a day, at 18:30 and 21:30 Sofia time, in the order of `experiments/2027-01.csv`. After 1 January that is Monday to Friday. YouTube stays at one a day, at 18:30, because of Buffer's limit below.
 
-| Video | Goes out |
-|---|---|
-| `grid-bot` | Wed 23 Dec 2026 |
-| `hundred-ducks` | Thu 24 Dec 2026 |
-| `copy-the-boss` | Fri 25 Dec 2026 |
-| `joke-coins` | Mon 28 Dec 2026 |
-| `mattress-money` | Tue 29 Dec 2026 |
-| `seven-of-ten` | Wed 30 Dec 2026 |
-| `snail-mail` | Thu 31 Dec 2026 |
-| `best-monkey` | Fri 1 Jan 2027 |
+| Day | TikTok and Instagram, 18:30 | TikTok and Instagram, 21:30 | YouTube, 18:30 |
+|---|---|---|---|
+| Wed 23 Dec | `grid-bot` | | `grid-bot` |
+| Thu 24 Dec | `hundred-ducks` | | `hundred-ducks` |
+| Fri 25 Dec | `copy-the-boss` | | `copy-the-boss` |
+| Sun 27 Dec | `fast-ride` | `night-shift` | `fast-ride` |
+| Mon 28 Dec | `unlucky-duck` | `joke-coins` | `unlucky-duck` |
+| Tue 29 Dec | `mattress-money` | `cheating-robot` | `mattress-money` |
+| Wed 30 Dec | `safety-button` | `seven-of-ten` | `safety-button` |
+| Thu 31 Dec | `snail-mail` | `ten-days` | `snail-mail` |
+| Fri 1 Jan | `half-and-half` | `best-monkey` | `best-monkey` |
 
-- The free Buffer plan holds ten waiting posts per channel. That is exactly one week at two a day, so each Saturday loads the next week. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
+YouTube then gets `joke-coins` on 4 January, `night-shift` on the 5th, `seven-of-ten` on the 6th, `cheating-robot` on the 7th and `ten-days` on the 8th. On 26 December `ten-days` and `half-and-half` were not in Buffer yet.
+
+- **Buffer's free plan sends one YouTube Short per channel every 24 hours.** It counts hours, not calendar days, so keep YouTube at the same time each day. TikTok allows 15 and Instagram 50.
+
+- The free Buffer plan holds ten waiting posts per channel. That is one week at two a day, so each Saturday loads the next week. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
 - The post-everywhere app doesn't know about these posts, so it won't warn before posting the same videos again.
