@@ -70,7 +70,8 @@ Results stay out of this public repo. Only the conclusions go below.
 2. For 5 to 10 channels, write down their best recent videos: opening line, format, length, ending and views, with a link.
 3. Start with Zack D. Films (3D facts), Humphrey Yang (finance) and Animated Finance (the closest to us).
 4. Take the structure, never the script, characters or shots.
-5. Say what couldn't be checked. YouTube's channel pages come back empty from the cloud session, so view counts have to come from published reports or from screenshots.
+5. Do the same for popular money videos in China (Douyin and Bilibili), up to 10 of them. Write the round down in [`ideas/`](ideas/) and put the best 2 or 3 questions on open days in the table. The first round is [December 2026](ideas/2026-12-china.md).
+6. Say what couldn't be checked. YouTube's channel pages come back empty from the cloud session, so view counts have to come from published reports or from screenshots.
 
 ### Planning the next month
 

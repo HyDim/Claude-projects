@@ -16,10 +16,10 @@ date,time,video,opening,format,ending,idea,source
 2027-01-09,18:30,lucky-coin,Result,Guess,Question,"A coin that wins 60% of the time, and 17 of 61 people went broke",done
 2027-01-10,18:30,stone-money,Clash,Quick,Loop,The sunken stone money of Yap,done
 2027-01-11,18:30,sleepy-pc,Result,Quick,Question,A PC left on for a trading bot costs more than €300 can be expected to earn,research 18
-2027-01-12,18:30,day-traders,Clash,Story,Twist,"Of those who day-traded for 300 days, 97% lost money","research 02, section 10"
+2027-01-12,18:30,stuck-price,Clash,Story,Twist,"A soda that cost 5 cents for over 70 years, and the machine that sometimes gave you nothing",ideas/2026-12-china.md
 2027-01-13,18:30,home-market,You,Race,Loop,A home stock market had a record year. The fund you could buy made less,"research 15, short version"
-2027-01-14,18:30,up-days,Result,Guess,Rule,How many days does the market go up? Barely more than a coin,new test on S&P 500 prices
-2027-01-15,18:30,biggest-day,Question,Quick,Twist,"The best and worst single days, and how close together they came",new test on S&P 500 prices
+2027-01-14,18:30,magic-nine,Result,Guess,Rule,"The same clothes at $44, $49 and $54: which price sold best?",ideas/2026-12-china.md
+2027-01-15,18:30,square-milk,Question,Quick,Twist,Why milk is square and cola is round: a fifth of the shelf is air,ideas/2026-12-china.md
 2027-01-16,18:30,coin-a-month,You,Story,Rule,"A little every month, starting at the 2000 peak",new test on S&P 500 prices
 2027-01-17,18:30,cheap-ticket,Clash,Race,Question,A cheap fund against one that costs 1% more,new test on S&P 500 prices
 2027-01-18,18:30,dividend-grab,You,Quick,Rule,"Buy for the dividend, sell the next day","research 02, section 9"

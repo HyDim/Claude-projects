@@ -19,6 +19,16 @@ Say who found it. "We tested" is only for our own tests. For someone else's work
 
 There is a video every single day. If a find isn't good enough, keep looking in other subjects, countries and periods until one is. A strong idea from the table or the spare list in `NOTES.md` counts too. Never loosen the rules above to fill a day. Write extra finds in the spare list, with their links.
 
+## Ideas from other people's videos
+
+A hit elsewhere, in China for example, shows that people care about a question. We may use that question. Everything else we make ourselves.
+
+- **Take:** the topic, facts we have checked, the general type of opening, a common format such as a race.
+- **Leave:** the script (translated or reworded too), the order of the scenes, characters, pictures, music, voice, and any joke, example or twist that is their own.
+- Note only the topic, the type of opening and why it worked. Then write from our own sources without going back to the video.
+- Don't take several ideas from the same creator.
+- The test: its maker would say "same topic", not "that's my video".
+
 ## The prompt
 
 > You are making one short video for The Money Fair, a tin-toy fair where popular money ideas get tested on real numbers.

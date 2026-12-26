@@ -7,7 +7,7 @@
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
 - [x] Five made on 26 December: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
 - [ ] 36 more for the test, one a day until 15 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
-- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money
+- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money. Moved out of the table on 26 December: Of those who day-traded for 300 days, 97% lost money (research 02, section 10); How many days does the market go up? Barely more than a coin (new test on S&P 500 prices); The best and worst single days, and how close together they came (new test on S&P 500 prices). From China: the zero-rupee note ([ideas/2026-12-china.md](ideas/2026-12-china.md))
 
 ## Decisions
 
