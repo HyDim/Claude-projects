@@ -53,11 +53,11 @@ One video a day at 18:30 Sofia time, weekends included, the same on YouTube, Tik
 | `seven-of-ten` | Mon 4 Jan 2027 |
 | `cheating-robot` | Tue 5 Jan 2027 |
 | `ten-days` | Wed 6 Jan 2027 (uploaded, cover at 26950 ms, needs a free slot) |
-| `gold-race` | Thu 7 Jan 2027 (needs a free slot) |
-| `all-at-once` | Fri 8 Jan 2027 (needs a free slot) |
-| `lucky-coin` | Sat 9 Jan 2027 (needs a free slot) |
-| `old-notes` | Sun 10 Jan 2027 (needs a free slot) |
-| `stone-money` | Mon 11 Jan 2027 (needs a free slot) |
+| `gold-race` | Thu 7 Jan 2027 (uploaded, cover at 31250 ms, needs a free slot) |
+| `all-at-once` | Fri 8 Jan 2027 (uploaded, cover at 31650 ms, needs a free slot) |
+| `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, needs a free slot) |
+| `old-notes` | Sun 10 Jan 2027 (uploaded, cover at 26850 ms, needs a free slot) |
+| `stone-money` | Mon 11 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
 
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
