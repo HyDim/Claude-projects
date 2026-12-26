@@ -4,13 +4,13 @@ One video a day to find out which openings, formats and endings work. The first 
 
 ## Posting times
 
-Monday to Friday at 18:30 Sofia time, the same video on YouTube, TikTok and Instagram. There is one extra on Sunday 27 December.
+Every day at 18:30 Sofia time, weekends included, the same video on YouTube, TikTok and Instagram.
 
 - [Buffer's study of 1.8 million YouTube videos](https://buffer.com/resources/best-time-to-post-on-youtube/) found evenings best for Shorts on most days and early afternoons worst.
 - We don't know yet which countries our viewers live in. If most are in the US, the time should move later.
 - We planned two a day and dropped it on 26 December 2026. [Buffer's free plan sends one YouTube Short per channel every 24 hours](https://support.buffer.com/articles/temporary-youtube-shorts-limits-Ao73PFhXaG), and a second one fails.
 
-## What we test until 8 March
+## What we test until 16 February
 
 The table has 52 videos. Six were made in the old style and don't count. The other 46 are shared out evenly:
 
@@ -39,17 +39,16 @@ Otherwise the answer is "no clear winner" and the test goes on. Likes and commen
 
 | Review | Test videos old enough | What it can say |
 |---|---|---|
-| 28 January | 14 of 46 | Too few to name a winner. Look for problems only |
-| 28 February | 35 of 46 | First verdict |
-| 28 March | all 46 | Final verdict |
+| 28 January | 20 of 46 | Probably too few to name a winner. Look for problems |
+| 28 February | all 46 | Verdict |
 
-In a simulation of the February review, the tool found a choice that doubled the views about 7 times in 10. With all 46 it was about 8 in 10. It usually missed smaller gains, and when nothing differed it still named a winner about 1 time in 10.
+In a simulation with all 46 videos, the tool found a choice that doubled the views about 8 times in 10. It usually missed smaller gains, and when nothing differed it still named a winner about 1 time in 10.
 
 ## The routine
 
 | When | What happens |
 |---|---|
-| 27 December | Make the videos for 11 to 29 January |
+| 27 December | Start on the 25 videos for 7 to 31 January |
 | Every Saturday | Check that the week's posts went out and fill Buffer's free slots |
 | 28th of the month | Check the numbers, research competitors, write down what worked, make the next month's videos |
 
@@ -76,8 +75,8 @@ Results stay out of this public repo. Only the conclusions go below.
 - About 7 in 10 videos use what won. The other 3 in 10 try something new, including one idea from the competitor check.
 - With no clear winner, repeat the test with new topics and drop only the weakest choice.
 - Until there is a verdict, keep the order of the table and swap in better topics from the research.
-- If making five good videos a week isn't possible, post fewer. Never post a weak one to fill a slot.
+- If making seven good videos a week isn't possible, post fewer. Never post a weak one to fill a slot.
 
 ## What we learned
 
-Nothing yet. The first review is on 28 January 2027 and the first verdict on 28 February.
+Nothing yet. The first review is on 28 January 2027 and the verdict on 28 February.

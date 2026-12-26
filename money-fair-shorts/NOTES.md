@@ -5,7 +5,7 @@
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
-- [ ] 41 new videos for the test, one a day until 8 March. First the 15 for 11 to 29 January, starting with `half-and-half`. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [ ] 41 new videos for the test, one a day until 16 February. First the 25 for 7 to 31 January, starting with `half-and-half`. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
 - [ ] Ideas for later: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), and adding a little every month
 
 ## Decisions
@@ -33,7 +33,7 @@
 
 ### Scheduled through Buffer's Claude connector
 
-One video a day, Monday to Friday at 18:30 Sofia time, the same on YouTube, TikTok and Instagram. `experiments/2027-01.csv` has the order and dates.
+One video a day at 18:30 Sofia time, weekends included, the same on YouTube, TikTok and Instagram. `experiments/2027-01.csv` has the order and dates.
 
 | Video | Goes out |
 |---|---|
@@ -46,14 +46,14 @@ One video a day, Monday to Friday at 18:30 Sofia time, the same on YouTube, TikT
 | `safety-button` | Wed 30 Dec 2026 |
 | `snail-mail` | Thu 31 Dec 2026 |
 | `best-monkey` | Fri 1 Jan 2027 |
-| `joke-coins` | Mon 4 Jan 2027 |
-| `night-shift` | Tue 5 Jan 2027 |
-| `seven-of-ten` | Wed 6 Jan 2027 |
-| `cheating-robot` | Thu 7 Jan 2027 |
-| `ten-days` | Fri 8 Jan 2027 (uploaded, cover at 26950 ms, needs a free slot) |
+| `joke-coins` | Sat 2 Jan 2027 |
+| `night-shift` | Sun 3 Jan 2027 |
+| `seven-of-ten` | Mon 4 Jan 2027 |
+| `cheating-robot` | Tue 5 Jan 2027 |
+| `ten-days` | Wed 6 Jan 2027 (uploaded, cover at 26950 ms, needs a free slot) |
 
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day.
-- The free Buffer plan holds ten waiting posts per channel. That is two weeks at one a day, so each Saturday fills the free slots. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
+- The free Buffer plan holds ten waiting posts per channel. That is ten days, so each Saturday fills the free slots. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
 - Buffer takes no separate cover image, only a frame from the video. `bash tools/post_ready.sh <video>` adds the cover as a half-second end card and prints the moment to use as `thumbnailOffset` on TikTok and Instagram. YouTube picks its own frame.
 - YouTube posts use type `short`, Instagram posts use type `reel`. Swap `#learnontiktok` for `#shorts` or `#reels`.
 - The post-everywhere app doesn't know about these posts, so it won't warn before posting the same videos again.
