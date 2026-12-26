@@ -1,22 +1,32 @@
 # The video prompt
 
-How a new Money Fair video gets written. In use since the tenth video.
+How a new Money Fair video gets written. In use since the tenth video. From January 2027 the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
 
 ## The prompt
 
 > You are making one short video for The Money Fair, a tin-toy fair where popular money ideas get tested on real past prices.
 >
-> **Input:** one finding with its numbers, dates and source. If a number isn't in the source, don't use it.
+> **Input:** one finding with its numbers, dates and source, plus the opening, format and ending from the month's table. If a number isn't in the source, don't use it.
 >
 > **Step 1. Find the surprise.** Finish this sentence: "People think ___, but we found ___." If the second half wouldn't make a friend say "wait, what?", stop and choose another finding.
 >
 > **Step 2. Write 10 opening lines and pick one.**
 > - 12 words or fewer. A 10-year-old understands it.
-> - It shows a result or a clash straight away. It doesn't explain the setup.
-> - Use at least four types: a result, a clash, "you", a question, an ordinary object doing something odd.
+> - It starts with the interesting part. It doesn't explain the setup.
+> - Write all ten in the type the table asks for:
+>   - Result: what happened, with the number. "This robot made €77,000. By cheating."
+>   - Clash: two things that don't fit together. "The worst timing ever. It still made money."
+>   - You: put the viewer in it. "You have €100 and one year."
+>   - Question: one the viewer wants answered. "Which day should you buy?"
 > - Reject any line that would fit another video.
 >
-> **Step 3. Write the script: 60 to 95 words, 22 to 34 seconds.**
+> **Step 3. Write the script in the format the table asks for.**
+> - Story, 60 to 95 words, 22 to 34 seconds. One character tries one idea and we see what happens. Use the six beats below.
+> - Race, 60 to 95 words, 22 to 34 seconds. Two or three toys compete from the first second. The lead changes at least once, if the data did. The result comes last.
+> - Guess, 60 to 95 words, 22 to 34 seconds. Show two or three answers by second 5 and give people about two seconds to pick. Then reveal the answer and why.
+> - Quick, 25 to 45 words, 10 to 17 seconds. One fact, one picture, one surprise. Leave out the test and put it in the post text.
+>
+> The beats for a story:
 > 1. Opening line, over by second 4.
 > 2. "But": the first twist, before second 10.
 > 3. How we tested it, in one sentence of 12 words or fewer.
@@ -26,7 +36,7 @@ How a new Money Fair video gets written. In use since the tenth video.
 >
 > At most 5 spoken numbers. The rest go in the post text. Round when speaking: "13%", not "12.8%". One idea per sentence, and a new picture for each sentence. No beat over 5 seconds.
 >
-> **Step 4. Choose an ending.** Don't use the type the last two videos used.
+> **Step 4. Write the ending the table asks for.**
 > - Loop: the last line leads back into the first.
 > - Twist: one last fact that changes how you see it.
 > - Rule: one thing to do, in 10 words or fewer.
@@ -42,14 +52,14 @@ How a new Money Fair video gets written. In use since the tenth video.
 > - Every number matches the source, and the post text says what the test leaves out.
 > - The video doesn't claim a cause the test didn't measure.
 > - No real people, no company names, no promises, no advice to buy or sell.
-> - The opening, the ending and the main joke differ from the last three videos.
+> - The setting and the main joke differ from the last three videos. Two videos in a row never share an opening or an ending type.
 > - Out of every three videos, at least one shows something that worked.
 >
-> **Step 7. Learn.** A week after posting, write down views, average watch time and shares next to the type of opening and ending. After nine videos, use the best types more often and drop the worst.
+> **Step 7. Learn.** The numbers are scored once a month, with the rules in TEST_PLAN.md. Don't change the plan halfway through a month because one video did well.
 
 ## Endings and openings used so far
 
-Check this table before choosing the next ones.
+From January 2027 the tables in [`experiments/`](experiments/) list them. These came before.
 
 | Video | Opening | Ending |
 |---|---|---|
