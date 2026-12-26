@@ -1,6 +1,6 @@
 # The video prompt
 
-How a new Money Fair video gets written. In use since the tenth video. From the two-a-day test on, the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
+How a new Money Fair video gets written. In use since the tenth video. From the test on, the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
 
 ## The prompt
 

@@ -4,14 +4,15 @@ results.csv has one row per video with these columns (leave a cell empty if unkn
   video, views, stayed, watched, reactions
 views = YouTube views, stayed = YouTube "stayed to watch" %, watched = average % of the video watched,
 reactions = likes + comments + shares + new subscribers on YouTube.
+Only views is needed; the rest is shown if known. Leave out videos less than a week old.
 Keep results.csv out of Git. Needs only Python.
 """
 import csv, random, sys
 from statistics import median
 
 # The one number that decides each question, fixed before the first test video went out.
-DECIDES = [("opening", "stayed"), ("format", "views"), ("ending", "watched"), ("time", "views")]
-ALSO = {"opening": ["views", "watched"], "format": ["watched", "reactions"], "ending": ["reactions", "views"], "time": ["watched"]}
+DECIDES = [("opening", "views"), ("format", "views"), ("ending", "views")]
+ALSO = {"opening": ["stayed", "watched"], "format": ["watched", "reactions"], "ending": ["watched", "reactions"]}
 LUCK, TRIES, FEWEST = 0.10, 10000, 5
 
 

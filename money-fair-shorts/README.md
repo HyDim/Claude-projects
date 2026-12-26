@@ -19,7 +19,7 @@ Fourteen short 3D cartoons about what we found while testing trading ideas for [
 | `safety-button.mp4` | 29 s | A tight stop-loss on a big stock fund earned far less than staying in |
 | `ten-days.mp4` | 27 s | The best days arrive right next to the worst ones |
 
-[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the two-a-day test that starts on 27 December 2026.
+[POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the test of openings, formats and endings that starts on 28 December 2026.
 
 The last five videos aren't stored here, to keep the project small. Everything needed to render them is.
 
