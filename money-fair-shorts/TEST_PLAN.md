@@ -56,7 +56,7 @@ Videos less than a week old on the 28th are left out, then scored in the next re
 
 ### The YouTube Studio export
 
-Buffer doesn't show how many people stayed to watch on YouTube, how much they watched, or new subscribers. Once a month, on a computer: YouTube Studio, Analytics, Advanced mode, the Shorts, then "Export current view". Choose the past 28 days and add the columns for stayed to watch, average percentage viewed and subscribers. Screenshots work too.
+Buffer doesn't show how many people stayed to watch on YouTube, how much they watched, or new subscribers. Once a month, on a computer: YouTube Studio, Analytics, Advanced mode, the Shorts, then "Export current view". Choose the past 90 days and add the columns for stayed to watch, average percentage viewed and subscribers. Screenshots work too.
 
 Results stay out of this public repo. Only the conclusions go below.
 
