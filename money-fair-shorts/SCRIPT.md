@@ -179,3 +179,62 @@ The result depends a lot on the rule for buying back. From three later start dat
 | "even better" | Without the ten worst days: $2,264. Without the ten best and the ten worst: $982 |
 
 There were 7,033 trading days. Each tile in the wall is one of them.
+
+## 15. Gold or stocks
+
+> You have a hundred dollars in nineteen ninety-nine. Gold, or stocks? The mole takes the gold balloon. The tortoise takes stocks. The tortoise jumps ahead. Then comes a crash, and gold flies past! For years, it isn't even close. But then, the tortoise catches up! Today, stocks are at nine hundred and fifty-nine dollars. Gold? One thousand, one hundred and thirty-six! So, always gold? Start in nineteen eighty instead. Then gold needed twenty-seven years, just to get back to even. And the tortoise? Almost out of sight.
+
+| Number | Meaning |
+|---|---|
+| $959 and $1,136 | $100 from January 1999 to 18 December 2026 in the S&P 500 with dividends, and in gold |
+| "catches up" | Stocks were ahead again at the end of 2021, $586 against $582 |
+| 27 years | Gold averaged $675 an ounce in January 1980. Its monthly average was next above that in April 2007 |
+| "Almost out of sight" | $100 in stocks with dividends grew to about $2,860 over the same 27 years |
+
+Gold is the monthly average price until November 2004 and then a gold fund after its own costs. Storing real gold costs extra. Gold's highest single day in 1980 ($850) was only passed in January 2008. The winner depends on the start: from January 1990 stocks were far ahead by November 2026 ($4,460 against $932), and from January 2005 they were about level ($935 against $901). Everyday prices rose 2.7 times between 1980 and 2007, so gold that was "back to even" still bought much less. The code for this and the next one is in [`facts/january_numbers.py`](facts/january_numbers.py).
+
+## 16. All at once, or monthly
+
+> All your money today, or a bit every month? The cat jumps in with twelve hundred dollars. The duck adds a hundred a month. The duck feels clever. What if prices fall tomorrow? So we raced them. Once for every month since nineteen ninety-nine. The cat won almost three races out of four! Stocks rose more often than they fell. And the duck's money was still waiting outside. But jump in right before the crash of two thousand eight? The cat lost two hundred and thirty-five dollars. The duck made money. If a crash would scare you out, split it.
+
+| Number | Meaning |
+|---|---|
+| 238 and 86 | Starts in which $1,200 at once, or $100 a month for 12 months, was worth more at the 12th payment month. 324 starts, January 1999 to December 2025. That is 73.5% |
+| -$235 and +$128 | Starting in September 2008: $965 against $1,328 |
+
+The duck's waiting money earns interest in short US government bills. The typical results are close: $1,357 against $1,294, and the usual gap in one race was a bit under $80. Going back to 1926, with monthly average prices, all at once won 69% of 1,193 starts, from 50% in the 1930s to 87% in the 1990s. About one start in five lost money after a year either way. The races overlap, so 324 starts are not 324 separate tests.
+
+## 17. The lucky coin
+
+> Heads wins sixty percent of the time. And people still went broke. This was a real experiment. Sixty-one people. Twenty-five dollars each. Half an hour to bet. They all knew the odds. Most even worked in finance, or studied it. So how many lost everything? None? Six? Or seventeen? Seventeen! Some bet it all on one flip. And some even bet on tails. With small bets, almost everyone should have won the top prize. Two hundred and fifty dollars. How many of your twenty-five would you bet first?
+
+| Number | Meaning |
+|---|---|
+| 61 people, $25, 30 minutes | The set-up in Haghani and Dewey, [Rational Decision-Making Under Uncertainty](https://arxiv.org/abs/1701.01427) (2016). The coin was simulated on a computer |
+| 17 | 28% of the 61 went bust, which the study counts as ending with less than $2 |
+| "all on one flip" | 18 of the 61 did it at least once |
+| "almost everyone" | With steady bets of 10% to 20% of the money, 95% should have reached the $250 cap. That figure is worked out, not played |
+
+In the real game 21% reached the cap. This is one small group of students and young finance workers, so it doesn't tell you how everyone bets. The flips and piles in the video are drawings, not anyone's actual game.
+
+## 18. The oldest banknote
+
+> Which of these banknotes will die first? The one? The ten? Or the hundred? The ten! It lasts less than six years. When American cash goes back to the central bank, every note gets checked. Too worn out? Into the shredder. The one makes it past seven. But the hundred lives for twenty-four. People often don't spend it. They keep it. And here's the strange part. There are more hundreds out there than ones. They're just hiding.
+
+| Number | Meaning |
+|---|---|
+| 5.7, 7.2 and 24.0 years | Estimated life of a $10, a $1 and a $100 note, [Federal Reserve](https://www.federalreserve.gov/faqs/how-long-is-the-life-span-of-us-paper-money.htm), May 2025 |
+| 19.9 and 15.2 billion | $100 and $1 notes in circulation at the end of 2025, [Federal Reserve](https://www.federalreserve.gov/paymentsystems/coin_currcircvolume.htm). The hundreds passed the ones in 2017 |
+
+The $5 note is almost tied with the $10, at 5.8 years, and older estimates had it lowest. The video only compares the three notes it shows. The Federal Reserve says $100 notes are often used to store value. The notes in the video are plain coloured cards, not copies of real money.
+
+## 19. The money at the bottom of the sea
+
+> This money sank in the sea. Its owners stayed rich. On the island of Yap, big money was a stone wheel. Some were twelve feet wide. A storm took this one. Nobody ever saw it again. But everyone still agreed whose it was. So it was still good money, even though...
+
+| Number | Meaning |
+|---|---|
+| 12 feet | "from a foot to twelve feet" across, in William Henry Furness, [The Island of Stone Money](https://archive.org/details/cu31924023500543) (1910), pages 93 to 98 |
+| "still good money" | The same book: the family's stone lay on the sea floor for two or three generations, and its buying power was as good as if it leaned against their house |
+
+Furness wrote down what people on Yap told him. Nobody alive then had seen the stone, so this is a told story, not a checked record.

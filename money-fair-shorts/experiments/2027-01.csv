@@ -10,11 +10,11 @@ date,time,video,opening,format,ending,idea,source
 2027-01-04,18:30,seven-of-ten,Scene,Old style,Question,Fees turn a rule that is often right into a loss,done
 2027-01-05,18:30,cheating-robot,Result,Story,Question,Trading with tomorrow's newspaper,done
 2027-01-06,18:30,ten-days,You,Story,Loop,Missing the ten best days,done
-2027-01-07,18:30,half-and-half,You,Race,Twist,"Half stocks, half cash: how much growth you give up for a smaller fall","research 18, simple portfolios"
-2027-01-08,18:30,all-at-once,Question,Race,Rule,"All your money today, or a bit every month?",new test on S&P 500 prices
-2027-01-09,18:30,waiting-room,Result,Guess,Question,"How often stocks were down after a day, a year, 5, 10 and 15 years","facts/backlog_numbers.py, WAITING ROOM"
-2027-01-10,18:30,pay-day,Question,Guess,Twist,Which day of the month is best to buy? It hardly matters,"research 06, section 6.6"
-2027-01-11,18:30,tenfold-climb,Clash,Quick,Loop,Lose 90% and you need ten times your money,arithmetic
+2027-01-07,18:30,gold-race,You,Race,Twist,"Gold against stocks since 1999, then again from 1980",done
+2027-01-08,18:30,all-at-once,Question,Race,Rule,"All your money today, or a bit every month?",done
+2027-01-09,18:30,lucky-coin,Result,Guess,Question,"A coin that wins 60% of the time, and 17 of 61 people went broke",done
+2027-01-10,18:30,old-notes,Question,Guess,Twist,"How long a $1, $10 and $100 note lasts",done
+2027-01-11,18:30,stone-money,Clash,Quick,Loop,The sunken stone money of Yap,done
 2027-01-12,18:30,sleepy-pc,Result,Quick,Question,A PC left on for a trading bot costs more than €300 can be expected to earn,research 18
 2027-01-13,18:30,day-traders,Clash,Story,Twist,"Of those who day-traded for 300 days, 97% lost money","research 02, section 10"
 2027-01-14,18:30,home-market,You,Race,Loop,A home stock market had a record year. The fund you could buy made less,"research 15, short version"
@@ -24,7 +24,7 @@ date,time,video,opening,format,ending,idea,source
 2027-01-18,18:30,cheap-ticket,Clash,Race,Question,A cheap fund against one that costs 1% more,new test on S&P 500 prices
 2027-01-19,18:30,dividend-grab,You,Quick,Rule,"Buy for the dividend, sell the next day","research 02, section 9"
 2027-01-20,18:30,hot-streak,Clash,Guess,Loop,An industry that beat the market by 100%: how often did it crash?,"research 13 ai, section 3.2 (published study)"
-2027-01-21,18:30,gold-stocks-cash,Result,Race,Rule,"A third each in stocks, bonds and gold against all stocks","research 18, simple portfolios"
+2027-01-21,18:30,half-and-half,Result,Race,Rule,"Half stocks, half cash: how much growth you give up for a smaller fall","research 18, simple portfolios"
 2027-01-22,18:30,longest-slump,Question,Guess,Loop,The longest wait to get back to even,new test on S&P 500 prices
 2027-01-23,18:30,empty-january,Clash,Quick,Rule,"The January effect, mostly gone","research 01, section 6"
 2027-01-24,18:30,dusty-trick,Result,Story,Loop,A famous trick that stopped working after it was published,"research 01, section 6"

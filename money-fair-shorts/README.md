@@ -1,6 +1,6 @@
 # The Money Fair
 
-Fourteen short 3D cartoons about what we found while testing trading ideas for [qbot](../stock-quant-bot/). They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
+Nineteen short 3D cartoons about money. Most show what we found while testing trading ideas for [qbot](../stock-quant-bot/); the rest come from published studies and records. They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
 
 | Video | Length | What it teaches |
 |---|---|---|
@@ -18,10 +18,15 @@ Fourteen short 3D cartoons about what we found while testing trading ideas for [
 | `cheating-robot.mp4` | 31 s | Perfect buy and sell arrows are drawn after the fact |
 | `safety-button.mp4` | 29 s | A tight stop-loss on a big stock fund earned far less than staying in |
 | `ten-days.mp4` | 27 s | The best days arrive right next to the worst ones |
+| `gold-race.mp4` | 31 s | Whether gold or stocks won depends on the year you start |
+| `all-at-once.mp4` | 31 s | Investing everything at once usually won, but not before a crash |
+| `lucky-coin.mp4` | 33 s | Betting too much can ruin you even when the odds are on your side |
+| `old-notes.mp4` | 27 s | A $100 note lasts 24 years because people keep it |
+| `stone-money.mp4` | 15 s | Money works because everyone agrees whose it is |
 
 [POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the test of openings, formats and endings that starts on 28 December 2026.
 
-The last five videos aren't stored here, to keep the project small. Everything needed to render them is.
+The last ten videos aren't stored here, to keep the project small. Everything needed to render them is.
 
 ## Change something and render again
 

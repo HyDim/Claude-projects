@@ -637,5 +637,218 @@
     0.12
    ]
   ]
+ },
+ "gold-race": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "You have a hundred dollars in nineteen ninety-nine. Gold, or stocks?",
+    0.4
+   ],
+   [
+    "go",
+    "The mole takes the gold balloon. The tortoise takes stocks.",
+    0.35
+   ],
+   [
+    "early",
+    "The tortoise jumps ahead. Then comes a crash, and gold flies past!",
+    0.4
+   ],
+   [
+    "mid",
+    "For years, it isn't even close. But then, the tortoise catches up!",
+    0.4
+   ],
+   [
+    "end",
+    "Today, stocks are at nine hundred and fifty-nine. Gold? Eleven hundred and thirty-six!",
+    0.5
+   ],
+   [
+    "twist",
+    "So, always gold? Start in nineteen eighty instead.",
+    0.35
+   ],
+   [
+    "wait",
+    "Then gold needed twenty-seven years, just to get back to even.",
+    0.4
+   ],
+   [
+    "last",
+    "And the tortoise? Almost out of sight.",
+    0.6
+   ]
+  ]
+ },
+ "all-at-once": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "All your money today, or a bit every month?",
+    0.4
+   ],
+   [
+    "race",
+    "The cat jumps in with twelve hundred dollars. The duck adds a hundred a month.",
+    0.4
+   ],
+   [
+    "fear",
+    "The duck feels clever. What if prices fall tomorrow?",
+    0.4
+   ],
+   [
+    "test",
+    "So we raced them. Once for every month since nineteen ninety-nine.",
+    0.4
+   ],
+   [
+    "result",
+    "The cat won almost three races out of four!",
+    0.5
+   ],
+   [
+    "why",
+    "Stocks rose more often than they fell. And the duck's money was still waiting outside.",
+    0.4
+   ],
+   [
+    "crash",
+    "But jump in right before the crash of two thousand and eight? The cat lost two hundred and thirty-five. The duck made money.",
+    0.45
+   ],
+   [
+    "rule",
+    "If a crash would scare you out, split it.",
+    0.6
+   ]
+  ]
+ },
+ "lucky-coin": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Heads wins sixty percent of the time. And people still went broke.",
+    0.4
+   ],
+   [
+    "test",
+    "This was a real experiment. Sixty-one people. Twenty-five dollars each. Half an hour to bet.",
+    0.4
+   ],
+   [
+    "knew",
+    "They all knew the odds. Most even worked in finance, or studied it.",
+    0.4
+   ],
+   [
+    "guess",
+    "So how many lost everything? None? Six? Or seventeen?",
+    1.9
+   ],
+   [
+    "reveal",
+    "Seventeen!",
+    0.5
+   ],
+   [
+    "why",
+    "Some bet it all on one flip. And some even bet on tails.",
+    0.4
+   ],
+   [
+    "fix",
+    "With small bets, almost everyone should have won the top prize. Two hundred and fifty dollars.",
+    0.45
+   ],
+   [
+    "ask",
+    "How many of your twenty-five dollars would you bet first?",
+    0.6
+   ]
+  ],
+  "note": "Experiment from 2016. Not financial advice."
+ },
+ "old-notes": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Which of these banknotes will die first?",
+    0.35
+   ],
+   [
+    "guess",
+    "The one? The ten? Or the hundred?",
+    1.9
+   ],
+   [
+    "reveal",
+    "The ten! It lasts less than six years.",
+    0.45
+   ],
+   [
+    "how",
+    "When American cash goes back to the central bank, every note gets checked. Too worn out? Into the shredder.",
+    0.4
+   ],
+   [
+    "one",
+    "The one makes it past seven.",
+    0.4
+   ],
+   [
+    "old",
+    "But the hundred lives for twenty-four. People often don't spend it. They keep it.",
+    0.45
+   ],
+   [
+    "twist",
+    "And here's the strange part. There are more hundreds out there than ones. They're just hiding.",
+    0.6
+   ]
+  ],
+  "note": "US figures from 2025."
+ },
+ "stone-money": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "This money sank in the sea. Its owners stayed rich.",
+    0.4
+   ],
+   [
+    "what",
+    "On the island of Yap, big money was a stone wheel. Some were twelve feet wide.",
+    0.35
+   ],
+   [
+    "storm",
+    "A storm took this one. Nobody ever saw it again.",
+    0.4
+   ],
+   [
+    "agree",
+    "But everyone still agreed whose it was.",
+    0.35
+   ],
+   [
+    "loop",
+    "So it was still good money, even though...",
+    0.12
+   ]
+  ],
+  "note": "As told in a book from 1910."
  }
 }

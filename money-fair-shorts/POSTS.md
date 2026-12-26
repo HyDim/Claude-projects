@@ -239,4 +239,78 @@ Video: `ten-days.mp4`. Cover: [`cover-ten-days.jpg`](brand/cover-ten-days.jpg)
 >
 > #investing #stocks #stockmarket #moneytips #learnontiktok
 
+### Gold or stocks: who won since 1999?
+
+Video: `gold-race.mp4`. Cover: [`cover-gold-race.jpg`](brand/cover-gold-race.jpg)
+
+> $100 in 1999. In stocks it became $959 by December 2026. In gold it became $1,136.
+>
+> But change the start and the winner changes. After January 1980, gold needed 27 years to get back to the same price. $100 in stocks grew to about $2,860 in that time.
+>
+> If someone shows you a chart where one of them always wins, look at the year it starts.
+>
+> S&P 500 with dividends against gold, before taxes. Past results, not financial advice. Voice: AI.
+>
+> #gold #stocks #investing #moneytips #learnontiktok
+
+### All at once or a bit every month? We raced them 324 times
+
+Video: `all-at-once.mp4`. Cover: [`cover-all-at-once.jpg`](brand/cover-all-at-once.jpg)
+
+> $1,200 today, or $100 a month for a year?
+>
+> We started the race in every month from 1999 to 2025. Putting it all in at once was ahead 238 times out of 324. The usual gap was small, less than $80 on $1,200.
+>
+> The worst start was September 2008. All at once ended at $965. Monthly ended at $1,328.
+>
+> Which one would let you sleep?
+>
+> S&P 500 with dividends, waiting money in short US government bills, before costs. Past results, not financial advice. Voice: AI.
+>
+> #investing #stocks #savings #moneytips #learnontiktok
+
+### 60% to win, and 17 people still went broke
+
+Video: `lucky-coin.mp4`. Cover: [`cover-lucky-coin.jpg`](brand/cover-lucky-coin.jpg)
+
+> 61 people got $25 and a coin that lands on heads 60% of the time. They knew that. They had half an hour to bet on it.
+>
+> 17 of them went broke. 18 put everything on a single flip at least once.
+>
+> The researchers worked out that steady bets of 10% to 20% should have taken 95% of players to the $250 top prize. Only 21% got there.
+>
+> How much of your $25 would you bet first?
+>
+> Source: Haghani and Dewey, 2016, arxiv.org/abs/1701.01427. The coin was a computer one. Not financial advice. Voice: AI.
+>
+> #money #probability #psychology #moneytips #learnontiktok
+
+### Which banknote dies first?
+
+Video: `old-notes.mp4`. Cover: [`cover-old-notes.jpg`](brand/cover-old-notes.jpg)
+
+> A $10 note lasts about 5.7 years. A $1 note lasts 7.2. A $100 note lasts 24, because many people keep it instead of spending it.
+>
+> The strange part: there are 19.9 billion hundreds out there and only 15.2 billion ones.
+>
+> (The $5 note is almost tied with the $10, at 5.8 years.)
+>
+> Source: US Federal Reserve, figures for 2025, federalreserve.gov. Voice: AI.
+>
+> #money #cash #facts #moneyfacts #learnontiktok
+
+### This money sank, and its owners stayed rich
+
+Video: `stone-money.mp4`. Cover: [`cover-stone-money.jpg`](brand/cover-stone-money.jpg)
+
+> On the island of Yap, big money was a stone wheel. One went down in a storm on its way home and nobody saw it again.
+>
+> Everyone agreed it still belonged to the same family, so it still counted as their money.
+>
+> The number in your bank app works in a similar way. You can't touch it, but everyone agrees it's yours.
+>
+> Source: W. H. Furness, The Island of Stone Money, 1910, a story people on Yap told him. Voice: AI.
+>
+> #money #history #facts #moneyfacts #learnontiktok
+
 For Instagram, swap the last hashtag for `#reels`.

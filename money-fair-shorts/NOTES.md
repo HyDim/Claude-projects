@@ -5,8 +5,9 @@
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
-- [ ] 41 new videos for the test, one a day until 16 February. First the five for 7 to 11 January, then one each day. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
-- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), and adding a little every month
+- [x] The five for 7 to 11 January: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
+- [ ] 36 more for the test, one a day until 16 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money
 
 ## Decisions
 
@@ -23,6 +24,7 @@
 
 - For every video after the first three, `tools/captions.py` holds the caption text and puts it back on whisper's timings. Run it after `tools/words.sh`.
 - A toy or sign that is never placed sits at 0, 0, 0 and shows up in the first set.
+- Whisper's word times drift when there is a long pause, as in `old-notes`. Measure where the voice is loud and correct `words.json` by hand. Running `words.sh` again undoes that, also for the last line of `all-at-once`.
 - Whisper writes "gridbot", "3." and a capital after "ask,". `tools/words.sh` corrects these.
 - `hyperframes check` reports `Math.random`, `performance.now`, timers and a missing timeline. The first three are inside three.js and are never called while drawing. The scenes listen to `hf-seek`, so they need no timeline.
 - A frame takes 0.4 to 1 second to draw without a graphics card. Look at stills before rendering.
@@ -51,6 +53,11 @@ One video a day at 18:30 Sofia time, weekends included, the same on YouTube, Tik
 | `seven-of-ten` | Mon 4 Jan 2027 |
 | `cheating-robot` | Tue 5 Jan 2027 |
 | `ten-days` | Wed 6 Jan 2027 (uploaded, cover at 26950 ms, needs a free slot) |
+| `gold-race` | Thu 7 Jan 2027 (needs a free slot) |
+| `all-at-once` | Fri 8 Jan 2027 (needs a free slot) |
+| `lucky-coin` | Sat 9 Jan 2027 (needs a free slot) |
+| `old-notes` | Sun 10 Jan 2027 (needs a free slot) |
+| `stone-money` | Mon 11 Jan 2027 (needs a free slot) |
 
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.

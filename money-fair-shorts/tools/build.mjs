@@ -1,6 +1,6 @@
 // Builds one hyperframes project per video in build/<name>/ : node tools/build.mjs [name…]
 import { build } from 'esbuild'; import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve(import.meta.dirname, '..'), all = Object.keys(JSON.parse(fs.readFileSync(root + '/script.json')));
+const root = path.resolve(import.meta.dirname, '..'), script = JSON.parse(fs.readFileSync(root + '/script.json')), all = Object.keys(script);
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all; const FPS = 30;
 // Money reads faster as figures than as words
 const MONEY = [['fewer double', 'fewer double'], ['a gridbot', 'a grid bot'], ['100 euros', '€100'], ['seven euros', '€7'], ['down 33', 'down €33'], ['23 euros', '€23'], ['made 135', 'made €135']];
@@ -33,7 +33,7 @@ for (const n of names) {
     <div id="root" data-composition-id="main" data-start="0" data-duration="${total.toFixed(3)}" data-width="1080" data-height="1920" data-fps="${FPS}">
       <canvas id="stage" width="1080" height="1920"></canvas>
 ${cap}
-      <div id="note" class="clip note" data-start="${noteAt.toFixed(3)}" data-duration="${(total - noteAt).toFixed(3)}" data-track-index="3"><span>Historical test. Not financial advice.</span></div>
+      <div id="note" class="clip note" data-start="${noteAt.toFixed(3)}" data-duration="${(total - noteAt).toFixed(3)}" data-track-index="3"><span>${script[n].note || 'Historical test. Not financial advice.'}</span></div>
       <audio id="sound" data-start="0" data-duration="${total.toFixed(3)}" data-track-index="2" src="assets/sound.wav"></audio>
     </div>
     <script src="lib/scene.js"></script>
