@@ -17,7 +17,7 @@ A find is good enough when all of these are true:
 
 Say who found it. "We tested" is only for our own tests. For someone else's work it's "a study found", with the link in the post text and in `SCRIPT.md`. If a study is old, small or disputed, say so.
 
-If the find isn't good enough, use the best idea left in the table. If that's weak too, skip the day.
+There is a video every single day. If a find isn't good enough, keep looking in other subjects, countries and periods until one is. A strong idea from the table or the spare list in `NOTES.md` counts too. Never loosen the rules above to fill a day. Write extra finds in the spare list, with their links.
 
 ## The prompt
 

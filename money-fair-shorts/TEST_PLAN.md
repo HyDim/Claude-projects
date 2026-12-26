@@ -77,7 +77,7 @@ Results stay out of this public repo. Only the conclusions go below.
 - About 7 in 10 videos use what won. The other 3 in 10 try something new, including one idea from the competitor check.
 - With no clear winner, repeat the test with new topics and drop only the weakest choice.
 - Until there is a verdict, keep the openings, formats and endings of the table.
-- If making seven good videos a week isn't possible, post fewer. Never post a weak one to fill a slot.
+- A video goes out every single day. Keep at least five days filled in Buffer, so one hard day of research doesn't leave a gap.
 
 ## What we learned
 
