@@ -2,6 +2,12 @@
 
 This repo is home for my Claude projects. Each project gets its own folder. The repo comes with a set of tools that Claude Code turns on automatically.
 
+## Projects
+
+| Folder | What it is |
+|---|---|
+| [showtimes](showtimes) | Schedules and posts videos to YouTube, Instagram and TikTok, with analytics and AI access. Self-hosted |
+
 ## What's set up
 
 | File | What it does |
