@@ -42,7 +42,7 @@ These rules were written before the first test video went out.
 
 Otherwise the answer is "no clear winner" and the test goes on. Likes, comments, TikTok and Instagram are shown next to the result, but they don't decide it.
 
-**What 40 videos can show.** In a simulation, the tool usually found a format that doubled the views (about 3 times in 4) and usually missed one that added half (found about 3 times in 10). When nothing differed, it still named a winner about 1 time in 10. Small differences need several months.
+**What the test can show.** On 28 January only 27 of the 39 videos will be at least a week old. In a simulation with 27 videos, the tool found a format that doubled the views about half the time. With all 39 it was about 3 times in 4. It usually missed smaller gains, and when nothing differed it still named a winner about 1 time in 10. So January gives first signs. February's review scores the complete January table again and counts for more.
 
 ## The routine
 
@@ -52,7 +52,7 @@ Otherwise the answer is "no clear winner" and the test goes on. Likes, comments,
 | 27th of the month | Ask for the YouTube Studio export |
 | 28th of the month | Research competitors, score the month, write down what worked, plan the next month |
 
-Videos less than a week old on the 28th count towards the next month.
+Videos less than a week old on the 28th are left out, then scored in the next review together with the rest of their month.
 
 ### The YouTube Studio export
 
