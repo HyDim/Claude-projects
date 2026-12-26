@@ -48,11 +48,13 @@ In a simulation with all 46 videos, the tool found a choice that doubled the vie
 
 | When | What happens |
 |---|---|
-| 27 December | Start on the 25 videos for 7 to 31 January |
-| Every Saturday | Check that the week's posts went out and fill Buffer's free slots |
-| 28th of the month | Check the numbers, research competitors, write down what worked, make the next month's videos |
+| 27 December | Make the five videos for 7 to 11 January |
+| Every day | Check yesterday's post, research something new, make one video, fill Buffer's free slots |
+| 28th of the month | Check the numbers, research competitors, write down what worked, plan the next month's openings, formats and endings |
 
 All of it runs by itself.
+
+The topics in the table are suggestions. A better find replaces one, but the date, opening, format and ending of that row stay, so the test stays balanced. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) says when a find is good enough.
 
 Videos less than a week old on the 28th are left out, then scored in the next review together with the rest of their month.
 
@@ -74,7 +76,7 @@ Results stay out of this public repo. Only the conclusions go below.
 
 - About 7 in 10 videos use what won. The other 3 in 10 try something new, including one idea from the competitor check.
 - With no clear winner, repeat the test with new topics and drop only the weakest choice.
-- Until there is a verdict, keep the order of the table and swap in better topics from the research.
+- Until there is a verdict, keep the openings, formats and endings of the table.
 - If making seven good videos a week isn't possible, post fewer. Never post a weak one to fill a slot.
 
 ## What we learned

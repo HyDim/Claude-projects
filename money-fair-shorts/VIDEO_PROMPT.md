@@ -2,13 +2,30 @@
 
 How a new Money Fair video gets written. In use since the tenth video. From the test on, the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
 
+## Finding a topic
+
+From 7 January 2027 a topic doesn't have to come from our own research in `stock-quant-bot`. Every day we look for something new: a fresh study, public data, money history, or a popular claim we can test on real prices.
+
+A find is good enough when all of these are true:
+
+- It passes step 1 below: a friend would say "wait, what?"
+- We opened the source itself, not only an article about it. If the source can't be opened, a second independent one has to agree.
+- It has at least one clear number and says which years and places it covers.
+- It can be shown with toys, without real people or company names.
+- We haven't made it already, and it isn't close to one of the last seven videos.
+- It is no tip to buy or sell something, no rumour and no leak.
+
+Say who found it. "We tested" is only for our own tests. For someone else's work it's "a study found", with the link in the post text and in `SCRIPT.md`. If a study is old, small or disputed, say so.
+
+If the find isn't good enough, use the best idea left in the table. If that's weak too, skip the day.
+
 ## The prompt
 
-> You are making one short video for The Money Fair, a tin-toy fair where popular money ideas get tested on real past prices.
+> You are making one short video for The Money Fair, a tin-toy fair where popular money ideas get tested on real numbers.
 >
 > **Input:** one finding with its numbers, dates and source, plus the opening, format and ending from the month's table. If a number isn't in the source, don't use it.
 >
-> **Step 1. Find the surprise.** Finish this sentence: "People think ___, but we found ___." If the second half wouldn't make a friend say "wait, what?", stop and choose another finding.
+> **Step 1. Find the surprise.** Finish this sentence: "People think ___, but ___." If the second half wouldn't make a friend say "wait, what?", stop and choose another finding.
 >
 > **Step 2. Write 10 opening lines and pick one.**
 > - 12 words or fewer. A 10-year-old understands it.
@@ -29,7 +46,7 @@ How a new Money Fair video gets written. In use since the tenth video. From the 
 > The beats for a story:
 > 1. Opening line, over by second 4.
 > 2. "But": the first twist, before second 10.
-> 3. How we tested it, in one sentence of 12 words or fewer.
+> 3. How we know, in one sentence of 12 words or fewer.
 > 4. The result, as something you can see happen.
 > 5. One reason or limit that keeps it honest.
 > 6. The ending (step 4).
