@@ -28,7 +28,7 @@ export async function channels(main, { query }) {
 
   function one(c) {
     const patch = (body, done) => async () => { try { await api('PATCH', `/api/channels/${c.id}`, body); if (done) toast(done); } catch (e) { toast(e.message, { bad: true }); } await again(); };
-    const choose = (key, label, routes, value) => (routes.length > 1 ? h('label', null, label, h('select', { onchange: (e) => patch({ [key]: e.target.value }, 'Saved.')() }, routes.map((r) => h('option', { value: r, selected: r === value }, r === 'buffer' ? 'Buffer' : 'Direct'))))
+    const choose = (key, label, routes, value) => (routes.length > 1 ? h('label', null, label, h('select', { onchange: (e) => patch({ [key]: e.target.value }, 'Saved.')() }, routes.map((r) => h('option', { value: r, selected: r === value }, { buffer: 'Buffer', direct: 'Direct', none: 'Nothing yet' }[r]))))
       : h('p', { class: 'route' }, h('span', null, label), h('b', null, { buffer: 'Buffer', direct: 'Direct', none: 'Not connected' }[value])));
     const rows = h('ul', { class: 'slots' });
     const slots = structuredClone(c.slots);
@@ -41,10 +41,20 @@ export async function channels(main, { query }) {
     return h('article', { class: `channel${c.paused ? ' channel-paused' : ''}` },
       h('header', null, mark(c.service), h('h2', null, c.name), h('span', { class: 'hint' }, SERVICES[c.service].name), h('button', { class: 'push', onclick: patch({ paused: !c.paused }, c.paused ? 'Posting again.' : 'Paused. Nothing new goes out until you resume.') }, icon(c.paused ? 'play' : 'pause'), c.paused ? 'Resume' : 'Pause')),
       c.error && h('p', { class: 'problem' }, c.error),
-      h('div', { class: 'routes' }, choose('publishVia', 'Posts through', c.routes.publish, c.publishVia), choose('statsVia', 'Numbers from', c.routes.stats, c.statsVia)),
+      ...unsure(c),
+      h('div', { class: 'routes' }, choose('publishVia', 'Posts through', c.publishVia === 'none' && c.routes.publish.length ? ['none', ...c.routes.publish] : c.routes.publish, c.publishVia), choose('statsVia', 'Numbers from', c.routes.stats, c.statsVia)),
       h('h3', null, 'Posting times'), slots.length ? rows : h('p', { class: 'hint' }, 'Add the times you usually post. “Next free slot” then fills them in order.'),
       h('div', { class: 'row' }, adding, h('button', { onclick: () => { if (!adding.value) return; slots.push({ time: adding.value, days: [0, 1, 2, 3, 4, 5, 6] }); store(); } }, icon('plus'), 'Add time'), c.nextSlot && h('span', { class: 'hint' }, `Next free: ${when(c.nextSlot)}`)),
       !c.routes.publish.length && !c.routes.stats.length && h('button', { class: 'link', onclick: async () => { if (await confirm('Remove this channel?', 'Its posts and saved numbers are deleted from Showtimes. Nothing changes on the platform.', 'Remove channel')) { try { await api('DELETE', `/api/channels/${c.id}`); } catch (e) { toast(e.message, { bad: true }); } await again(); } } }, 'Remove channel'));
+  }
+
+  /** A newly connected account whose name did not match the channel already here. */
+  function unsure(c) {
+    if (c.publishVia !== 'none' || !c.routes.publish.length) return [];
+    const direct = c.routes.stats.includes('direct');
+    const others = session.state.channels.filter((o) => o.id !== c.id && o.service === c.service && !o.routes.stats.includes(direct ? 'direct' : 'buffer'));
+    return others.map((o) => h('p', { class: 'note' }, `Is this the same account as ${o.name}? Nothing is posted here until you decide, so no video goes out twice. If it is a different account, choose how it posts below. `,
+      h('button', { onclick: (e) => act(e.currentTarget, async () => { await api('POST', `/api/channels/${c.id}/merge`, { into: o.id }); toast('Joined into one channel.'); await again(); }) }, 'Same account')));
   }
 
   function connector(kind, name, what, on, content) {

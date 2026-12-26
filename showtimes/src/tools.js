@@ -146,8 +146,7 @@ export function toolbox(ctx) {
     const targets = view.targets.filter((t) => !LOCKED.includes(t.status) && t.status !== 'handed_off' && (!only || only.has(t.channelId))).map((t) => {
       const c = channels.get(t.channelId);
       const g = change[c.service];
-      const keep = t.status === 'scheduled' ? { when: t.dueAt } : { when: 'draft', dueAt: t.dueAt };
-      return { channelId: t.channelId, caption: g?.caption !== undefined ? g.caption : t.caption, options: optionsOf(c.service, g, t.options), ...(when[t.channelId] !== undefined ? { when: when[t.channelId] } : keep) };
+      return { channelId: t.channelId, caption: g?.caption !== undefined ? g.caption : t.caption, options: optionsOf(c.service, g, t.options), when: when[t.channelId] ?? 'same' };
     });
     return { caption: view.caption, mediaId: view.media?.id ?? null, thumb: view.thumb, targets };
   }
@@ -185,13 +184,13 @@ export function toolbox(ctx) {
       for (const s of Object.keys(NAMES)) if (a[s] && !where.some((c) => c.service === s)) throw new UserError(`There are settings for ${SERVICES[s].name}, but the post does not go there.`);
       const targets = where.map((c) => ({ channelId: c.id, caption: a[c.service]?.caption ?? null, options: optionsOf(c.service, a[c.service]), when: whenOf(a[c.service]?.when ?? a.when) }));
       // Find mistakes before copying a large file.
-      const early = targets.flatMap((t) => (t.when === 'draft' ? [] : problems({ service: channels.get(t.channelId).service, caption: t.caption ?? a.caption ?? '', options: t.options, media: {} })));
+      const early = targets.flatMap((t) => (t.when === 'draft' ? [] : problems({ service: channels.get(t.channelId).service, via: channels.get(t.channelId).publish_via, caption: t.caption ?? a.caption ?? '', options: t.options, media: {} })));
       if (early.length) throw new UserError(early.join('\n'));
       const media = await video.take(a.video);
       const thumb = await thumbOf(a.thumbnail, media);
       if (!a.allow_repeat) {
         const twin = db.get(`SELECT t.post_id, t.status, c.service FROM targets t JOIN posts p ON p.id = t.post_id JOIN channels c ON c.id = t.channel_id
-          WHERE p.media_id = ? AND t.channel_id IN (${where.map(() => '?').join(', ')}) LIMIT 1`, media.id, ...where.map((c) => c.id));
+          WHERE (p.media_id = ? OR p.media_hash = ?) AND t.channel_id IN (${where.map(() => '?').join(', ')}) LIMIT 1`, media.id, media.hash, ...where.map((c) => c.id));
         if (twin) throw new UserError(`This video already has a ${twin.status === 'handed_off' ? 'scheduled' : twin.status} post on ${SERVICES[twin.service].name}: ${twin.post_id}. Nothing was created. Use update_post or reschedule_post to change that one, or allow_repeat to post it again.`);
       }
       const id = posts.save(null, { caption: a.caption ?? '', mediaId: media.id, thumb, targets });
@@ -220,11 +219,12 @@ export function toolbox(ctx) {
       const kept = a.caption === undefined ? [] : view.targets.filter((t) => (!shares(t) && a[service(t)]?.caption === undefined) || LOCKED.includes(t.status)).map((t) => `${SERVICES[service(t)].name}: ${LOCKED.includes(t.status) ? 'already out' : 'has its own caption'}, so its text did not change.`);
       const times = Object.fromEntries(open.filter((t) => asked(t) !== undefined).map((t) => [t.channelId, whenOf(asked(t))]));
       const held = open.filter((t) => t.status === 'handed_off' && touched(t));
+      kept.push(...held.filter((t) => t.imported && t.warning).map((t) => `${SERVICES[service(t)].name}: ${t.warning}`));
       for (const t of open) {
         if (where && !where.has(t.channelId)) continue;
         const g = a[service(t)];
         const text = g?.caption ?? (g?.caption === null || shares(t) ? a.caption ?? view.caption : t.caption);
-        const list = touched(t) && times[t.channelId] !== 'draft' && t.status !== 'draft' ? problems({ service: service(t), caption: text, options: optionsOf(service(t), g, t.options), media: current ?? {} }) : [];
+        const list = touched(t) && times[t.channelId] !== 'draft' && t.status !== 'draft' ? problems({ service: service(t), via: channels.get(t.channelId).publish_via, caption: text, options: optionsOf(service(t), g, t.options), media: current ?? {} }) : [];
         if (list.length) throw new UserError(list.join('\n'));
       }
       const back = {};

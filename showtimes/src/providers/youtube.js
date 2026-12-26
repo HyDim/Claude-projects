@@ -4,6 +4,7 @@ import { parseTags } from '../../public/js/rules.js';
 
 const SCOPES = ['https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 const UPLOAD_TIMEOUT = 45 * 60000;
+const TIMER_MARGIN = 10 * 60000;
 
 const REASONS = {
   uploadLimitExceeded: ['YouTube says this channel has reached its upload limit for now.', 'transient'],
@@ -65,6 +66,8 @@ export function youtube(ctx) {
     return { videoId: r.json.id };
   }
 
+  const statusOf = async (account, id) => (await yt(account, q('videos', { part: 'status', id }))).json.items?.[0] ?? null;
+
   const statusPart = (options, publishAt) => ({
     privacyStatus: publishAt ? 'private' : options.visibility,
     ...(publishAt ? { publishAt: new Date(publishAt).toISOString() } : {}),
@@ -100,7 +103,7 @@ export function youtube(ctx) {
         const file = await openAsBlob(ctx.files.path(media), { type: media.mime });
         let offset = 0;
         if (progress.sessionUri) {
-          const s = await sessionState(account, progress.sessionUri, media.size);
+          const s = await sessionState(account, progress.sessionUri, progress.size);
           if (s.videoId) save({ videoId: s.videoId });
           else if (s.gone) save({ sessionUri: null });
           else offset = s.offset;
@@ -108,7 +111,10 @@ export function youtube(ctx) {
         if (!progress.videoId) {
           if (!progress.sessionUri) {
             offset = 0;
-            const publishAt = options.visibility === 'public' && target.due_at > ctx.now() + 10 * 60000 ? target.due_at : null;
+            const ahead = options.visibility === 'public' ? target.due_at - ctx.now() : 0;
+            // Too close for YouTube's own timer. Without it the video would be public at once, so wait.
+            if (ahead > 0 && ahead <= TIMER_MARGIN) return { state: 'waiting', retryAt: target.due_at };
+            const publishAt = ahead > 0 ? target.due_at : null;
             const r = await yt(account, `${api.youtubeUpload}/videos?${new URLSearchParams({ uploadType: 'resumable', part: 'snippet,status', notifySubscribers: String(options.notifySubscribers) })}`, {
               method: 'POST',
               ...json({
@@ -119,7 +125,7 @@ export function youtube(ctx) {
             });
             const sessionUri = r.headers.get('location');
             if (!sessionUri) throw new PlatformError('YouTube did not open an upload.', 'transient');
-            save({ sessionUri, publishAt });
+            save({ sessionUri, publishAt, size: media.size });
           }
           const r = await yt(account, progress.sessionUri, {
             method: 'PUT', body: offset ? file.slice(offset) : file, timeout: UPLOAD_TIMEOUT,
@@ -134,9 +140,15 @@ export function youtube(ctx) {
       return progress.publishAt ? { state: 'handed_off', ...result } : { state: 'published', ...result };
     },
 
+    /** The video an earlier attempt left behind, if there is one. */
+    async find({ account, progress }) {
+      const id = progress.videoId ?? (progress.sessionUri ? (await sessionState(account, progress.sessionUri, progress.size)).videoId : null);
+      const v = id && await statusOf(account, id);
+      return v ? { id, out: v.status.privacyStatus === 'public', url: `https://www.youtube.com/watch?v=${id}` } : null;
+    },
+
     async check({ account, target }) {
-      const { json: r } = await yt(account, q('videos', { part: 'status', id: target.remote_id }));
-      const v = r.items?.[0];
+      const v = await statusOf(account, target.remote_id);
       if (!v) return { state: 'failed', error: 'The video is no longer on YouTube.' };
       if (v.status.uploadStatus === 'rejected' || v.status.uploadStatus === 'failed') {
         return { state: 'failed', error: `YouTube did not accept the video (${v.status.rejectionReason ?? v.status.failureReason ?? 'no reason given'}).` };
@@ -160,6 +172,9 @@ export function youtube(ctx) {
     },
 
     async recall({ account, target }) {
+      const v = await statusOf(account, target.remote_id);
+      if (!v) return;
+      if (v.status.privacyStatus === 'public') throw new PlatformError('This video is already public on YouTube, so it was left alone.', 'permanent', { alreadyOut: true });
       await yt(account, q('videos', { id: target.remote_id }), { method: 'DELETE', okStatus: [404] });
     },
 

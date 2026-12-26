@@ -94,13 +94,21 @@ test('TikTok through Buffer: lost answer does not create a second post, even aft
   w.app.posts.save(p.id, { caption: 'Edited', mediaId: p.media.id, targets: [{ channelId: w.ch.tiktok, options: {}, when: START + 3 * HOUR }] });
   await w.at(START + 5 * MIN);
   assert.equal(p.t().status, 'handed_off');
-  assert.equal(w.state.buffer.posts.length, 1);
-  const { input } = w.state.buffer.posts[0];
-  assert.equal(input.assets[0].video.metadata.thumbnailOffset, 26850);
-  assert.equal(input.metadata.tiktok.isAiGenerated, true);
+  assert.equal(w.state.buffer.posts.length, 1, 'the lost copy was taken back');
+  assert.equal(w.state.buffer.posts[0].text, 'Edited');
+  assert.equal(Date.parse(w.state.buffer.posts[0].dueAt), START + 3 * HOUR);
   await w.at(START + 4 * HOUR);
   assert.equal(p.t().status, 'published');
   assert.match(p.t().remote_url, /tiktok\.com/);
+});
+
+test('TikTok through Buffer: thumbnail moment and labels are passed on', async (t) => {
+  const w = await world(t); await w.connectAll();
+  await w.post('tiktok', START + 2 * HOUR, { thumb: { offsetMs: 26850 }, options: { aiGenerated: true } });
+  await w.settle();
+  const { input } = w.state.buffer.posts[0];
+  assert.equal(input.assets[0].video.metadata.thumbnailOffset, 26850);
+  assert.equal(input.metadata.tiktok.isAiGenerated, true);
 });
 
 test('TikTok through Buffer: the queue here is unlimited, Buffer only ever holds its ten', async (t) => {

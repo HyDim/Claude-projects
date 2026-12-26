@@ -384,3 +384,8 @@ td small { display: inline; }
 @media (max-width: 520px) { .signout { display: none; } .row.grow { flex-wrap: wrap; } .row.grow label { flex-basis: 100%; } .days { flex-wrap: wrap; } .days button { min-width: 2.6rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 @media (forced-colors: active) { .segmented button[aria-pressed=true], .days button[aria-pressed=true], .chip[aria-pressed=true] { outline: 2px solid; } }
+
+/* On a phone the title gives way so the views stay in sight. */
+@media (max-width: 700px) {
+  .videos td:first-child { width: 11rem; min-width: 11rem; max-width: 11rem; }
+}

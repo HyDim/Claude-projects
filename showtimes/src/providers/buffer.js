@@ -9,7 +9,9 @@ const METRICS = {
 };
 const POST_FIELDS = `id status text dueAt sentAt externalLink channelId channelService error { message }
   assets { __typename ... on VideoAsset { id mimeType source thumbnail video { durationMs width height thumbnailOffset } } }
-  metadata { __typename ... on YoutubePostMetadata { title madeForKids isAiGenerated notifySubscribers privacy } ... on InstagramPostMetadata { firstComment shouldShareToFeed } }`;
+  metadata { __typename ... on YoutubePostMetadata { title category { categoryId } madeForKids isAiGenerated notifySubscribers privacy }
+    ... on InstagramPostMetadata { firstComment shouldShareToFeed isAiGenerated trialReelGraduationStrategy collaborators audio { __typename } geolocation { __typename } }
+    ... on TiktokPostMetadata { isAiGenerated isBrandOrganic isBrandedContent } }`;
 
 function explain(body, status) {
   if (status === 401) return { message: 'Buffer does not accept this API key any more. Paste a new one in Channels.', kind: 'auth' };
@@ -57,6 +59,12 @@ export function buffer(ctx) {
     return asset.id;
   }
 
+  const missing = (e) => e.code === 'NOT_FOUND';
+  const getPost = async (account, id) => {
+    try { return (await gql(secret(account).key, `query Post($input: PostInput!) { post(input: $input) { ${POST_FIELDS} } }`, { input: { id } })).post; } catch (e) { if (missing(e)) return null; throw e; }
+  };
+  const isOut = (post) => ['sent', 'sending'].includes(post.status);
+
   const metadata = (service, o) => ({
     youtube: () => ({ youtube: { title: o.title, categoryId: o.categoryId, privacy: o.visibility, madeForKids: o.madeForKids, isAiGenerated: o.aiGenerated, notifySubscribers: o.notifySubscribers } }),
     instagram: () => ({
@@ -99,7 +107,7 @@ export function buffer(ctx) {
         const channels = c.channels.filter((ch) => ['youtube', 'instagram', 'tiktok'].includes(ch.service));
         if (!channels.length) continue;
         connections.save('buffer', org.id, { key, organizationId: org.id }, { name: org.name, queueLimit: org.limits.scheduledPosts });
-        found.push(...channels.map((ch) => ({ account: org.id, bufferId: ch.id, service: ch.service, type: ch.type, name: ch.displayName || ch.name, avatar: ch.avatar })));
+        found.push(...channels.map((ch) => ({ account: org.id, bufferId: ch.id, service: ch.service, type: ch.type, name: ch.displayName || ch.name, handle: ch.name, avatar: ch.avatar })));
       }
       if (!found.length) throw new PlatformError('This Buffer account has no YouTube, Instagram or TikTok channels.', 'permanent');
       return found;
@@ -112,10 +120,8 @@ export function buffer(ctx) {
       const { key } = secret(account);
       if (!progress.assetId) save({ assetId: await upload(account, media) });
       if (progress.createTried && !progress.postId) {
-        // The last attempt got no answer. The uploaded file belongs to this post alone, so it tells us whether the post exists.
-        const existing = (await list(account, { channelIds: [bufferId], status: ['scheduled', 'sending', 'sent'] })).find((p) => p.assets?.some((a) => a.id === progress.assetId));
+        const existing = await this.find({ account, bufferId, progress });
         if (existing) save({ postId: existing.id });
-        else if (progress.stale) save({ createTried: false, stale: false, assetId: await upload(account, media) });
       }
       if (!progress.postId) {
         save({ createTried: true });
@@ -137,12 +143,17 @@ export function buffer(ctx) {
       return { state: 'handed_off', remoteId: progress.postId };
     },
 
+    /** The post an attempt without an answer left behind. The uploaded file belongs to that post alone, so it identifies it. */
+    async find({ account, bufferId, progress }) {
+      const post = progress.postId ? await getPost(account, progress.postId)
+        : progress.createTried ? (await list(account, { channelIds: [bufferId], status: ['scheduled', 'sending', 'sent', 'error'] })).find((p) => p.assets?.some((a) => a.id === progress.assetId))
+          : null;
+      return post ? { id: post.id, out: isOut(post), url: post.externalLink ?? null } : null;
+    },
+
     async check({ account, target }) {
-      let post;
-      try { post = (await gql(secret(account).key, `query Post($input: PostInput!) { post(input: $input) { ${POST_FIELDS} } }`, { input: { id: target.remote_id } })).post; } catch (e) {
-        if (e.code === 'NOT_FOUND') return { state: 'failed', error: 'This post was deleted in Buffer.' };
-        throw e;
-      }
+      const post = await getPost(account, target.remote_id);
+      if (!post) return { state: 'failed', error: 'This post was deleted in Buffer.' };
       if (post.status === 'sent') return { state: 'published', remoteUrl: post.externalLink, publishedAt: Date.parse(post.sentAt) || null };
       if (post.status === 'error') return { state: 'failed', error: `Buffer could not post this: ${post.error?.message ?? 'no reason given'}` };
       if (post.status === 'draft' || post.status === 'needs_approval') return { state: 'failed', error: 'This post was turned back into a draft in Buffer.' };
@@ -150,6 +161,9 @@ export function buffer(ctx) {
     },
 
     async recall({ account, target }) {
+      const post = await getPost(account, target.remote_id);
+      if (!post) return;
+      if (isOut(post)) throw new PlatformError('Buffer has already sent this post, so it cannot be taken back.', 'permanent', { alreadyOut: true });
       const d = await gql(secret(account).key, 'mutation Delete($input: DeletePostInput!) { deletePost(input: $input) { __typename ... on VoidMutationError { message } } }', { input: { id: target.remote_id } });
       if (d.deletePost.__typename !== 'DeletePostSuccess') throw new PlatformError(`Buffer: ${d.deletePost.message ?? 'the post could not be taken back.'}`, 'permanent');
     },
@@ -165,7 +179,7 @@ export function buffer(ctx) {
       return {
         followers: null,
         items: posts.map((p) => ({
-          key: keyFromUrl(p.externalLink) ?? `buffer:${p.id}`, title: p.metadata?.title || firstLine(p.text), url: p.externalLink, thumb: p.assets?.[0]?.thumbnail ?? null,
+          key: keyFromUrl(p.externalLink) ?? `buffer:${p.id}`, provisional: `buffer:${p.id}`, title: p.metadata?.title || firstLine(p.text), url: p.externalLink, thumb: p.assets?.[0]?.thumbnail ?? null,
           publishedAt: Date.parse(p.sentAt ?? p.dueAt),
           metrics: Object.fromEntries((p.metrics ?? []).filter((m) => METRICS[m.type]).map((m) => [METRICS[m.type], m.value])),
         })),

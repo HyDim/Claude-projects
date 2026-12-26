@@ -1,6 +1,8 @@
 import { addDays, dayKey } from '../public/js/time.js';
 
 const HOUR = 3600000;
+/** A free Buffer account gets 3,000 requests in 30 days. Every 2 hours uses 360 of them. */
+const IMPORT_EVERY = 2 * HOUR;
 const BASIC = ['views', 'likes', 'comments', 'shares'];
 
 export function statsStore(ctx) {
@@ -22,6 +24,8 @@ export function statsStore(ctx) {
     }
     db.tx(() => {
       for (const item of live.items) {
+        // Buffer lists a post before it knows the link. Once it does, carry the same row on.
+        if (item.provisional && item.key !== item.provisional) db.run('UPDATE OR REPLACE content SET key = ? WHERE channel_id = ? AND key = ?', item.key, channel.id, item.provisional);
         const metrics = Object.fromEntries(Object.entries(item.metrics).filter(([, v]) => Number.isFinite(v)));
         db.run(`INSERT INTO content (channel_id, key, title, url, thumb, published_at, metrics, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(channel_id, key) DO UPDATE SET title = excluded.title, url = excluded.url, thumb = excluded.thumb, published_at = excluded.published_at, metrics = excluded.metrics, updated_at = excluded.updated_at`,
@@ -55,6 +59,7 @@ export function statsStore(ctx) {
     refreshAll: () => Promise.all(ctx.channels.list().map((c) => stats.refresh(c.id))),
 
     lastAuto: 0,
+    lastImport: 0,
     /** Regular readings are what the growth chart is drawn from. */
     autoRefresh() {
       const every = db.setting('statsEveryHours', 6) * HOUR;
@@ -62,6 +67,8 @@ export function statsStore(ctx) {
       if (now - stats.lastAuto < 10 * 60000) return;
       stats.lastAuto = now;
       for (const c of ctx.channels.list()) if (c.stats_via !== 'none' && now - (c.stats_at ?? 0) >= every) stats.refresh(c.id);
+      if (now - stats.lastImport < IMPORT_EVERY) return;
+      stats.lastImport = now;
       for (const c of ctx.connections.list()) {
         const id = `import:${c.account}`;
         if (c.kind !== 'buffer' || running.has(id)) continue;

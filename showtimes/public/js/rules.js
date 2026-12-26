@@ -35,9 +35,10 @@ export function cleanOptions(service, raw = {}) {
   return out;
 }
 
-/** Instagram counts every line break as two characters when posting through Buffer; direct counts it as one. */
-export function captionLength(service, text) {
-  return service === 'youtube' ? new TextEncoder().encode(text).length : text.length;
+/** Buffer counts every line break in an Instagram caption as two characters. */
+export function captionLength(service, text, via) {
+  if (service === 'youtube') return new TextEncoder().encode(text).length;
+  return text.length + (service === 'instagram' && via === 'buffer' ? text.split('\n').length - 1 : 0);
 }
 
 export function parseTags(text) {
@@ -45,12 +46,12 @@ export function parseTags(text) {
 }
 
 /** Problems that would stop a post going out. Returns plain sentences. */
-export function problems({ service, caption, options, media }) {
+export function problems({ service, via, caption, options, media }) {
   const out = [];
   const rule = SERVICES[service];
   if (!rule) return ['This platform is not supported.'];
   if (!media) out.push('Add a video.');
-  const len = captionLength(service, caption);
+  const len = captionLength(service, caption, via);
   if (len > rule.captionMax) out.push(`${rule.captionLabel} is ${len - rule.captionMax} characters too long for ${rule.name}.`);
   if (service === 'youtube') {
     if (!options.title) out.push('YouTube needs a title.');
@@ -62,6 +63,7 @@ export function problems({ service, caption, options, media }) {
   if (service === 'instagram') {
     if ((caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) out.push('Instagram allows 30 hashtags at most.');
     if ((caption.match(/(^|[^\w.])@[\w.]+/g) ?? []).length > 20) out.push('Instagram allows 20 mentions at most.');
+    if (media?.mime === 'video/webm') out.push('Instagram accepts MP4 and MOV, not WebM.');
     if (media?.duration && media.duration < 3) out.push('Instagram reels must be at least 3 seconds long.');
     if (media?.duration > 900) out.push('Instagram reels can be 15 minutes at most.');
     if (media?.size > 300 * 1024 * 1024) out.push('Instagram accepts videos up to 300 MB.');

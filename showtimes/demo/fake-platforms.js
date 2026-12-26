@@ -177,7 +177,7 @@ export function fakePlatforms({ now = () => Date.now() } = {}) {
           return { createPost: { __typename: 'PostActionSuccess', post: p } };
         },
         Edit: () => { const p = B.posts.find((x) => x.id === v.input.id); if (v.input.mode === 'shareNow') sendBuffer(p); else p.dueAt = v.input.dueAt; return { editPost: { __typename: 'PostActionSuccess', post: { id: p.id } } }; },
-        Delete: () => { B.posts = B.posts.filter((p) => p.id !== v.input.id); return { deletePost: { __typename: 'DeletePostSuccess' } }; },
+        Delete: () => { if (!B.posts.some((p) => p.id === v.input.id)) return { deletePost: { __typename: 'VoidMutationError', message: 'Post not found' } }; B.posts = B.posts.filter((p) => p.id !== v.input.id); return { deletePost: { __typename: 'DeletePostSuccess' } }; },
       }[op]();
       return { json: data ? { data } : { data: null, errors: [{ message: 'Post not found', extensions: { code: 'NOT_FOUND' } }] } };
     }

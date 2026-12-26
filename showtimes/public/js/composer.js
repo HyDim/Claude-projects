@@ -16,7 +16,7 @@ export async function composer(main, { arg, query }) {
     caption: old?.caption ?? '', media: old?.media ?? null, thumb: old?.thumb ?? {}, cover: old?.cover ?? null,
     targets: channels.map((c) => {
       const t = old?.targets.find((x) => x.channelId === c.id);
-      return { channel: c, on: t ? true : old ? false : wanted.length ? wanted.includes(c.id) : true, locked: t && LOCKED.includes(t.status) ? t : null, caption: t && !LOCKED.includes(t.status) ? t.caption : null, options: { ...DEFAULT_OPTIONS[c.service], ...t?.options }, at: null };
+      return { channel: c, on: t ? true : old ? false : wanted.length ? wanted.includes(c.id) : c.publishVia !== 'none', locked: t && LOCKED.includes(t.status) ? t : null, caption: t && !LOCKED.includes(t.status) ? t.caption : null, options: { ...DEFAULT_OPTIONS[c.service], ...t?.options }, at: null };
     }),
     mode: 'slot', at,
   };
@@ -152,7 +152,7 @@ export async function composer(main, { arg, query }) {
   }
 
   // ---- Text
-  const counter = (service, get) => { const el = h('small', { class: 'count' }); el.update = () => { const n = captionLength(service, get()); el.textContent = `${n.toLocaleString()} / ${SERVICES[service].captionMax.toLocaleString()}`; el.classList.toggle('over', n > SERVICES[service].captionMax); }; return el; };
+  const counter = (service, get) => { const el = h('small', { class: 'count' }); el.update = () => { const n = captionLength(service, get(), channels.find((c) => c.service === service)?.publishVia); el.textContent = `${n.toLocaleString()} / ${SERVICES[service].captionMax.toLocaleString()}`; el.classList.toggle('over', n > SERVICES[service].captionMax); }; return el; };
   const sharedCounts = h('div', { class: 'counts' });
   const sharedText = h('textarea', { rows: 9, value: post.caption, placeholder: 'What is this video about?', oninput: () => { post.caption = sharedText.value; changed(); } });
   let lastText = sharedText;
@@ -250,7 +250,7 @@ export async function composer(main, { arg, query }) {
     let count = 0;
     for (const t of list) {
       t.count?.update();
-      const all = problems({ service: t.channel.service, caption: t.caption ?? post.caption, options: { ...t.options, title: t.options.title?.trim() }, media: post.media });
+      const all = problems({ service: t.channel.service, via: t.channel.publishVia, caption: t.caption ?? post.caption, options: { ...t.options, title: t.options.title?.trim() }, media: post.media });
       if (t.channel.publishVia === 'none') all.push('Connect this channel for posting first.');
       count += all.length;
       // "Add a video" is said once, in the footer.

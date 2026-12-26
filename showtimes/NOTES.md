@@ -38,6 +38,19 @@ daily publishing limit". Showtimes keeps the full queue and hands posts over ins
 - A post found more than 6h late (app was off) is marked missed and not posted by surprise.
 - Listens on 127.0.0.1 only, unless APP_PASSWORD is set.
 
+## When an answer gets lost
+
+A request can reach the platform while its answer never arrives. The target then stays `scheduled` and `progress` keeps
+the traces (upload session, Buffer asset, Instagram container).
+
+- Nothing changed since: the next try finds that copy and adopts it.
+- The post was edited, moved, retried, drafted or deleted since: `progress.stale` is set. The scheduler finds the copy,
+  takes it back, and only then sends the new version (`posts.untangle`). A copy that is already public is never deleted.
+- `test/recovery.test.js` covers each of these per platform. Extend it when touching `scheduler.js` or a provider.
+
+One account can have different names on Buffer and on the platform. When names do not match, the second channel does not
+post until the owner says whether it is the same account.
+
 ## AI access
 
 - `src/tools.js` defines each tool once. `/mcp` and `/api/tools/<name>` are two doors to the same functions.

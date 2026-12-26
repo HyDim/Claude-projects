@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, to
 CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, service TEXT NOT NULL, verifier TEXT, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS connections (kind TEXT NOT NULL, account TEXT NOT NULL, secret TEXT NOT NULL, info TEXT NOT NULL, error TEXT, PRIMARY KEY (kind, account));
 CREATE TABLE IF NOT EXISTS channels (
-  id TEXT PRIMARY KEY, service TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT,
+  id TEXT PRIMARY KEY, service TEXT NOT NULL, name TEXT NOT NULL, handle TEXT, avatar TEXT,
   buffer_channel TEXT, direct_account TEXT,
   publish_via TEXT NOT NULL, stats_via TEXT NOT NULL,
   slots TEXT NOT NULL DEFAULT '[]', paused INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0,
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS media (
   duration REAL, width INTEGER, height INTEGER, poster_id TEXT, created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS posts (
-  id TEXT PRIMARY KEY, caption TEXT NOT NULL DEFAULT '', media_id TEXT REFERENCES media(id),
+  id TEXT PRIMARY KEY, caption TEXT NOT NULL DEFAULT '', media_id TEXT REFERENCES media(id), media_hash TEXT,
   thumb TEXT NOT NULL DEFAULT '{}', remote_thumb TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS targets (

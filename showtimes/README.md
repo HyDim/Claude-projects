@@ -32,7 +32,7 @@ Open **Channels** in the app. Each platform has its steps there. Do them in this
 
 ### Why TikTok goes through Buffer
 
-TikTok only lets an app post publicly after an audit, and its rules turn down tools made for your own accounts. Buffer has passed that audit. Its free plan holds 10 scheduled posts per channel at a time, so Showtimes keeps the full queue and hands posts over shortly before they are due. This uses Buffer's documented API with your own key, but it depends on Buffer continuing to allow it. A free account also has a daily and a monthly cap on API requests.
+TikTok only lets an app post publicly after an audit, and its rules turn down tools made for your own accounts. Buffer has passed that audit. Its free plan holds 10 scheduled posts per channel at a time, so Showtimes keeps the full queue and hands posts over shortly before they are due. This uses Buffer's documented API with your own key, but it depends on Buffer continuing to allow it. A free account may send 3,000 API requests in 30 days. Showtimes uses about a third of that with three channels.
 
 ### Limits the platforms set
 
@@ -44,7 +44,7 @@ YouTube allows 100 uploads a day through the API. Instagram allows 100 posts in 
 claude mcp add --transport http --scope user showtimes http://127.0.0.1:4400/mcp
 ```
 
-Then ask for things like:
+If the platforms are already connected, that is all. Then ask for things like:
 
 - "Schedule ~/videos/rent-vs-buy.mp4 on all three for the next free slot. Use the frame at 26 seconds as the thumbnail."
 - "Move Friday's post to Saturday."
@@ -63,7 +63,7 @@ curl http://127.0.0.1:4400/api/tools/create_post \
 
 `when` takes `next_slot`, a date and time, `draft` or `now`. Posting the same video twice to one channel is refused unless you ask for it, so an agent that repeats a call does no harm.
 
-If Showtimes runs on a server, upload the file first and use the id you get back:
+If Showtimes runs on a server, a file path means nothing to it. Use a public web address, or upload the file first and use the id you get back:
 
 ```sh
 curl -H "Authorization: Bearer $KEY" --data-binary @clip.mp4 "https://posts.example.com/api/media?name=clip.mp4"
@@ -87,6 +87,8 @@ docker run -d --restart unless-stopped -p 4400:4400 --env-file .env -v showtimes
 ```
 
 Run one copy only. Two copies on the same data would both try to post.
+
+If you ever change `APP_PASSWORD`, everyone is signed out. API keys keep working until you delete them in Channels.
 
 ### Backups
 

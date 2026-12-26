@@ -50,6 +50,7 @@ export function postStore(ctx) {
     /** When the scheduler should first touch a scheduled target. */
     startAt(t, channel) {
       const now = ctx.now();
+      if (t.progress?.stale) return now;
       const route = ctx.channels.route(channel, channel.publish_via);
       if (!route) return t.due_at;
       if (route.provider.canHandOver(t.options)) return Math.min(t.due_at, Math.max(now, t.due_at - db.setting('handoverHours', 24) * HOUR));
@@ -63,7 +64,8 @@ export function postStore(ctx) {
 
     /**
      * Create or update a post. Targets already on their way out are left exactly as they are.
-     * input: { caption, mediaId, thumb, targets: [{ channelId, caption, options, when: 'draft' | 'now' | 'slot' | ms }] }
+     * input: { caption, mediaId, thumb, targets: [{ channelId, caption, options, when: 'draft' | 'now' | 'slot' | 'same' | ms }] }
+     * 'same' keeps the time and the state, so a failed post stays failed.
      */
     save(id, input) {
       const now = ctx.now();
@@ -81,8 +83,11 @@ export function postStore(ctx) {
         const postId = id ?? newId();
         // Freeze the text on targets that already left, so later edits do not rewrite history.
         for (const t of existing) if (!EDITABLE.includes(t.status) && t.caption === null) db.run('UPDATE targets SET caption = ? WHERE id = ?', old.caption, t.id);
-        if (old) db.run('UPDATE posts SET caption = ?, media_id = ?, thumb = ?, updated_at = ? WHERE id = ?', caption, media?.id ?? null, JSON.stringify(thumb), now, postId);
-        else db.run('INSERT INTO posts (id, caption, media_id, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', postId, caption, media?.id ?? null, JSON.stringify(thumb), now, now);
+        // The fingerprint outlives the file, so a repeat is still recognised after the video is deleted from the library.
+        const hash = media ? media.hash : old && !old.media_id ? old.media_hash : null;
+        if (old) db.run('UPDATE posts SET caption = ?, media_id = ?, media_hash = ?, thumb = ?, updated_at = ? WHERE id = ?', caption, media?.id ?? null, hash, JSON.stringify(thumb), now, postId);
+        else db.run('INSERT INTO posts (id, caption, media_id, media_hash, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', postId, caption, media?.id ?? null, hash, JSON.stringify(thumb), now, now);
+        const sameFile = old && old.media_id === (media?.id ?? null) && JSON.stringify(old.thumb) === JSON.stringify(thumb);
 
         const errors = [];
         for (const w of wanted) {
@@ -92,8 +97,14 @@ export function postStore(ctx) {
           if (have && !EDITABLE.includes(have.status)) continue;
           const options = cleanOptions(channel.service, w.options);
           const own = typeof w.caption === 'string' ? text(w.caption) : null;
-          const draft = w.when === 'draft';
-          let due = null;
+          if (w.when === 'same') {
+            if (!have) throw new UserError('Choose when to post.');
+            const untouched = sameFile && own === have.caption && (own !== null || caption === old.caption) && JSON.stringify(options) === JSON.stringify(cleanOptions(channel.service, have.options));
+            if (untouched) continue;
+            if (have.status === 'failed') { db.run('UPDATE targets SET caption = ?, options = ? WHERE id = ?', own, JSON.stringify(options), have.id); continue; }
+          }
+          const draft = w.when === 'draft' || (w.when === 'same' && have.status === 'draft');
+          let due = w.when === 'same' ? have.due_at : null;
           if (w.when === 'now') due = now;
           else if (w.when === 'slot') {
             due = posts.nextSlot(channel, have?.id);
@@ -102,24 +113,28 @@ export function postStore(ctx) {
           else if (draft && Number.isFinite(w.dueAt)) due = Math.floor(w.dueAt / 60000) * 60000;
           if (!draft) {
             if (due === null) throw new UserError('Choose when to post.');
-            if (w.when !== 'now' && due < now - 60000) throw new UserError('That time has already passed.');
+            const unmoved = have?.status === 'scheduled' && have.due_at === due;
+            if (w.when !== 'now' && !unmoved && due < now - 60000) throw new UserError('That time has already passed.');
             if (channel.publish_via === 'none') errors.push(`${channel.name}: ${SERVICES[channel.service].name} is not connected for posting.`);
-            errors.push(...problems({ service: channel.service, caption: own ?? caption, options, media }));
+            errors.push(...problems({ service: channel.service, via: channel.publish_via, caption: own ?? caption, options, media }));
           }
           const tid = have?.id ?? newId();
           const status = draft ? 'draft' : 'scheduled';
-          const next = draft ? null : posts.startAt({ due_at: due, options }, channel);
           // Failed after it was accepted: that copy is dead, so start clean.
-          const progress = JSON.stringify(have?.remote_id ? {} : unresolved(have?.progress));
+          const left = have?.remote_id ? {} : unresolved(have?.progress);
+          const next = left.stale ? now : draft ? null : posts.startAt({ due_at: due, options }, channel);
+          const progress = JSON.stringify(left);
           if (have) {
-            db.run('UPDATE targets SET caption = ?, options = ?, status = ?, due_at = ?, next_at = ?, attempts = 0, progress = ?, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = NULL WHERE id = ?',
-              own, JSON.stringify(options), status, due, next, progress, tid);
+            db.run('UPDATE targets SET caption = ?, options = ?, status = ?, due_at = ?, next_at = ?, attempts = 0, progress = ?, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = ? WHERE id = ?',
+              own, JSON.stringify(options), status, due, next, progress, left.stale ? have.via : null, tid);
           } else {
             db.run('INSERT INTO targets (id, post_id, channel_id, caption, options, status, due_at, next_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', tid, postId, channel.id, own, JSON.stringify(options), status, due, next);
           }
         }
         for (const t of existing) {
-          if (EDITABLE.includes(t.status) && !wanted.some((w) => w.channelId === t.channel_id)) db.run('DELETE FROM targets WHERE id = ?', t.id);
+          if (!EDITABLE.includes(t.status) || wanted.some((w) => w.channelId === t.channel_id)) continue;
+          if (!t.remote_id && maybeOut(t.progress)) errors.push(`${SERVICES[ctx.channels.get(t.channel_id).service].name}: the last attempt got no answer, so a copy may already be waiting there. Keep it on this post for now, or delete the whole post.`);
+          else db.run('DELETE FROM targets WHERE id = ?', t.id);
         }
         if (errors.length) throw new UserError([...new Set(errors)].join('\n'));
         return postId;
@@ -135,8 +150,8 @@ export function postStore(ctx) {
       const due = Math.floor(dueAt / 60000) * 60000;
       if (!Number.isFinite(due) || due < now) throw new UserError('That time has already passed.');
       if (t.status === 'scheduled') {
-        const keep = JSON.stringify(unresolved(t.progress));
-        db.run("UPDATE targets SET due_at = ?, next_at = ?, attempts = 0, error = NULL, progress = ? WHERE id = ? AND status = 'scheduled'", due, posts.startAt({ ...t, due_at: due }, ctx.channels.get(t.channel_id)), keep, id);
+        const progress = unresolved(t.progress);
+        db.run("UPDATE targets SET due_at = ?, next_at = ?, attempts = 0, error = NULL, progress = ? WHERE id = ? AND status = 'scheduled'", due, posts.startAt({ ...t, due_at: due, progress }, ctx.channels.get(t.channel_id)), JSON.stringify(progress), id);
         return;
       }
       await outside(t, async (route) => {
@@ -150,7 +165,7 @@ export function postStore(ctx) {
       const now = ctx.now();
       if (['scheduled', 'draft'].includes(t.status)) {
         ready(t);
-        db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL WHERE id = ?", now, now, id);
+        db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, progress = ? WHERE id = ?", now, now, JSON.stringify(unresolved(t.progress)), id);
         return;
       }
       await outside(t, async (route) => {
@@ -164,9 +179,9 @@ export function postStore(ctx) {
       if (t.status !== 'failed') throw new UserError('This post has not failed.', 409);
       ready(t);
       // A post that failed after it was accepted (remote_id set) needs a fresh copy. Otherwise carry on where it stopped.
-      const progress = t.remote_id ? {} : t.progress;
+      const progress = t.remote_id ? {} : unresolved(t.progress);
       const now = ctx.now();
-      db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = NULL, progress = ? WHERE id = ? AND status = 'failed'", now, now, JSON.stringify(progress), id);
+      db.run("UPDATE targets SET status = 'scheduled', due_at = ?, next_at = ?, attempts = 0, error = NULL, warning = NULL, remote_id = NULL, remote_url = NULL, via = ?, progress = ? WHERE id = ? AND status = 'failed'", now, now, progress.stale ? t.via : null, JSON.stringify(progress), id);
     },
 
     /** Take a post back from YouTube or Buffer and turn it into a draft that can be edited. */
@@ -182,9 +197,27 @@ export function postStore(ctx) {
       return t.post_id;
     },
 
+    /**
+     * Find what an attempt without an answer left behind and take it back. Returns the copy when it is
+     * already public and has to stay, otherwise nothing is left out there.
+     */
+    async untangle(t) {
+      const route = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
+      if (!route) return null;
+      const copy = await route.provider.find({ account: route.account, bufferId: route.bufferId, progress: t.progress });
+      if (!copy || copy.out) return copy;
+      await route.provider.recall({ account: route.account, target: { ...t, remote_id: copy.id } });
+      return null;
+    },
+
     async remove(postId) {
       for (const t of posts.targetsOf(postId)) {
         if (t.status === 'publishing') throw new UserError('This post is going out right now. Try again in a minute.', 409);
+        if (EDITABLE.includes(t.status) && !t.remote_id && maybeOut(t.progress)) {
+          // Hold the scheduler off while we look.
+          db.run('UPDATE targets SET next_at = NULL WHERE id = ?', t.id);
+          try { await posts.untangle(t); } catch (e) { db.run('UPDATE targets SET next_at = ? WHERE id = ?', t.next_at, t.id); throw e; }
+        }
         if (t.status === 'handed_off' && t.due_at > ctx.now() - HOUR) {
           await outside(t, async (route) => {
             await route.provider.recall({ account: route.account, target: t });
@@ -203,7 +236,7 @@ export function postStore(ctx) {
       return db.tx(() => {
         const id = newId();
         const now = ctx.now();
-        db.run('INSERT INTO posts (id, caption, media_id, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', id, p.caption, p.media_id, JSON.stringify(p.thumb), now, now);
+        db.run('INSERT INTO posts (id, caption, media_id, media_hash, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, p.caption, p.media_id, p.media_hash, JSON.stringify(p.thumb), now, now);
         for (const t of posts.targetsOf(postId)) {
           db.run("INSERT INTO targets (id, post_id, channel_id, caption, options, status) VALUES (?, ?, ?, ?, ?, 'draft')", newId(), id, t.channel_id, t.caption, JSON.stringify(t.options));
         }
@@ -215,6 +248,7 @@ export function postStore(ctx) {
     async importBuffer(account) {
       const mine = ctx.channels.list().filter((c) => c.buffer_channel?.startsWith(`${account}:`));
       const byRemote = new Map(mine.map((c) => [c.buffer_channel.split(':')[1], c]));
+      const held = db.all("SELECT id, channel_id, remote_id FROM targets WHERE status = 'handed_off' AND via = 'buffer' AND due_at > ?", ctx.now() + 5 * 60000);
       const queue = await ctx.providers.buffer.list(account, { channelIds: [...byRemote.keys()], status: ['scheduled'] }, { max: 300 });
       let added = 0;
       for (const r of queue) {
@@ -236,15 +270,24 @@ export function postStore(ctx) {
           let postId = sibling?.post_id;
           if (!postId) {
             postId = newId();
-            db.run('INSERT INTO posts (id, caption, remote_thumb, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', postId, r.text, asset.thumbnail, JSON.stringify(asset.video?.thumbnailOffset != null ? { offsetMs: asset.video.thumbnailOffset } : {}), now, now);
+            db.run('INSERT INTO posts (id, caption, remote_thumb, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', postId, r.text ?? '', asset.thumbnail ?? null, JSON.stringify(asset.video?.thumbnailOffset != null ? { offsetMs: asset.video.thumbnailOffset } : {}), now, now);
           }
           const m = r.metadata ?? {};
-          const options = cleanOptions(channel.service, { title: m.title, madeForKids: m.madeForKids, aiGenerated: m.isAiGenerated, notifySubscribers: m.notifySubscribers, visibility: m.privacy, firstComment: m.firstComment, shareToFeed: m.shouldShareToFeed });
+          const options = cleanOptions(channel.service, {
+            title: m.title, categoryId: m.category?.categoryId, madeForKids: m.madeForKids, aiGenerated: m.isAiGenerated, notifySubscribers: m.notifySubscribers, visibility: m.privacy,
+            firstComment: m.firstComment, shareToFeed: m.shouldShareToFeed, trial: { manual: 'MANUAL', automatic: 'SS_PERFORMANCE' }[m.trialReelGraduationStrategy], brandOrganic: m.isBrandOrganic, brandedContent: m.isBrandedContent,
+          });
+          const extras = [m.collaborators?.length && 'collaborators', m.audio && 'music', m.geolocation && 'location'].filter(Boolean);
+          const warning = extras.length ? `Set in Buffer: ${extras.join(', ')}. Showtimes cannot carry that over, so editing here would drop it.` : null;
           const source = { assetId: asset.id, url: asset.source, thumbnail: asset.thumbnail, durationMs: asset.video?.durationMs, width: asset.video?.width, height: asset.video?.height };
-          db.run("INSERT INTO targets (id, post_id, channel_id, caption, options, status, due_at, next_at, via, remote_id, progress) VALUES (?, ?, ?, ?, ?, 'handed_off', ?, ?, 'buffer', ?, ?)",
-            newId(), postId, channel.id, r.text, JSON.stringify(options), due, Math.max(due + 90000, now), r.id, JSON.stringify({ postId: r.id, assetId: asset.id, source }));
+          db.run("INSERT INTO targets (id, post_id, channel_id, caption, options, status, due_at, next_at, via, remote_id, warning, progress) VALUES (?, ?, ?, ?, ?, 'handed_off', ?, ?, 'buffer', ?, ?, ?)",
+            newId(), postId, channel.id, r.text ?? '', JSON.stringify(options), due, Math.max(due + 90000, now), r.id, warning, JSON.stringify({ postId: r.id, assetId: asset.id, source }));
         });
         added++;
+      }
+      // Gone from Buffer's queue before its time: look at it now, not when it was due.
+      if (queue.length < 300) {
+        for (const t of held) if (mine.some((c) => c.id === t.channel_id) && !queue.some((r) => r.id === t.remote_id)) db.run("UPDATE targets SET next_at = ? WHERE id = ? AND status = 'handed_off'", ctx.now(), t.id);
       }
       return added;
     },
@@ -259,14 +302,18 @@ export function postStore(ctx) {
     if (!route) throw new UserError('Reconnect this channel first.');
     if (busy.has(t.id)) throw new UserError('This post is already being changed.', 409);
     busy.add(t.id);
-    try { return await fn(route); } finally { busy.delete(t.id); }
+    try { return await fn(route); } catch (e) {
+      // It went out before its time, so confirm that now.
+      if (e.alreadyOut) db.run('UPDATE targets SET next_at = ? WHERE id = ?', ctx.now(), t.id);
+      throw e;
+    } finally { busy.delete(t.id); }
   }
 
   async function fetchImported(p, source) {
     const media = await ctx.files.download(source.url, 'from-buffer.mp4');
     const poster = source.thumbnail ? await ctx.files.download(source.thumbnail, 'poster.jpg').catch(() => null) : null;
     ctx.files.describe(media.id, { duration: source.durationMs / 1000, width: source.width, height: source.height, posterId: poster?.id });
-    db.run('UPDATE posts SET media_id = ? WHERE id = ? AND media_id IS NULL', media.id, p.id);
+    db.run('UPDATE posts SET media_id = ?, media_hash = ? WHERE id = ? AND media_id IS NULL', media.id, media.hash, p.id);
   }
 
   function need(id) {
@@ -277,23 +324,21 @@ export function postStore(ctx) {
   function ready(t) {
     const p = posts.row(t.post_id);
     const channel = ctx.channels.get(t.channel_id);
-    const list = problems({ service: channel.service, caption: posts.captionOf(t, p), options: t.options, media: ctx.files.get(p.media_id) });
+    const list = problems({ service: channel.service, via: channel.publish_via, caption: posts.captionOf(t, p), options: t.options, media: ctx.files.get(p.media_id) });
     if (channel.publish_via === 'none') list.push('This channel is not connected for posting.');
     if (list.length) throw new UserError(list.join('\n'));
   }
   return posts;
 }
 
+/** Could an attempt have reached the platform without us hearing back? */
+export const maybeOut = (p = {}) => Boolean(p.videoId || p.sessionUri || p.postId || p.createTried || p.mediaId || p.publishTried);
+
 /**
- * What must survive an edit. If the last attempt may have gone through without an answer, keep what is needed
- * to find out, so an edited post is never sent twice. Anything else can start clean.
+ * What must survive a change. If an attempt may have gone through, keep its traces and mark them stale: the
+ * scheduler then finds that copy and takes it back before anything new is sent. Otherwise start clean.
  */
-function unresolved(progress = {}) {
-  if (progress.videoId || progress.postId || progress.mediaId) return progress;
-  if (progress.createTried) return { createTried: true, assetId: progress.assetId, stale: true };
-  if (progress.publishTried) return { publishTried: true, containerId: progress.containerId, containerAt: progress.containerAt, stale: true };
-  return {};
-}
+const unresolved = (progress) => (maybeOut(progress) ? { ...progress, stale: true } : {});
 
 const text = (v) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').slice(0, 20000) : '');
 
@@ -306,6 +351,6 @@ function cleanThumb(ctx, t) {
 }
 
 export const mediaView = (m) => ({
-  id: m.id, name: m.name, size: m.size, duration: m.duration, width: m.width, height: m.height, createdAt: m.created_at,
+  id: m.id, name: m.name, mime: m.mime, size: m.size, duration: m.duration, width: m.width, height: m.height, createdAt: m.created_at,
   url: `/files/${m.id}`, poster: m.poster_id ? `/files/${m.poster_id}` : null,
 });

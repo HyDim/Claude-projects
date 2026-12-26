@@ -125,7 +125,7 @@ async function handle(ctx, routes, req, res) {
 
   if (url.pathname === '/api/login' && req.method === 'POST') {
     if (!ctx.config.password) return send(res, 200);
-    return send(res, 200, null, { 'Set-Cookie': ctx.auth.login((await readJson(req)).password) });
+    return send(res, 200, null, { 'Set-Cookie': ctx.auth.login((await readJson(req)).password, req) });
   }
   const isApp = url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/') || url.pathname.startsWith('/oauth/') || url.pathname === '/mcp';
   if (!isApp) {
@@ -175,7 +175,7 @@ function buildRoutes(ctx) {
       error: connections.list().find((x) => x.error && (x.kind === 'buffer' ? c.buffer_channel?.startsWith(`${x.account}:`) && 'buffer' === c.publish_via : x.account === c.direct_account))?.error ?? null,
     })),
     connections: connections.list().map((c) => ({ kind: c.kind, account: c.account, name: c.info.name, handle: c.info.handle ?? '', error: c.error, queueLimit: c.info.queueLimit ?? null })),
-    apps: { youtube: Boolean(connections.appKeys('youtube')), tiktok: Boolean(connections.appKeys('tiktok')) },
+    apps: { youtube: connections.hasAppKeys('youtube'), tiktok: connections.hasAppKeys('tiktok') },
     snippets: db.all('SELECT * FROM snippets ORDER BY name'),
     attention: posts.attention().length,
     ai: { url: `${ctx.config.baseUrl}/mcp`, keys: ctx.auth.keys(), needsKey: Boolean(ctx.config.password) },
@@ -215,7 +215,7 @@ function buildRoutes(ctx) {
     connections.setAppKeys(service, { clientId: need(clean(b.clientId), 'Paste both values.'), clientSecret: need(clean(b.clientSecret), 'Paste both values.') });
   });
   on('GET', '/oauth/(youtube|tiktok)/start', ({ res, args: [service] }) => {
-    if (!connections.appKeys(service)) return redirect(res, '/#/channels');
+    try { if (!connections.appKeys(service)) return redirect(res, '/#/channels'); } catch (e) { return redirect(res, `/#/channels?problem=${encodeURIComponent('Paste the client ID and secret again. The saved ones cannot be read any more.')}`); }
     const { state, verifier } = ctx.auth.startOauth(service);
     // TikTok asks for PKCE only when the redirect goes to this computer.
     const pkce = service === 'tiktok' && !ctx.config.baseUrl.startsWith('https://') ? verifier : null;
@@ -237,6 +237,7 @@ function buildRoutes(ctx) {
   });
   on('DELETE', '/api/connections/(youtube|instagram|tiktok|buffer)/:id', ({ args: [kind, account] }) => channels.disconnect(kind, account));
   on('PATCH', '/api/channels/:id', async ({ args: [id], body }) => channels.update(id, await body()));
+  on('POST', '/api/channels/:id/merge', async ({ args: [id], body }) => channels.merge(id, (await body()).into));
   on('DELETE', '/api/channels/:id', ({ args: [id] }) => channels.removeChannel(id));
 
   // Library

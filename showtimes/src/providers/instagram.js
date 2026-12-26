@@ -71,7 +71,7 @@ export function instagram(ctx) {
           return { state: 'waiting', retryAt: ctx.now() + ctx.wait(20000) };
         }
         const c = await ig(account, progress.containerId, { fields: { fields: 'status_code,status' } });
-        if (c.status_code === 'EXPIRED') { save({ containerId: null }); return { state: 'waiting', retryAt: ctx.now() }; }
+        if (c.status_code === 'EXPIRED') { save({ containerId: null, publishTried: false }); return { state: 'waiting', retryAt: ctx.now() }; }
         if (c.status_code === 'ERROR') { save({ containerId: null }); throw new PlatformError(`Instagram could not use the video. ${c.status ?? ''}`.trim(), 'permanent'); }
         if (c.status_code === 'IN_PROGRESS') {
           if (ctx.now() - progress.containerAt > 60 * 60000) { save({ containerId: null }); throw new PlatformError('Instagram has been processing the video for over an hour. Starting over.', 'transient'); }
@@ -81,10 +81,6 @@ export function instagram(ctx) {
           // A previous attempt went through but we never heard back. Look it up; never publish again.
           const found = await findPublished(account, caption, progress.containerAt);
           save({ mediaId: found?.id ?? 'unknown', permalink: found?.permalink ?? null });
-        } else if (progress.stale) {
-          // The post was edited after a publish attempt that turned out not to have gone through.
-          save({ containerId: null, publishTried: false, stale: false });
-          return { state: 'waiting', retryAt: ctx.now() };
         } else {
           if (target.due_at > ctx.now()) return { state: 'waiting', retryAt: target.due_at };
           save({ publishTried: true });
@@ -105,6 +101,16 @@ export function instagram(ctx) {
         } catch (e) { warnings.push(`The reel is live, but the first comment was not added: ${e.message}`); }
       }
       return { state: 'published', remoteId: progress.mediaId, remoteUrl: progress.permalink ?? null, warning: warnings.join(' ') || null };
+    },
+
+    /** The reel an earlier attempt published, if it went through. */
+    async find({ account, progress }) {
+      if (progress.mediaId) return { id: progress.mediaId, out: true, url: progress.permalink ?? null };
+      if (!progress.publishTried || !progress.containerId) return null;
+      const c = await ig(account, progress.containerId, { fields: { fields: 'status_code' } }).catch((e) => { if (e.kind === 'permanent') return null; throw e; });
+      if (c?.status_code !== 'PUBLISHED') return null;
+      const found = await findPublished(account, progress.text ?? '', progress.containerAt);
+      return { id: found?.id ?? 'unknown', out: true, url: found?.permalink ?? null };
     },
 
     async stats({ account, since }) {

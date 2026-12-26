@@ -9,6 +9,8 @@ const COOKIE = 'showtimes';
 export function auth(ctx) {
   const { db, config } = ctx;
   let failures = [];
+  // Tied to the password, so changing it signs everyone out.
+  const session = (token) => hash(`${token}\n${config.password}`);
 
   const self = {
     /**
@@ -32,7 +34,7 @@ export function auth(ctx) {
       if (!config.password) return true;
       const token = (req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
       if (!token) return false;
-      const row = db.get('SELECT expires_at FROM sessions WHERE token_hash = ?', hash(token));
+      const row = db.get('SELECT expires_at FROM sessions WHERE token_hash = ?', session(token));
       return Boolean(row && row.expires_at > ctx.now());
     },
     /** Keys for AI tools and scripts. Only a fingerprint is stored, so a key is shown once. */
@@ -50,15 +52,17 @@ export function auth(ctx) {
       if (ctx.now() - (row.used_at ?? 0) > 60000) db.run('UPDATE api_keys SET used_at = ? WHERE id = ?', ctx.now(), row.id);
       return true;
     },
-    login(password) {
+    /** Ten tries per visitor, so a stranger guessing cannot lock the owner out. The total covers faked addresses. */
+    login(password, req) {
       const now = ctx.now();
-      failures = failures.filter((t) => now - t < 15 * 60000);
-      if (failures.length >= 10) throw new UserError('Too many wrong passwords. Wait 15 minutes and try again.', 429);
+      const from = (req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() || req.socket.remoteAddress;
+      failures = failures.filter((f) => now - f.at < 15 * 60000);
+      if (failures.length >= 300 || failures.filter((f) => f.from === from).length >= 10) throw new UserError('Too many wrong passwords. Wait 15 minutes and try again.', 429);
       const same = crypto.timingSafeEqual(Buffer.from(hash(String(password ?? ''))), Buffer.from(hash(config.password)));
-      if (!same) { failures.push(now); throw new UserError('That password is not right.', 401); }
+      if (!same) { failures.push({ at: now, from }); throw new UserError('That password is not right.', 401); }
       const token = crypto.randomBytes(32).toString('base64url');
       db.run('DELETE FROM sessions WHERE expires_at < ?', now);
-      db.run('INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)', hash(token), now + LIFE);
+      db.run('INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)', session(token), now + LIFE);
       return self.cookie(token, LIFE / 1000);
     },
     logout: () => { db.run('DELETE FROM sessions'); return self.cookie('', 0); },

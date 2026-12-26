@@ -5,6 +5,10 @@ export function connectionStore(ctx) {
   const { db } = ctx;
   const refreshing = new Map();
 
+  function open(sealed) {
+    try { return db.unseal(sealed); } catch { throw new PlatformError('The saved sign-in cannot be read, because the key that locked it has changed (APP_SECRET or secret.key). Connect again in Channels.', 'auth'); }
+  }
+
   const store = {
     save(kind, account, secret, info) {
       db.run(`INSERT INTO connections (kind, account, secret, info, error) VALUES (?, ?, ?, ?, NULL)
@@ -14,7 +18,7 @@ export function connectionStore(ctx) {
     secret(kind, account) {
       const row = db.get('SELECT secret FROM connections WHERE kind = ? AND account = ?', kind, account);
       if (!row) throw new PlatformError('This account is not connected any more. Connect it again in Channels.', 'auth');
-      return db.unseal(row.secret);
+      return open(row.secret);
     },
     info(kind, account) {
       const row = db.get('SELECT info FROM connections WHERE kind = ? AND account = ?', kind, account);
@@ -47,8 +51,9 @@ export function connectionStore(ctx) {
 
     appKeys(service) {
       const sealed = db.setting(`app.${service}`);
-      return sealed ? db.unseal(sealed) : null;
+      return sealed ? open(sealed) : null;
     },
+    hasAppKeys: (service) => Boolean(db.setting(`app.${service}`)),
     setAppKeys: (service, keys) => db.setSetting(`app.${service}`, keys ? db.seal(keys) : null),
   };
   return store;

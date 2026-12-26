@@ -4,9 +4,9 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { Readable } from 'node:stream';
 import { newId } from './db.js';
 import { UserError } from './errors.js';
+import { openUrl } from './download.js';
 
 const exec = promisify(execFile);
 const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'image/jpeg': 'jpg', 'image/png': 'png' };
@@ -49,12 +49,11 @@ export function videoTools(ctx) {
     /** Read a file from a path on this computer or a web address. */
     async fetch(source) {
       if (/^https?:\/\//i.test(source)) {
+        // On a server, callers must not be able to look around the network it sits in.
+        const { stream, type } = await openUrl(source, { publicOnly: !self.localFiles });
         const url = new URL(source);
-        const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60000) }).catch(() => null);
-        if (!res?.ok) throw new UserError(`Nothing could be downloaded from that address${res ? ` (it answered ${res.status})` : ''}.`);
-        const type = (res.headers.get('content-type') ?? '').split(';')[0];
         const named = [url.pathname, ...url.searchParams.values()].map((p) => path.posix.basename(p)).find((n) => /\.(mp4|m4v|mov|webm|jpe?g|png)$/i.test(n));
-        return files.receive(Readable.fromWeb(res.body), named ?? `download.${EXT[type] ?? 'mp4'}`);
+        return files.receive(stream, named ?? `download.${EXT[type] ?? 'mp4'}`);
       }
       if (!self.localFiles) throw new UserError('Files on your computer have to be uploaded first: POST the file to /api/media?name=clip.mp4 with the same key, then use the id it returns. A public web address also works.');
       let file = source.startsWith('file://') ? fileURLToPath(source) : source;

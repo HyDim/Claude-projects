@@ -175,3 +175,58 @@ test('keys: needed once there is a password, and they cannot reach sign-ins or o
   w.app.auth.deleteKey(w.app.auth.keys()[0].id);
   assert.equal((await rpc(w, 'tools/list', {}, { headers: as })).status, 401);
 });
+
+test('AI tools: a repeat is recognised after the video was deleted from the library', async (t) => {
+  const w = await setup(t);
+  const video = w.file();
+  const post = await w.tool('create_post', { video, when: 'now', platforms: ['tiktok'] });
+  for (let i = 0; i < 5; i++) await w.at(w.clock.now + 60000);
+  assert.equal((await w.tool('get_post', { post_id: post.post_id })).platforms[0].status, 'published');
+  await w.tool('delete_video', { video_id: post.video.video_id });
+  await assert.rejects(w.tool('create_post', { video, when: 'now', platforms: ['tiktok'] }), /already has a published post/);
+  assert.ok((await w.tool('create_post', { video, when: 'draft', platforms: ['tiktok'], allow_repeat: true })).post_id);
+});
+
+test('AI tools: changing one platform leaves the others alone, failed and late ones included', async (t) => {
+  const w = await setup(t);
+  const post = await w.tool('create_post', { video: w.file(), caption: 'Hi', when: '2027-01-13 18:30', youtube: { title: 'T' } });
+  const id = (s) => w.app.db.get('SELECT t.id FROM targets t JOIN channels c ON c.id = t.channel_id WHERE c.service = ?', s).id;
+  w.app.db.run("UPDATE targets SET status = 'failed', error = 'TikTok said no', next_at = NULL WHERE id = ?", id('tiktok'));
+  w.app.db.run('UPDATE targets SET due_at = ?, next_at = ? WHERE id = ?', START - 600000, START + DAY, id('instagram'));
+  const after = await w.tool('update_post', { post_id: post.post_id, youtube: { title: 'Better' } });
+  assert.equal(w.of(after, 'youtube').title, 'Better');
+  assert.deepEqual([w.of(after, 'tiktok').status, w.of(after, 'tiktok').error], ['failed', 'TikTok said no']);
+  assert.equal(w.of(after, 'instagram').status, 'scheduled');
+  const text = await w.tool('update_post', { post_id: post.post_id, caption: 'New for all' });
+  assert.equal(text.caption, 'New for all');
+  assert.equal(w.of(text, 'tiktok').status, 'failed');
+  await w.tool('retry_post', { post_id: post.post_id });
+  await w.settle();
+  assert.equal(w.state.buffer.posts.find((p) => p.channelId === 'b1').text, 'New for all');
+});
+
+test('on a server, private addresses cannot be reached through a tool', async (t) => {
+  const { isPrivate, openUrl } = await import('../src/download.js');
+  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '::1', '::ffff:7f00:1', 'fd00::1', 'fe80::1']) assert.ok(isPrivate(ip), ip);
+  for (const ip of ['1.1.1.1', '142.250.1.1', '2606:4700::1111']) assert.ok(!isPrivate(ip), ip);
+  const w = await setup(t, { password: 'long enough password' });
+  for (const host of ['127.0.0.1', 'localhost', '[::ffff:127.0.0.1]', '2130706433']) {
+    await assert.rejects(w.tool('add_video', { video: `http://${host}:${new URL(w.url).port}/health/clip.mp4` }), /private network/, host);
+  }
+  const { stream } = await openUrl(`${w.url}/health`);
+  stream.resume();
+});
+
+test('password: a new one signs everyone out, and a guesser does not lock the owner out', async (t) => {
+  const w = await world(t, { password: 'first password' });
+  const login = (password, from) => fetch(`${w.url}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(from ? { 'X-Forwarded-For': from } : {}) }, body: JSON.stringify({ password }) });
+  for (let i = 0; i < 12; i++) await login('guess', '203.0.113.9');
+  assert.equal((await login('first password', '203.0.113.9')).status, 429);
+  const ok = await login('first password', '198.51.100.7');
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(`${w.url}/api/state`, { headers: { cookie } })).status, 200);
+  w.config.password = 'second password';
+  await w.restart();
+  assert.equal((await fetch(`${w.url}/api/state`, { headers: { cookie } })).status, 401);
+});

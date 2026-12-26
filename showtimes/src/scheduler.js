@@ -1,9 +1,15 @@
+import { maybeOut } from './posts.js';
+
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;
 const BACKOFF = [1, 2, 5, 10, 20, 30].map((m) => m * MINUTE);
 const MISSED_AFTER = 6 * HOUR;
+const MISSED = 'Showtimes was not running when this was due, so it was not posted. Post it now or pick a new time.';
 const GIVE_UP_AFTER = 45 * MINUTE;
-const AT_ONCE = 3;
+const AT_ONCE = 4;
+/** Uploads for later posts never take every place, so a post that is due now can always start. */
+const EARLY_AT_ONCE = 2;
+const SOON = 10 * MINUTE;
 
 /**
  * Moves targets through: scheduled -> publishing -> (handed_off ->) published, or failed.
@@ -26,8 +32,9 @@ export function scheduler(ctx) {
     const channel = ctx.channels.get(t.channel_id);
     const p = posts.row(t.post_id);
     const now = ctx.now();
-    const started = t.progress.videoId || t.progress.postId || t.progress.mediaId || t.progress.publishTried || t.progress.createTried;
-    if (now - t.due_at > MISSED_AFTER && !started) return fail(t, 'Showtimes was not running when this was due, so it was not posted. Post it now or pick a new time.');
+    const started = maybeOut(t.progress);
+    const missed = now - t.due_at > MISSED_AFTER;
+    if (missed && !started) return fail(t, MISSED);
 
     // Something may already be out there under the first route, so never switch route halfway.
     const via = started && t.via ? t.via : channel.publish_via;
@@ -38,6 +45,12 @@ export function scheduler(ctx) {
       const limit = ctx.connections.info('buffer', route.account)?.queueLimit ?? 10;
       const held = db.get("SELECT COUNT(*) AS n FROM targets WHERE channel_id = ? AND status = 'handed_off' AND via = 'buffer'", channel.id).n;
       if (held >= limit) return set(t.id, { status: 'scheduled', next_at: Math.min(t.due_at, now + 30 * MINUTE) });
+    }
+
+    // An attempt from back then may have gone through. If not, finishing it now would be a surprise.
+    if (missed && !await route.provider.find({ account: route.account, bufferId: route.bufferId, progress: t.progress })) {
+      set(t.id, { progress: '{}', via: null });
+      return fail(t, MISSED);
     }
 
     const media = ctx.files.get(p.media_id);
@@ -51,6 +64,7 @@ export function scheduler(ctx) {
     if (route.via === 'direct' && channel.service === 'youtube' && !progress.sessionUri && !progress.videoId) save({ thumbImageId: p.thumb.imageId ?? null });
 
     const caption = posts.captionOf(t, p);
+    save({ text: caption });
     const result = await route.provider.publish({
       account: route.account, bufferId: route.bufferId, service: channel.service, target: t, caption, options: t.options, media,
       image: p.thumb.own ? ctx.files.get(p.thumb.imageId) : null, thumbOffset: p.thumb.offsetMs ?? null, progress, save,
@@ -79,6 +93,31 @@ export function scheduler(ctx) {
     }
   }
 
+  /** The post was changed after an attempt that got no answer. Take that copy back, then the new version can go. */
+  async function untangleStep(t) {
+    const now = ctx.now();
+    try {
+      const copy = await posts.untangle(t);
+      if (copy?.out) {
+        const { provider } = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
+        return set(t.id, {
+          remote_id: copy.id, remote_url: copy.url, caption: t.progress.text ?? t.caption, error: null, progress: JSON.stringify({ ...t.progress, stale: undefined }),
+          warning: 'This was already out when you changed it, so the change is not online.',
+          ...(provider.check ? { status: 'handed_off', next_at: now } : { status: 'published', published_at: Math.min(now, t.progress.containerAt ?? now), next_at: null }),
+        });
+      }
+      const fresh = posts.target(t.id);
+      if (!fresh) return;
+      const next = fresh.status === 'scheduled' ? posts.startAt({ ...fresh, progress: {} }, ctx.channels.get(fresh.channel_id)) : null;
+      set(t.id, { progress: '{}', via: null, attempts: 0, error: null, next_at: next });
+    } catch (e) {
+      if (!e.kind) ctx.log(e);
+      const message = `An earlier attempt may have gone through, and Showtimes could not check yet. ${e.kind ? e.message : ''}`.trim();
+      if (t.status === 'scheduled' && now > t.due_at + GIVE_UP_AFTER) return fail(t, message);
+      set(t.id, { attempts: t.attempts + 1, next_at: now + BACKOFF[Math.min(t.attempts, BACKOFF.length - 1)], error: message });
+    }
+  }
+
   /** Did YouTube or Buffer really post it? */
   async function checkStep(t) {
     const now = ctx.now();
@@ -88,7 +127,7 @@ export function scheduler(ctx) {
       const route = ctx.channels.route(ctx.channels.get(t.channel_id), t.via);
       if (!route) return set(t.id, { next_at: now + 6 * HOUR, error: 'Reconnect this channel to see whether this post went out.' });
       const r = await route.provider.check({ account: route.account, target: t });
-      if (r.state === 'published') return set(t.id, { status: 'published', published_at: r.publishedAt ?? t.due_at, remote_url: r.remoteUrl ?? t.remote_url, next_at: null, error: null });
+      if (r.state === 'published') return set(t.id, { status: 'published', published_at: r.publishedAt ?? Math.min(t.due_at, now), remote_url: r.remoteUrl ?? t.remote_url, next_at: null, error: null });
       if (r.state === 'failed') return fail(t, r.error);
       set(t.id, { next_at: now + ctx.wait(again), error: late > HOUR ? 'This should be out by now, but it has not been confirmed. Check the channel.' : null });
     } catch (e) {
@@ -119,9 +158,9 @@ export function scheduler(ctx) {
     }
   }
 
-  function start(id, step) {
+  function start(id, step, early = false) {
     const work = step().catch((e) => ctx.log(e)).finally(() => running.delete(id));
-    running.set(id, work);
+    running.set(id, { work, early });
   }
 
   const self = {
@@ -132,13 +171,19 @@ export function scheduler(ctx) {
     tick() {
       const now = ctx.now();
       const free = () => AT_ONCE - running.size;
+      // Even on a paused channel: a forgotten copy would go out by itself.
+      for (const { id } of db.all("SELECT id FROM targets WHERE status IN ('scheduled', 'draft') AND next_at <= ? AND json_extract(progress, '$.stale') = 1 ORDER BY due_at LIMIT ?", now, AT_ONCE)) {
+        if (free() > 0 && !running.has(id)) start(id, () => untangleStep(posts.target(id)));
+      }
       if (free() > 0) {
-        const due = db.all(`SELECT t.id FROM targets t JOIN channels c ON c.id = t.channel_id
-          WHERE t.status = 'scheduled' AND t.next_at <= ? AND c.paused = 0 ORDER BY t.due_at LIMIT ?`, now, free());
-        for (const { id } of due) {
+        const due = db.all(`SELECT t.id, t.due_at FROM targets t JOIN channels c ON c.id = t.channel_id
+          WHERE t.status = 'scheduled' AND t.next_at <= ? AND c.paused = 0 AND json_extract(t.progress, '$.stale') IS NULL ORDER BY t.due_at LIMIT ?`, now, AT_ONCE * 2);
+        for (const { id, due_at: dueAt } of due) {
+          const early = dueAt > now + SOON;
+          if (free() <= 0 || (early && [...running.values()].filter((r) => r.early).length >= EARLY_AT_ONCE)) break;
           if (running.has(id)) continue;
           if (!db.run("UPDATE targets SET status = 'publishing' WHERE id = ? AND status = 'scheduled'", id).changes) continue;
-          start(id, () => publishStep(posts.target(id)));
+          start(id, () => publishStep(posts.target(id)), early);
         }
       }
       for (const { id } of db.all("SELECT id FROM targets WHERE status = 'handed_off' AND next_at <= ? ORDER BY next_at LIMIT ?", now, Math.max(0, free()))) {
@@ -149,7 +194,7 @@ export function scheduler(ctx) {
       }
       ctx.stats?.autoRefresh();
     },
-    idle: () => Promise.all(running.values()),
+    idle: () => Promise.all([...running.values()].map((r) => r.work)),
     start(every = 5000) {
       self.recover();
       const loop = () => { try { self.tick(); } catch (e) { ctx.log(e); } timer = setTimeout(loop, every); };
