@@ -34,7 +34,7 @@ Buffer updates its numbers about once a day. Two optional keys skip Buffer and a
 **YouTube** (free, no sign-in):
 1. In [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com), make a project and turn on the YouTube Data API v3.
 2. Under Credentials, create an API key and limit it to that API.
-3. Paste it after `YOUTUBE_API_KEY=`.
+3. Paste it after `YOUTUBE_API_KEY=`. Without a Buffer key, fill in `YOUTUBE_CHANNEL_ID` too.
 
 **Instagram** (needs a professional account):
 1. At [developers.facebook.com](https://developers.facebook.com/apps), create a Business app and add Instagram.
@@ -50,7 +50,8 @@ If a live key stops working, the script uses Buffer's numbers and tells you why.
 ## Good to know
 
 - Buffer only knows videos posted through it, and stops updating a video 30 days after posting (90 for YouTube).
-- `-` means the service didn't report a number. It doesn't mean 0.
+- `-` means the number isn't known. It doesn't mean 0. Buffer also writes 0 for likes, comments, shares or saves a service left out, so an odd 0 there may be unknown too.
+- New views compare with your last check from the same source. After a live key stops or starts working, the first run has nothing to compare with.
 - `.env` holds your keys and `state.json` holds the last reading and the renewed Instagram token. Git ignores both. Keep them private.
 
 Tests: `node --test channel-stats/stats.test.mjs`

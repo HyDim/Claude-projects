@@ -109,6 +109,8 @@ test('new views since the last check, per channel', async () => {
 test('a video first seen now counts fully only when it is new', () => {
   const last = { at: 100, views: { a: 5 } };
   assert.equal(gained([{ key: 'a', views: 9, publishedAt: 1 }, { key: 'b', views: 7, publishedAt: 200 }, { key: 'c', views: 1000, publishedAt: 50 }, { key: 'd', views: null, publishedAt: 200 }], last), 11);
+  assert.equal(gained([{ key: 'c', views: 9, publishedAt: 50 }, { key: 'a', views: null, publishedAt: 1 }], last), null, 'nothing to compare is not 0');
+  assert.equal(gained([{ key: 'late-link', bufferKey: 'a', views: 9, publishedAt: 1 }], last), 4);
 });
 
 test('the Instagram token is renewed weekly, and a new one in .env replaces it', async () => {
@@ -133,4 +135,69 @@ test('links give one key per video, and the spreadsheet is safe to open', async 
   assert.equal(keyFromUrl(null), null);
   pretend({ videos: () => ({ items: [{ id: 'aaaaaaaaaaa', snippet: { title: '=1+1, "x"', description: '', publishedAt: ago(2) }, statistics: { viewCount: '1' } }] }) });
   assert.match(csv(await collect({ YOUTUBE_API_KEY: 'y', YOUTUBE_CHANNEL_ID: YT }, { now: NOW, only: ['youtube'] })), /youtube,"'=1\+1, ""x""",https/);
+});
+
+const views = (list) => ({ videos: () => ({ items: list.map(([id, d, viewCount]) => ({ id, snippet: { title: id, description: '', publishedAt: ago(d) }, statistics: { viewCount } })) }) });
+const YOUTUBE = { YOUTUBE_API_KEY: 'y', YOUTUBE_CHANNEL_ID: YT };
+
+test('new views never compare a live number with one from Buffer', async () => {
+  const state = {};
+  const env = { ...YOUTUBE, BUFFER_API_KEY: 'b' };
+  const run = async (at, change) => { pretend(change); return (await collect(env, { now: NOW + at, state, only: ['youtube'] })).channels[0]; };
+  await run(0, views([['aaaaaaaaaaa', 2, '1000']]));
+  const middle = await run(1000, { channels: refuse(403, { error: { message: 'quota' } }) });
+  assert.deepEqual([middle.source, middle.gained], ['buffer', null]);
+  const back = await run(2000, views([['aaaaaaaaaaa', 2, '1010']]));
+  assert.deepEqual([back.gained, back.gainedSince], [10, NOW]);
+});
+
+test('a short --days in between does not inflate the next comparison', async () => {
+  const state = {};
+  const run = async (at, days, v) => { pretend(views([['aaaaaaaaaaa', 20, v]])); return (await collect(YOUTUBE, { now: NOW + at, days, state, only: ['youtube'] })).channels[0]; };
+  await run(0, 30, '100');
+  assert.equal((await run(1000, 7, '600')).posts, 0);
+  assert.equal((await run(2000, 30, '610')).gained, 10);
+});
+
+test('a video without numbers at the last check counts from 0', async () => {
+  const state = {};
+  const env = { BUFFER_API_KEY: 'b' };
+  const post = (m, link) => ({ buffer: ({ query }) => (query.includes('account') ? { data: { account: { organizations: [{ id: 'o' }] } } } : query.includes('channels(') ? { data: { channels: [{ id: 'old', name: 'old', service: 'tiktok', isDisconnected: true }, { id: 't', name: 'new', service: 'tiktok' }] } }
+    : { data: { posts: { edges: [{ node: { id: '3', text: 'x', sentAt: ago(0.02), externalLink: link, metadata: {}, metrics: m && metrics({ views: m }), metricsUpdatedAt: m ? ago(-1) : null } }], pageInfo: { hasNextPage: false } } } }) });
+  pretend(post(null, null));
+  const first = await collect(env, { now: NOW, state, only: ['tiktok'] });
+  assert.equal(first.channels[0].name, 'new', 'a disconnected channel is not preferred');
+  assert.match(first.notes[0], /2 TikTok channels.*"new"/);
+  pretend(post(5000, 'https://www.tiktok.com/@me/video/333'));
+  assert.equal((await collect(env, { now: NOW + 86400000, state, only: ['tiktok'] })).channels[0].gained, 5000);
+});
+
+test('Instagram without insights uses Buffer views, or shows what it has', async () => {
+  const no = { insights: refuse(400, { error: { message: 'Missing permission' } }) };
+  pretend(no);
+  const both = await collect({ INSTAGRAM_TOKEN: 'i', BUFFER_API_KEY: 'b' }, { now: NOW, only: ['instagram'] });
+  assert.deepEqual([both.channels[0].source, both.channels[0].totals.views, both.channels[0].followers], ['buffer', 50, 8]);
+  assert.match(both.notes[0], /1 of 1 posts. Instagram: Missing permission/);
+  pretend(no);
+  const alone = await collect({ INSTAGRAM_TOKEN: 'i' }, { now: NOW, only: ['instagram'] });
+  assert.deepEqual([alone.channels[0].source, alone.channels[0].totals.views, alone.channels[0].totals.likes], ['live', null, 4]);
+});
+
+test('a YouTube key without a channel ID says what is missing', async () => {
+  await assert.rejects(collect({ YOUTUBE_API_KEY: 'y' }, { now: NOW, only: ['youtube'] }), /add YOUTUBE_CHANNEL_ID/);
+});
+
+test('matching picks the closest video, and accepts a longer description', () => {
+  const v = (key, d, text, title = text) => ({ key, title, text, publishedAt: Date.parse(ago(d)), views: 1 });
+  const rows = group([{ service: 'youtube', videos: [v('new', 1, 'New episode is out'), v('old', 5, 'New episode is out')] }, { service: 'instagram', videos: [v('i', 4.9, 'New episode is out')] }]);
+  assert.equal(rows.find((r) => r.on.instagram).on.youtube.key, 'old');
+  assert.equal(group([{ service: 'youtube', videos: [v('a', 1, 'Gold is safe? Full story and sources', 'Gold is safe?')] }, { service: 'tiktok', videos: [v('b', 1, 'Gold is safe? #fyp')] }]).length, 1);
+});
+
+test('different checks are dated per channel', async () => {
+  const state = {};
+  const env = { BUFFER_API_KEY: 'b' };
+  pretend(); await collect(env, { now: NOW - 4 * 86400000, state });
+  pretend(); await collect(env, { now: NOW - 3600000, state, only: ['youtube'] });
+  pretend(); assert.match(show(await collect(env, { now: NOW, state })), /YouTube 60 min ago, Instagram 4 days ago, TikTok 4 days ago/);
 });

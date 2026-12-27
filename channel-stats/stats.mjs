@@ -81,12 +81,12 @@ async function readInstagram({ token, since }) {
   }
   const recent = found.filter((m) => Date.parse(m.timestamp) >= since);
   const videos = [];
-  let unread = 0;
+  let unread = 0, why = '';
   for (let i = 0; i < recent.length; i += 5) {
     videos.push(...await Promise.all(recent.slice(i, i + 5).map(async (m) => {
       const reel = m.media_product_type === 'REELS';
       const metric = `views,reach,saved,shares${reel ? ',ig_reels_avg_watch_time,ig_reels_video_view_total_time' : ''}`;
-      const deep = await ig(`${m.id}/insights`, { metric }).then((r) => Object.fromEntries(r.data.map((d) => [d.name, d.values?.[0]?.value ?? d.total_value?.value])), () => { unread++; return {}; });
+      const deep = await ig(`${m.id}/insights`, { metric }).then((r) => Object.fromEntries(r.data.map((d) => [d.name, d.values?.[0]?.value ?? d.total_value?.value])), (e) => { unread++; why = e.message; return {}; });
       const watch = (name, unit) => (deep[name] === undefined ? null : deep[name] / unit);
       return {
         key: keyFromUrl(m.permalink) ?? m.id, title: firstLine(m.caption), text: m.caption, url: m.permalink, publishedAt: Date.parse(m.timestamp),
@@ -95,7 +95,8 @@ async function readInstagram({ token, since }) {
       };
     })));
   }
-  return { name: me.username, followers: num(me.followers_count), videos, note: unread ? `Instagram did not give views for ${unread} of ${recent.length} posts.` : null };
+  return { name: me.username, followers: num(me.followers_count), videos,
+    note: unread ? `Instagram did not give views for ${unread} of ${recent.length} posts. ${why}` : null, noViews: unread > 0 && unread === recent.length };
 }
 
 const BUFFER_METRICS = {
@@ -110,7 +111,7 @@ function openBuffer(key) {
   return {
     async channels() {
       const { account } = await ask('query { account { organizations { id } } }');
-      const lists = await Promise.all(account.organizations.map(async ({ id }) => (await ask('query Channels($input: ChannelsInput!) { channels(input: $input) { id name service externalLink } }', { input: { organizationId: id } }))
+      const lists = await Promise.all(account.organizations.map(async ({ id }) => (await ask('query Channels($input: ChannelsInput!) { channels(input: $input) { id name service externalLink isDisconnected } }', { input: { organizationId: id } }))
         .channels.map((c) => ({ ...c, organizationId: id }))));
       return lists.flat().filter((c) => SERVICES.includes(c.service));
     },
@@ -133,10 +134,10 @@ export function fromBuffer(p) {
   const m = Object.fromEntries((p.metrics ?? []).filter((x) => BUFFER_METRICS[x.type]).map((x) => [BUFFER_METRICS[x.type], x.value]));
   const publishedAt = Date.parse(p.sentAt);
   const readAt = Date.parse(p.metricsUpdatedAt) || null;
-  // Buffer writes 0 for "not reported". No views in the first hour, or no reach next to real views, means unknown.
+  // Buffer writes 0 for "not reported". No views in the first hour, or no reach or watch time next to real views, means unknown.
   if (!m.views && (!readAt || readAt - publishedAt < 3600000)) for (const k of Object.keys(m)) m[k] = null;
-  if (!m.reach && m.views) m.reach = null;
-  return { key: keyFromUrl(p.externalLink) ?? `buffer:${p.id}`, title: p.metadata?.title || firstLine(p.text), text: p.text, url: p.externalLink ?? null, publishedAt, readAt, views: null, ...m };
+  if (m.views) for (const k of ['reach', 'watchMinutes', 'avgWatchSeconds']) m[k] ||= null;
+  return { key: keyFromUrl(p.externalLink) ?? `buffer:${p.id}`, bufferKey: `buffer:${p.id}`, title: p.metadata?.title || firstLine(p.text), text: p.text, url: p.externalLink ?? null, publishedAt, readAt, views: null, ...m };
 }
 
 // ---------- Putting it together ----------
@@ -144,32 +145,47 @@ export function fromBuffer(p) {
 // Hashtags differ per service, so they do not count.
 const words = (text) => (text ?? '').toLowerCase().replace(/#[\p{L}\p{N}_]+/gu, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 60);
 
-/** The same video on several channels becomes one row: same opening words, published within a week. */
+const openings = (v) => [words(v.title), words(v.text)].filter(Boolean);
+/** Equal, or one goes on where the other stops. Very short openings must be equal. */
+const alike = (a, b) => a === b || (Math.min(a.length, b.length) >= 10 && (a.startsWith(b) || b.startsWith(a)));
+
+/** The same video on several channels becomes one row: same opening words, published within a week, closest in time first. */
 export function group(channels) {
   const rows = [];
   for (const c of channels) {
-    for (const v of c.videos) {
-      const opening = words(v.text || v.title);
-      let row = opening && rows.find((r) => r.opening === opening && !r.on[c.service] && Math.abs(r.publishedAt - v.publishedAt) < 7 * DAY);
-      if (!row) rows.push(row = { opening, title: v.title || '(no text)', publishedAt: v.publishedAt, on: {} });
+    const pairs = c.videos.flatMap((v) => rows.map((row) => ({ v, row, apart: Math.abs(row.publishedAt - v.publishedAt) })))
+      .filter(({ v, row, apart }) => apart < 7 * DAY && openings(v).some((x) => row.openings.some((y) => alike(x, y))))
+      .sort((a, b) => a.apart - b.apart);
+    const placed = new Set();
+    for (const { v, row } of pairs) {
+      if (placed.has(v) || row.on[c.service]) continue;
+      placed.add(v);
       row.on[c.service] = v;
-      row.publishedAt = Math.min(row.publishedAt, v.publishedAt);
+      row.openings.push(...openings(v));
     }
+    for (const v of c.videos) if (!placed.has(v)) rows.push({ openings: openings(v), title: v.title || '(no text)', publishedAt: v.publishedAt, on: { [c.service]: v } });
   }
-  return rows.sort((a, b) => b.publishedAt - a.publishedAt).map(({ opening: _, ...r }) => ({ ...r, views: sum(Object.values(r.on), 'views') }));
+  return rows.map(({ openings: _, ...row }) => ({ ...row, publishedAt: Math.min(...Object.values(row.on).map((v) => v.publishedAt)), views: sum(Object.values(row.on), 'views') }))
+    .sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
 /** null when nothing was reported, so "unknown" never reads as 0. */
 const sum = (videos, k) => videos.reduce((t, v) => (v[k] == null ? t : (t ?? 0) + v[k]), null);
 
+/** Views since `last`, a reading of the same channel from the same source. null when nothing can be compared. */
 export function gained(videos, last) {
   if (!last) return null;
+  if (!videos.length) return 0;
   return videos.reduce((t, v) => {
-    if (v.views == null) return t;
-    const before = last.views[v.key] ?? (v.publishedAt > last.at ? 0 : null);
-    return before === null ? t : t + v.views - before;
-  }, 0);
+    const before = last.views[v.key] ?? last.views[v.bufferKey] ?? (v.publishedAt > last.at ? 0 : null);
+    return v.views == null || before === null ? t : (t ?? 0) + v.views - before;
+  }, null);
 }
+
+/** What to compare with next time. A video too new to have numbers starts from 0. */
+const reading = (videos, now) => ({
+  at: now, views: Object.fromEntries(videos.filter((v) => v.views != null || now - v.publishedAt < DAY).map((v) => [v.key, v.views ?? 0])),
+});
 
 /** Instagram tokens last 60 days. Renewing weekly keeps one alive for as long as you keep using this. */
 async function freshToken(env, state, now) {
@@ -184,10 +200,12 @@ async function freshToken(env, state, now) {
 }
 
 export async function collect(env, { days = 30, only = SERVICES, state = {}, now = Date.now() } = {}) {
-  if (!env.BUFFER_API_KEY && !env.INSTAGRAM_TOKEN && !(env.YOUTUBE_API_KEY && env.YOUTUBE_CHANNEL_ID)) {
+  if (!env.BUFFER_API_KEY && !env.INSTAGRAM_TOKEN && !env.YOUTUBE_API_KEY) {
     throw new Error('No keys yet. Put a Buffer API key in channel-stats/.env (see README.md). That one key covers all three channels.');
   }
   const since = now - days * DAY;
+  // Always read a month, so a short --days does not break the comparison with the next check.
+  const from = Math.min(since, now - 30 * DAY);
   const notes = [];
   const buffer = env.BUFFER_API_KEY ? openBuffer(env.BUFFER_API_KEY) : null;
   let known = [];
@@ -195,32 +213,38 @@ export async function collect(env, { days = 30, only = SERVICES, state = {}, now
   const token = env.INSTAGRAM_TOKEN && only.includes('instagram') ? await freshToken(env, state, now) : null;
 
   const channels = (await Promise.all(only.map(async (service) => {
-    const listed = known.find((c) => c.service === service);
+    const all = known.filter((c) => c.service === service);
+    const listed = all.find((c) => !c.isDisconnected) ?? all[0];
+    if (all.length > 1) notes.push(`Buffer has ${all.length} ${NAMES[service]} channels. These numbers are for "${listed.name}".`);
     const channelId = env.YOUTUBE_CHANNEL_ID || listed?.externalLink?.match(/channel\/(UC[\w-]{22})/)?.[1];
-    const live = service === 'youtube' && env.YOUTUBE_API_KEY && channelId ? () => readYoutube({ key: env.YOUTUBE_API_KEY, channelId, since })
-      : service === 'instagram' && token ? () => readInstagram({ token, since }) : null;
-    const tries = [live && { source: 'live', read: live }, listed && { source: 'buffer', read: () => buffer.read(listed, since) }].filter(Boolean);
+    if (service === 'youtube' && env.YOUTUBE_API_KEY && !channelId) notes.push('The YouTube key was not used: add YOUTUBE_CHANNEL_ID to .env.');
+    const live = service === 'youtube' && env.YOUTUBE_API_KEY && channelId ? () => readYoutube({ key: env.YOUTUBE_API_KEY, channelId, since: from })
+      : service === 'instagram' && token ? () => readInstagram({ token, since: from }) : null;
+    const tries = [live && { source: 'live', read: live }, listed && { source: 'buffer', read: () => buffer.read(listed, from) }].filter(Boolean);
+    let found = null;
     for (const { source, read } of tries) {
       try {
-        const { note, ...r } = await read();
-        if (note) notes.push(note);
-        const videos = r.videos.filter((v) => v.publishedAt >= since).sort((a, b) => b.publishedAt - a.publishedAt);
-        const readAt = source === 'live' ? now : Math.max(0, ...videos.map((v) => v.readAt ?? 0)) || null;
-        return {
-          service, name: r.name, source, readAt, followers: r.followers, posts: videos.length,
-          totals: Object.fromEntries(COUNTS.map((k) => [k, sum(videos, k)])), gained: gained(videos, state.last?.[service]), videos,
-        };
+        const r = await read();
+        if (r.note) notes.push(r.note);
+        // Buffer's views beat a live reading without any.
+        if (!found || r.videos.some((v) => v.views != null)) found = { ...r, source, followers: r.followers ?? found?.followers ?? null };
+        if (!r.noViews) break;
       } catch (e) { notes.push(e.message); }
     }
-    notes.push(`${NAMES[service]} could not be read${tries.length ? '' : ': no key covers it'}.`);
-    return null;
+    if (!found) {
+      notes.push(`${NAMES[service]} could not be read${tries.length ? '' : ': no key covers it'}.`);
+      return null;
+    }
+    const { source } = found;
+    const videos = found.videos.filter((v) => v.publishedAt >= since).sort((a, b) => b.publishedAt - a.publishedAt);
+    const last = state.last?.[service]?.[source];
+    state.last = { ...state.last, [service]: { ...state.last?.[service], [source]: reading(found.videos, now) } };
+    return {
+      service, name: found.name, source, readAt: source === 'live' ? now : Math.max(0, ...videos.map((v) => v.readAt ?? 0)) || null, followers: found.followers, posts: videos.length,
+      totals: Object.fromEntries(COUNTS.map((k) => [k, sum(videos, k)])), gained: gained(videos, last), gainedSince: last?.at ?? null, videos,
+    };
   }))).filter(Boolean);
   if (!channels.length) throw new Error([...new Set(notes)].join('\n'));
-
-  const since2 = Object.fromEntries(channels.map((c) => [c.service, state.last?.[c.service]?.at ?? null]));
-  state.last = { ...state.last };
-  for (const c of channels) state.last[c.service] = { at: now, views: { ...state.last[c.service]?.views, ...Object.fromEntries(c.videos.filter((v) => v.views != null).map((v) => [v.key, v.views])) } };
-  for (const c of channels) c.gainedSince = since2[c.service];
   return { at: now, days, channels, videos: group(channels), notes: [...new Set(notes)] };
 }
 
@@ -250,8 +274,9 @@ export function show(r) {
     ])), '',
     table(['Video', 'Posted', ...cols.map((s) => NAMES[s]), 'All views'], r.videos.map((v) => [cut(v.title, 44), day(v.publishedAt), ...cols.map((s) => n(v.on[s]?.views)), n(v.views)])),
   ];
-  const last = Math.max(0, ...r.channels.map((c) => c.gainedSince ?? 0));
-  if (some) out.push('', `New views: since your last check, ${when(last, r.at)}.`);
+  const checks = r.channels.filter((c) => c.gained !== null);
+  const times = new Set(checks.map((c) => when(c.gainedSince, r.at)));
+  if (some) out.push('', `New views: since your last check, ${times.size === 1 ? [...times][0] : checks.map((c) => `${NAMES[c.service]} ${when(c.gainedSince, r.at)}`).join(', ')}.`);
   if (r.channels.some((c) => c.source === 'buffer')) out.push('', 'Buffer updates its numbers about once a day and only knows videos posted through it.');
   if (r.notes.length) out.push('', ...r.notes);
   return out.join('\n');
@@ -292,6 +317,7 @@ async function main() {
     fs.writeFileSync(`${stateFile}.new`, JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(`${stateFile}.new`, stateFile);
   } catch (e) { result.notes.push(`This reading could not be remembered for next time (${e.code}).`); }
+  if (o.csv && !o.json && result.notes.length) console.error(result.notes.join('\n'));
   console.log(o.json ? JSON.stringify(result, null, 2) : o.csv ? csv(result) : show(result));
 }
 
