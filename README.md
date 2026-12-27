@@ -6,7 +6,7 @@ This repo is home for my Claude projects. Each project gets its own folder. The 
 
 | Folder | What it is |
 |---|---|
-| [showtimes](showtimes) | Schedules and posts videos to YouTube, Instagram and TikTok, with analytics and AI access. Self-hosted |
+| [channel-stats](channel-stats) | Reads the numbers of my YouTube, Instagram and TikTok channels when I ask. One command, no server. Claude: `/analytics` |
 
 ## What's set up
 
