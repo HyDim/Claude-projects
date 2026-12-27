@@ -850,5 +850,37 @@
    ]
   ],
   "note": "As told in a book from 1910."
+ },
+ "one-more-bid": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "They bid more than a hundred points, to win a hundred points.",
+    0.4
+   ],
+   [
+    "why",
+    "The catch: the loser pays too.",
+    0.4
+   ],
+   [
+    "trap",
+    "Stop, and your bid is gone. One more looks cheaper.",
+    0.4
+   ],
+   [
+    "study",
+    "In a new study, one pair in seven averaged over a hundred.",
+    0.45
+   ],
+   [
+    "ask",
+    "What would your last bid be?",
+    0.6
+   ]
+  ],
+  "note": "Online study from 2026, 1,395 people."
  }
 }

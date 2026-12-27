@@ -20,6 +20,7 @@ TEXT = {
  "lucky-coin": "Heads wins 60% of the time. And people still went broke. This was a real experiment. 61 people. $25 each. Half an hour to bet. They all knew the odds. Most even worked in finance, or studied it. So how many lost everything? None? Six? Or 17? 17! Some bet it all on one flip. And some even bet on tails. With small bets, almost everyone should have won the top prize. $250. How many of your $25 would you bet first?",
  "old-notes": "Which of these banknotes will die first? The one? The ten? Or the hundred? The ten! It lasts less than six years. When American cash goes back to the central bank, every note gets checked. Too worn out? Into the shredder. The one makes it past seven. But the hundred lives for 24. People often don't spend it. They keep it. And here's the strange part. There are more hundreds out there than ones. They're just hiding.",
  "stone-money": "This money sank in the sea. Its owners stayed rich. On the island of Yap, big money was a stone wheel. Some were 12 feet wide. A storm took this one. Nobody ever saw it again. But everyone still agreed whose it was. So it was still good money, even though...",
+ "one-more-bid": "They bid more than 100 points, to win 100 points. The catch: the loser pays too. Stop, and your bid is gone. One more looks cheaper. In a new study, one pair in seven averaged over 100. What would your last bid be?",
 }
 key = lambda s: re.sub(r"[^a-z0-9%.]", "", s.lower()).strip(".")
 for n in sys.argv[1:] or TEXT:

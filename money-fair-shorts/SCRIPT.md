@@ -238,3 +238,16 @@ The $5 note is almost tied with the $10, at 5.8 years, and older estimates had i
 | "still good money" | The same book: the family's stone lay on the sea floor for two or three generations, and its buying power was as good as if it leaned against their house |
 
 Furness wrote down what people on Yap told him. Nobody alive then had seen the stone, so this is a told story, not a checked record.
+
+## 20. One more bid
+
+> They bid more than a hundred points, to win a hundred points. The catch: the loser pays too. Stop, and your bid is gone. One more looks cheaper. In a new study, one pair in seven averaged over a hundred. What would your last bid be?
+
+| Number | Meaning |
+|---|---|
+| 100 points | The prize in every round of the study by Ferraz and Houf, [Descriptions of artificial opponents shape human competitive behaviour](https://arxiv.org/abs/2609.21439), version of 6 December 2026. Both bidders pay their own last bid and only the higher one wins |
+| One pair in seven | 14.2% of 1,033 pairs had an average closing price above 100 over their 30 rounds. The closing price is the winning bid |
+| Lose 120, or lose only 30 (sign) | Our own example with the study's rules. Stopping at 120 costs 120. Winning at 130 costs 130 minus the prize of 100. It only works if the other bidder then stops |
+| 1,395 people (small print) | Everyone who took part, all from the UK, online, in February and March 2026 |
+
+Most pairs stayed below the prize: the middle pair averaged 50. In 671 of the 1,033 pairs one side was a computer player. The points were worth very little (a penny for five) and nobody could end up owing money, so this doesn't show what people do with their own savings. The paper is a preprint. The seven towers in the video show the one in seven, not seven real pairs.

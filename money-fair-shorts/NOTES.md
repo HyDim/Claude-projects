@@ -6,8 +6,9 @@
 - [x] Six more: meme coins, inflation, fees, copying politicians, lucky track records, double and triple funds
 - [x] Five more, the first written with [VIDEO_PROMPT.md](VIDEO_PROMPT.md): night against day, the worst day to buy, peeking at the future, a 5% stop-loss, the ten best days
 - [x] Five made on 26 December: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
-- [ ] 36 more for the test, one a day until 15 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
-- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money. Moved out of the table on 26 December: Of those who day-traded for 300 days, 97% lost money (research 02, section 10); How many days does the market go up? Barely more than a coin (new test on S&P 500 prices); The best and worst single days, and how close together they came (new test on S&P 500 prices). From China: the zero-rupee note ([ideas/2026-12-china.md](ideas/2026-12-china.md))
+- [x] One made on 27 December from a new study: the auction where the loser pays too
+- [ ] 35 more for the test, one a day until 15 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money. Moved out of the table on 26 December: Of those who day-traded for 300 days, 97% lost money (research 02, section 10); How many days does the market go up? Barely more than a coin (new test on S&P 500 prices); The best and worst single days, and how close together they came (new test on S&P 500 prices). Moved out on 27 December: A PC left on for a trading bot costs more than €300 can be expected to earn (research 18). Found on 27 December and not checked yet: a professor's class is said to have bid up to $2,000 for a $20 bill ([Murnighan, 2002](https://journals.sagepub.com/doi/10.1177/105256290202600105)). We couldn't open the paper, so don't use the number without it. From China: the zero-rupee note ([ideas/2026-12-china.md](ideas/2026-12-china.md))
 
 ## Decisions
 
@@ -60,6 +61,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `all-at-once` | Fri 8 Jan 2027 (uploaded, cover at 31650 ms, needs a free slot) |
 | `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, needs a free slot) |
 | `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
+| `one-more-bid` | Mon 11 Jan 2027 (uploaded, cover at 14383 ms, needs a free slot) |
 
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
 - After any change to the schedule, list the posts and check every day from today on, one by one.

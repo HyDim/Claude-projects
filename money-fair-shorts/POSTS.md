@@ -313,4 +313,20 @@ Video: `stone-money.mp4`. Cover: [`cover-stone-money.jpg`](brand/cover-stone-mon
 >
 > #money #history #facts #moneyfacts #learnontiktok
 
+### They paid more than the prize was worth
+
+Video: `one-more-bid.mp4`. Cover: [`cover-one-more-bid.jpg`](brand/cover-one-more-bid.jpg)
+
+> The prize is 100 points. The highest bidder wins it, but both bidders pay what they bid.
+>
+> Say you're at 120 and the other side is at 125. Stop, and you lose 120. Bid 130 and win, and you lose only 30. The other side can do the same math.
+>
+> In a 2026 study with 1,395 people, about one pair in seven had an average winning bid above 100 over 30 rounds. The middle pair averaged 50.
+>
+> What would your last bid be?
+>
+> Source: Ferraz and Houf, 2026, arxiv.org/abs/2609.21439, not yet peer reviewed as far as we know. Many people played against a computer, and the points were worth only pennies. Voice: AI.
+>
+> #money #psychology #auction #moneyfacts #learnontiktok
+
 For Instagram, swap the last hashtag for `#reels`.
