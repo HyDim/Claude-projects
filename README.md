@@ -2,6 +2,12 @@
 
 This repo is home for my Claude projects. Each project gets its own folder. The repo comes with a set of tools that Claude Code turns on automatically.
 
+## Projects
+
+| Folder | What it is |
+|---|---|
+| [channel-stats](channel-stats) | Reads the numbers of my YouTube, Instagram and TikTok channels when I ask. One command, no server. Claude: `/analytics` |
+
 ## What's set up
 
 | File | What it does |
