@@ -251,3 +251,19 @@ Furness wrote down what people on Yap told him. Nobody alive then had seen the s
 | 1,395 people (small print) | Everyone who took part, all from the UK, online, in February and March 2026 |
 
 Most pairs stayed below the prize: the middle pair averaged 50. In 671 of the 1,033 pairs one side was a computer player. The points were worth very little (a penny for five) and nobody could end up owing money, so this doesn't show what people do with their own savings. The paper is a preprint. The seven towers in the video show the one in seven, not seven real pairs.
+
+## 21. The price that got stuck
+
+> Two world wars couldn't move this price. Five cents. The soda machines were stuck, too. Most of them took just one coin, the nickel. So the boss asked for a brand new coin. Seven and a half cents. The government didn't like it. They had already tested a trick, in Canada. Same machine, same price. But one coin in nine bought you nothing. So on average, everyone paid a little more. And that empty bottle even had a name. The official blank.
+
+Everything comes from Levy and Young, ["The Real Thing": Nominal Price Rigidity of the Nickel Coke, 1886–1959](https://econ.biu.ac.il/sites/econ/files/shared/people/LevyDaniel/jmcb4.pdf), Journal of Money, Credit and Banking, 2004. We opened the full paper on 28 December 2026.
+
+| Number | Meaning |
+|---|---|
+| 5¢ since 1886 | The price of one serving. It didn't move for over 60 years. New York went to 6 cents in 1950, and the last 5-cent ones were gone in 1959 (pages 767 and 774). The year counter in the video stops at 1945, when it was still 5 cents |
+| Most took one coin | The authors say "a considerable majority" of the 400,000 machines in 1950 were likely nickel-only (page 784) |
+| 7.5 cents, 1953 | The company's head asked the new president, who passed it on to the Treasury. Officials there "did not like the idea" (page 786) |
+| 1 coin in 9, Canada, 1951 | Eight sodas for 45 cents. One nickel in nine got an empty bottle or no bottle, called an "official blank" (page 786). A company phone record from Toronto, September 1951, says it was tried in Canada, perhaps also in Chicago |
+| 5.6 cents each (sign) | 45 divided by 8 is 5.625 |
+
+Nobody knows how long the Canadian test ran, only that it was dropped. The machines were one reason for the stuck price. The paper also names an old contract with the bottlers and how handy it was to pay with one coin. We leave out the brand name.

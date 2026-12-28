@@ -330,3 +330,21 @@ Video: `one-more-bid.mp4`. Cover: [`cover-one-more-bid.jpg`](brand/cover-one-mor
 > #money #psychology #auction #moneyfacts #learnontiktok
 
 For Instagram, swap the last hashtag for `#reels`.
+### The machine that sometimes gave you nothing
+
+Video: `stuck-price.mp4`. Cover: [`cover-stuck-price.jpg`](brand/cover-stuck-price.jpg)
+
+> One soda cost 5 cents in the US from 1886 until about 1950. The last 5-cent ones were gone by 1959.
+>
+> One reason was the machines. In 1950 most of the maker's 400,000 machines probably took only one coin, the nickel. Doubling the price to a dime felt too risky.
+>
+> So in 1951 they came up with a trick, tested in Canada. One nickel in nine got you an empty bottle, or no bottle at all. That made it 5.6 cents a soda on average. They dropped it later.
+>
+> In 1953 the boss even asked for a 7.5-cent coin. The Treasury didn't like the idea.
+>
+> Source: Levy and Young, "The Real Thing", Journal of Money, Credit and Banking, 2004. Voice: AI.
+>
+> #money #history #inflation #moneyfacts #learnontiktok
+
+For Instagram, swap the last hashtag for `#reels`.
+

@@ -882,5 +882,42 @@
    ]
   ],
   "note": "Online study from 2026, 1,395 people."
+ },
+ "stuck-price": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "Two world wars couldn't move this price. Five cents.",
+    0.4
+   ],
+   [
+    "stuck",
+    "The soda machines were stuck, too. Most of them took just one coin, the nickel.",
+    0.4
+   ],
+   [
+    "coin",
+    "So the boss asked for a brand new coin. Seven and a half cents. The government didn't like it.",
+    0.45
+   ],
+   [
+    "trick",
+    "They had already tested a trick, in Canada. Same machine, same price. But one coin in nine bought you nothing.",
+    0.4
+   ],
+   [
+    "why",
+    "So on average, everyone paid a little more.",
+    0.45
+   ],
+   [
+    "twist",
+    "And that empty bottle even had a name. The official blank.",
+    0.7
+   ]
+  ],
+  "note": "Told in a 2004 study of company records."
  }
 }

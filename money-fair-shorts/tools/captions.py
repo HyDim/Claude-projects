@@ -21,6 +21,7 @@ TEXT = {
  "old-notes": "Which of these banknotes will die first? The one? The ten? Or the hundred? The ten! It lasts less than six years. When American cash goes back to the central bank, every note gets checked. Too worn out? Into the shredder. The one makes it past seven. But the hundred lives for 24. People often don't spend it. They keep it. And here's the strange part. There are more hundreds out there than ones. They're just hiding.",
  "stone-money": "This money sank in the sea. Its owners stayed rich. On the island of Yap, big money was a stone wheel. Some were 12 feet wide. A storm took this one. Nobody ever saw it again. But everyone still agreed whose it was. So it was still good money, even though...",
  "one-more-bid": "They bid more than 100 points, to win 100 points. The catch: the loser pays too. Stop, and your bid is gone. One more looks cheaper. In a new study, one pair in seven averaged over 100. What would your last bid be?",
+ "stuck-price": "Two world wars couldn't move this price. 5 cents. The soda machines were stuck, too. Most of them took just one coin, the nickel. So the boss asked for a brand new coin. 7.5 cents. The government didn't like it. They had already tested a trick, in Canada. Same machine, same price. But one coin in nine bought you nothing. So on average, everyone paid a little more. And that empty bottle even had a name. The official blank.",
 }
 key = lambda s: re.sub(r"[^a-z0-9%.]", "", s.lower()).strip(".")
 for n in sys.argv[1:] or TEXT:
