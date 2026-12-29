@@ -50,7 +50,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `fast-ride` | Sat 26 Dec 2026 (18:46) |
 | `old-notes` | Sun 27 Dec 2026 |
 | `unlucky-duck` | Mon 28 Dec 2026 |
-| `mattress-money` | Tue 29 Dec 2026 |
+| `mattress-money` | Tue 29 Dec 2026 (failed on YouTube, still missing there) |
 | `safety-button` | Wed 30 Dec 2026 |
 | `snail-mail` | Thu 31 Dec 2026 |
 | `best-monkey` | Fri 1 Jan 2027 |
@@ -67,7 +67,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, needs a free slot) |
 | `debt-race` | Wed 13 Jan 2027 (uploaded, cover at 30550 ms, needs a free slot) |
 
-- **29 December: Buffer refuses new automatic YouTube posts on the free plan** ("not available on the Free plan right now"). Its [status page](https://status.buffer.com) has an open notice about limits on Shorts, and says a Short that failed must be retried by hand. The nine YouTube posts already waiting, up to 6 January, still show as scheduled. Try the missing ones again in every daily round, and don't edit the waiting ones, because an edit may be refused too.
+- **From 29 December 2026 Buffer doesn't publish YouTube Shorts automatically on the free plan.** Its [status page](https://status.buffer.com/incidents/01MAXG6MM1ZKYW6FGK1T90CEA1) says so, gives no end date, and says Shorts already scheduled will fail unless they are switched to Notify Me (a phone reminder to post by hand). `mattress-money` failed on YouTube that evening and a retry was refused. TikTok and Instagram aren't affected. Switching to reminders or paying is the user's choice. Read the status page and list the YouTube posts in every daily round, and write down which videos are missing there.
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
 - After any change to the schedule, list the posts and check every day from today on, one by one.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
