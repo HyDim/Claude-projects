@@ -65,6 +65,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
 | `one-more-bid` | Mon 11 Jan 2027 (uploaded, cover at 14383 ms, needs a free slot) |
 | `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, needs a free slot) |
+| `debt-race` | Wed 13 Jan 2027 (uploaded, cover at 30550 ms, needs a free slot) |
 
 - **29 December: Buffer refuses new automatic YouTube posts on the free plan** ("not available on the Free plan right now"). Its [status page](https://status.buffer.com) has an open notice about limits on Shorts, and says a Short that failed must be retried by hand. The nine YouTube posts already waiting, up to 6 January, still show as scheduled. Try the missing ones again in every daily round, and don't edit the waiting ones, because an edit may be refused too.
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
