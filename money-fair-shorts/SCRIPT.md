@@ -267,3 +267,20 @@ Everything comes from Levy and Young, ["The Real Thing": Nominal Price Rigidity 
 | 5.6 cents each (sign) | 45 divided by 8 is 5.625 |
 
 Nobody knows how long the Canadian test ran, only that it was dropped. The machines were one reason for the stuck price. The paper also names an old contract with the bottlers and how handy it was to pay with one coin. We leave out the brand name.
+
+## 22. The debt race
+
+> You owe money on three cards. Which do you pay first? The owl attacks the highest interest. The mouse attacks the smallest. But look! The mouse has already finished two. On paper, the owl still wins. In our example, it saves about two hundred and seventy dollars. Then a study checked almost six thousand people in a real debt program. In its model, smallest first raised the chance to finish by about fourteen points over a random order. Maybe small wins keep you going. So, the big one, or the small one?
+
+The study is Gal and McShane, [Can Small Victories Help Win the War? Evidence from Consumer Debt Management](https://www.blakemcshane.com/Papers/jmr_debt.pdf), Journal of Marketing Research, 2012. We opened the full paper on 29 December 2026.
+
+| Number | Meaning |
+|---|---|
+| $500, $1,500 and $4,000 | Our own example, at 15%, 20% and 25% interest a year. $250 a month in total, at least $25 on each card, everything left over on one target |
+| Month 3 and month 10 | When the mouse clears its first and second card. The owl clears its first in month 24 |
+| Month 33 against month 34 | When the owl and the mouse are done |
+| About $270 | $2,312 of interest for the mouse, $2,044 for the owl, a difference of $268.56. The code is in [`facts/debt_race.py`](facts/debt_race.py) |
+| Almost 6,000 people | 5,943 clients of a US debt settlement firm who joined before 2007. The model uses the 4,169 who settled at least one debt |
+| About 14 points | The authors simulated the chance to finish, one year in, for someone who always pays the smallest debt against someone who pays in random order (page 500 and Figure 6). The text says "14% more likely", but the figure plots a difference in probability, so we say points |
+
+This doesn't prove that smallest first is better. Nobody was told at random which debt to pay, and the firm picked the order, not the client. These people had stopped paying their cards while the firm bargained the debts down, so they aren't like someone who pays every month. The study compares smallest first with a random order and with largest first, not with highest interest first. "Maybe" in the script is there because the authors only suggest motivation as the reason. With other balances and rates the owl's saving can be much bigger or smaller.

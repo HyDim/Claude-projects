@@ -348,3 +348,20 @@ Video: `stuck-price.mp4`. Cover: [`cover-stuck-price.jpg`](brand/cover-stuck-pri
 
 For Instagram, swap the last hashtag for `#reels`.
 
+### Which card do you pay off first?
+
+Video: `debt-race.mp4`. Cover: [`cover-debt-race.jpg`](brand/cover-debt-race.jpg)
+
+> Three cards: $500 at 15%, $1,500 at 20% and $4,000 at 25%. You can pay $250 a month.
+>
+> Highest interest first costs about $270 less and finishes a month sooner. Smallest first clears two cards by month 10, when the other way hasn't cleared any.
+>
+> A 2012 study looked at 5,943 people in a US debt settlement program. In its simulation, smallest first gave a chance of finishing about 14 points higher than a random order. It didn't test highest interest first, and it can't prove why.
+>
+> Which one would you stick with?
+>
+> Source: Gal and McShane, Journal of Marketing Research, 2012. The card example is our own. Not financial advice. Voice: AI.
+>
+> #debt #creditcard #personalfinance #moneytips #learnontiktok
+
+For Instagram, swap the last hashtag for `#reels`.

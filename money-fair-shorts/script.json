@@ -919,5 +919,52 @@
    ]
   ],
   "note": "Told in a 2004 study of company records."
+ },
+ "debt-race": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "You owe money on three cards. Which do you pay first?",
+    0.4
+   ],
+   [
+    "race",
+    "The owl attacks the highest interest. The mouse attacks the smallest.",
+    0.4
+   ],
+   [
+    "lead",
+    "But look! The mouse has already finished two.",
+    0.4
+   ],
+   [
+    "math",
+    "On paper, the owl still wins. In our example, it saves about two hundred and seventy dollars.",
+    0.45
+   ],
+   [
+    "study",
+    "Then a study checked almost six thousand people in a real debt program.",
+    0.4
+   ],
+   [
+    "result",
+    "In its model, smallest first raised the chance to finish by about fourteen points over a random order.",
+    0.45
+   ],
+   [
+    "why",
+    "Maybe small wins keep you going.",
+    0.4
+   ],
+   [
+    "loop",
+    "So, the big one, or the small one?",
+    0.35
+   ]
+  ],
+  "note": "From a simulation in a 2012 study."
  }
 }

@@ -1,6 +1,6 @@
 # The Money Fair
 
-Nineteen short 3D cartoons about money. Most show what we found while testing trading ideas for [qbot](../stock-quant-bot/); the rest come from published studies and records. They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
+Twenty-two short 3D cartoons about money. Most show what we found while testing trading ideas for [qbot](../stock-quant-bot/); the rest come from published studies and records. They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
 
 | Video | Length | What it teaches |
 |---|---|---|
@@ -25,10 +25,11 @@ Nineteen short 3D cartoons about money. Most show what we found while testing tr
 | `stone-money.mp4` | 15 s | Money works because everyone agrees whose it is |
 | `one-more-bid.mp4` | 14 s | When the loser pays too, people can bid more than the prize is worth |
 | `stuck-price.mp4` | 26 s | A soda cost 5 cents for over 60 years, partly because machines took one coin |
+| `debt-race.mp4` | 30 s | Paying the highest interest first is cheaper, but clearing small debts may help people finish |
 
 [POSTS.md](POSTS.md) has the channel name, bio, icon, titles, covers and text to paste under each video. [SCRIPT.md](SCRIPT.md) has every line, every number and where it came from. [VIDEO_PROMPT.md](VIDEO_PROMPT.md) has the rules for writing a new one. [TEST_PLAN.md](TEST_PLAN.md) explains the test of openings, formats and endings that starts on 27 December 2026.
 
-The last twelve videos aren't stored here, to keep the project small. Everything needed to render them is.
+The last thirteen videos aren't stored here, to keep the project small. Everything needed to render them is.
 
 ## Change something and render again
 

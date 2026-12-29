@@ -1,5 +1,5 @@
 // Characters used in more than one place.
-import { THREE, C, mesh, box, ball, drum, lathe, group, paint, goldPaint, Eyes, windKey, canvasTex } from './kit.js';
+import { THREE, C, mesh, box, ball, drum, lathe, group, paint, goldPaint, Eyes, windKey, canvasTex, Sign } from './kit.js';
 import { move, merge } from './toys.js';
 
 // a wind-up tin horse facing +z
@@ -163,4 +163,9 @@ export function sodaBottle(to, at, s = 1, o = {}) {
 export function bigCoin(to, at, txt, col, r = 0.5) {
   const g = group(to, at); mesh(drum(r, r * 0.26, r * 0.07, 48), paint(col, { metalness: 0.4, roughness: 0.32 }), { to: g, rot: [Math.PI / 2, 0, 0] }); mesh(new THREE.TorusGeometry(r * 0.84, r * 0.035, 8, 44), C.ink, { to: g, at: [0, 0, r * 0.13], ink: 0 });
   const f = new THREE.Mesh(new THREE.CircleGeometry(r * 0.8, 40), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.5, map: canvasTex(400, 400, x => { x.fillStyle = C.ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `400 ${txt.length > 2 ? 150 : 210}px Bungee`; x.fillText(txt, 200, 212); }) })); f.position.z = r * 0.145; g.add(f); return { g };
+}
+// a credit card with a temper, facing +z. The plate shows what is still owed
+export function debtCard(to, at, w, h, col) {
+  const g = group(to, at); mesh(box(w, h, 0.28, 0.13), col, { to: g }); mesh(box(w * 0.94, h * 0.1, 0.04, 0.01), C.ink, { to: g, at: [0, h * 0.4, 0.14], ink: 0 }); mesh(box(0.24, 0.18, 0.05, 0.03), goldPaint(), { to: g, at: [-w * 0.36, h * 0.17, 0.15], ink: 2 });
+  for (const q of [-1, 1]) mesh(ball(0.13, 14, 10), C.ink, { to: g, at: [q * w * 0.24, -h / 2 - 0.03, 0.08], scale: [1.2, 0.6, 1.3], ink: 0 }); const eyes = new Eyes(g, [0.06, h * 0.14, 0.17], h * 0.36, h * 0.155, col), plate = new Sign(g, w * 0.86, h * 0.44, { at: [0, -h * 0.25, 0.13], frame: C.ink }); return { g, eyes, plate, w, h };
 }

@@ -22,6 +22,7 @@ TEXT = {
  "stone-money": "This money sank in the sea. Its owners stayed rich. On the island of Yap, big money was a stone wheel. Some were 12 feet wide. A storm took this one. Nobody ever saw it again. But everyone still agreed whose it was. So it was still good money, even though...",
  "one-more-bid": "They bid more than 100 points, to win 100 points. The catch: the loser pays too. Stop, and your bid is gone. One more looks cheaper. In a new study, one pair in seven averaged over 100. What would your last bid be?",
  "stuck-price": "Two world wars couldn't move this price. 5 cents. The soda machines were stuck, too. Most of them took just one coin, the nickel. So the boss asked for a brand new coin. 7.5 cents. The government didn't like it. They had already tested a trick, in Canada. Same machine, same price. But one coin in nine bought you nothing. So on average, everyone paid a little more. And that empty bottle even had a name. The official blank.",
+ "debt-race": "You owe money on three cards. Which do you pay first? The owl attacks the highest interest. The mouse attacks the smallest. But look! The mouse has already finished two. On paper, the owl still wins. In our example, it saves about $270. Then a study checked almost 6,000 people in a real debt program. In its model, smallest first raised the chance to finish by about 14 points over a random order. Maybe small wins keep you going. So, the big one, or the small one?",
 }
 key = lambda s: re.sub(r"[^a-z0-9%.]", "", s.lower()).strip(".")
 for n in sys.argv[1:] or TEXT:
