@@ -50,7 +50,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `fast-ride` | Sat 26 Dec 2026 (18:46) |
 | `old-notes` | Sun 27 Dec 2026 |
 | `unlucky-duck` | Mon 28 Dec 2026 |
-| `mattress-money` | Tue 29 Dec 2026 (failed on YouTube, still missing there) |
+| `mattress-money` | Tue 29 Dec 2026 (on YouTube through Windsor.ai) |
 | `safety-button` | Wed 30 Dec 2026 |
 | `snail-mail` | Thu 31 Dec 2026 |
 | `best-monkey` | Fri 1 Jan 2027 |
@@ -67,7 +67,8 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, needs a free slot) |
 | `debt-race` | Wed 13 Jan 2027 (uploaded, cover at 30550 ms, needs a free slot) |
 
-- **From 29 December 2026 Buffer doesn't publish YouTube Shorts automatically on the free plan.** Its [status page](https://status.buffer.com/incidents/01MAXG6MM1ZKYW6FGK1T90CEA1) says so, gives no end date, and says Shorts already scheduled will fail unless they are switched to Notify Me (a phone reminder to post by hand). `mattress-money` failed on YouTube that evening and a retry was refused. TikTok and Instagram aren't affected. Switching to reminders or paying is the user's choice. Read the status page and list the YouTube posts in every daily round, and write down which videos are missing there.
+- **From 29 December 2026 Buffer doesn't publish YouTube Shorts automatically on the free plan.** Its [status page](https://status.buffer.com/incidents/01MAXG6MM1ZKYW6FGK1T90CEA1) says so, gives no end date, and says Shorts already scheduled will fail unless they are switched to Notify Me (a phone reminder to post by hand). `mattress-money` failed on YouTube that evening and a retry was refused. TikTok and Instagram aren't affected. The user wants another tool for YouTube, and it has to be free. TikTok and Instagram stay on Buffer.
+- **YouTube without Buffer, tried on 29 December.** Windsor.ai (connected to the user's Claude) can upload and schedule, but its free plan allows one YouTube upload a week, counted from Monday midnight Pacific time. Its pricing page doesn't say so; the error did. `mattress-money` went out that way the same evening. Next candidate: [Zernio](https://zernio.com/pricing), free for two accounts with unlimited posts. Its [rate limit page](https://docs.zernio.com/guides/rate-limits) also says API keys of workspaces without billing can't write, so test one scheduled post before relying on it, and don't add a card. After that: our own Google Cloud project with YouTube's upload API, which allows [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost) and no longer forces videos from unverified projects to private ([2 November 2026](https://developers.google.com/youtube/v3/revision_history)). When a new tool works, delete the waiting YouTube posts in Buffer so nothing goes out twice.
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
 - After any change to the schedule, list the posts and check every day from today on, one by one.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
