@@ -59,16 +59,17 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `seven-of-ten` | Mon 4 Jan 2027 |
 | `cheating-robot` | Tue 5 Jan 2027 |
 | `ten-days` | Wed 6 Jan 2027 |
-| `gold-race` | Thu 7 Jan 2027 (YouTube still missing, see below) |
-| `all-at-once` | Fri 8 Jan 2027 (uploaded, cover at 31650 ms, needs a free slot) |
-| `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, needs a free slot) |
-| `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, needs a free slot) |
-| `one-more-bid` | Mon 11 Jan 2027 (uploaded, cover at 14383 ms, needs a free slot) |
-| `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, needs a free slot) |
-| `debt-race` | Wed 13 Jan 2027 (uploaded, cover at 30550 ms, needs a free slot) |
+| `gold-race` | Thu 7 Jan 2027 (YouTube through Zernio) |
+| `all-at-once` | Fri 8 Jan 2027 (uploaded, cover at 31650 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `one-more-bid` | Mon 11 Jan 2027 (uploaded, cover at 14383 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `debt-race` | Wed 13 Jan 2027 (uploaded, cover at 30550 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
 
 - **From 29 December 2026 Buffer doesn't publish YouTube Shorts automatically on the free plan.** Its [status page](https://status.buffer.com/incidents/01MAXG6MM1ZKYW6FGK1T90CEA1) says so, gives no end date, and says Shorts already scheduled will fail unless they are switched to Notify Me (a phone reminder to post by hand). `mattress-money` failed on YouTube that evening and a retry was refused. TikTok and Instagram aren't affected. The user wants another tool for YouTube, and it has to be free. TikTok and Instagram stay on Buffer.
-- **YouTube without Buffer, tried on 29 December.** Windsor.ai (connected to the user's Claude) can upload and schedule, but its free plan allows one YouTube upload a week, counted from Monday midnight Pacific time. Its pricing page doesn't say so; the error did. `mattress-money` went out that way the same evening. Next candidate: [Zernio](https://zernio.com/pricing), free for two accounts with unlimited posts. Its [rate limit page](https://docs.zernio.com/guides/rate-limits) also says API keys of workspaces without billing can't write, so test one scheduled post before relying on it, and don't add a card. After that: our own Google Cloud project with YouTube's upload API, which allows [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost) and no longer forces videos from unverified projects to private ([2 November 2026](https://developers.google.com/youtube/v3/revision_history)). When a new tool works, delete the waiting YouTube posts in Buffer so nothing goes out twice.
+- **YouTube goes through [Zernio](https://zernio.com/pricing) from 30 December 2026** (the user's choice, connected to Claude as "Zernio MCP"). Free for two accounts, no card, 50 posts a day per account. All videos from 30 December to 13 January are scheduled there at 19:00 Sofia, and the waiting YouTube posts in Buffer are deleted. The first real proof is the post of 30 December. How to post: `create_post` with `platform: youtube`, `scheduledFor` plus `timezone: Europe/Sofia`, `externalId: moneyfair-yt-<name>`, category 27, not made for kids, `containsSyntheticMedia: true`. The film is the public link of the Buffer upload, and Zernio may only fetch it at posting time, so don't delete uploads in Buffer. Never add a card there.
+- **If Zernio stops working:** our own Google Cloud project with YouTube's upload API. It allows [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost) and no longer forces videos from unverified projects to private ([2 November 2026](https://developers.google.com/youtube/v3/revision_history)). Windsor.ai, also connected, can upload one YouTube video a week for free, counted from Monday midnight Pacific time. `mattress-money` went out that way on 29 December.
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
 - After any change to the schedule, list the posts and check every day from today on, one by one.
 - The free Buffer plan holds ten waiting posts per channel. That is ten days, so the daily round fills each slot that frees up. Upload each film as soon as it is rendered, because the cloud machine doesn't keep them.
