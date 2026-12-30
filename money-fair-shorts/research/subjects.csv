@@ -1,0 +1,38 @@
+subject,money_is_subject,separate_samples,channels,shorts,share_of_shorts_1000_plus,share_of_shorts_10000_plus,channels_with_10000_in_latest_ten,low95,high95
+"Comic tricks and payback",no,2,71,1720,0.667,0.176,0.493,0.380,0.607
+"Cars and vehicles",no,2,110,2846,0.621,0.137,0.382,0.296,0.475
+"What if stories",no,2,55,1228,0.704,0.137,0.382,0.265,0.514
+"Odd stories: tall tales, clever fixes",no,2,292,6316,0.606,0.107,0.353,0.300,0.409
+"Space",no,2,124,3084,0.590,0.099,0.339,0.261,0.426
+"Secret hideouts",no,1,33,693,0.633,0.161,0.333,0.198,0.504
+"Engineering and machines",no,2,95,2031,0.564,0.081,0.326,0.240,0.426
+"Physics showdowns",no,2,115,2837,0.644,0.102,0.313,0.235,0.403
+"In this town stories",no,1,49,823,0.697,0.097,0.306,0.195,0.445
+"Escapes",no,2,99,1798,0.651,0.073,0.303,0.221,0.400
+"Marble races",no,1,45,1279,0.642,0.098,0.289,0.177,0.434
+"Puzzles and illusions",no,2,117,3425,0.509,0.104,0.256,0.186,0.342
+"Animal characters",no,1,48,1370,0.352,0.087,0.250,0.149,0.388
+"Animals explained",no,2,107,1960,0.528,0.087,0.234,0.164,0.322
+"How to win every time",no,1,30,596,0.541,0.113,0.233,0.118,0.409
+"Survival",no,1,35,569,0.643,0.067,0.229,0.121,0.390
+"Food",no,1,65,1532,0.479,0.063,0.215,0.133,0.330
+"The human body",no,1,33,617,0.360,0.073,0.212,0.107,0.378
+"Sports",no,1,60,1306,0.498,0.075,0.183,0.106,0.299
+"Rigged games and casinos",no,1,77,1705,0.527,0.057,0.182,0.112,0.282
+"Horror",no,1,63,1069,0.453,0.023,0.175,0.100,0.286
+"Claw machines and fair games",no,1,42,1276,0.437,0.068,0.167,0.083,0.306
+"Strange inventions",no,1,49,1011,0.484,0.049,0.163,0.085,0.290
+"Toy and miniature worlds",no,1,48,1318,0.364,0.057,0.146,0.072,0.272
+"Disasters",no,1,50,917,0.415,0.026,0.140,0.070,0.262
+"One against a thousand",no,1,50,1221,0.430,0.041,0.140,0.070,0.262
+"How you invented",no,1,15,266,0.582,0.061,0.133,0.037,0.379
+"Famous cheats and cons",no,1,59,1008,0.375,0.037,0.119,0.059,0.225
+"Crime",no,1,55,850,0.424,0.052,0.109,0.051,0.218
+"How it works, in 3D",no,1,31,783,0.443,0.023,0.097,0.033,0.249
+"What if about money",yes,1,36,607,0.418,0.010,0.083,0.029,0.218
+"History",no,1,51,954,0.363,0.031,0.078,0.031,0.185
+"Myths busted",no,1,55,1246,0.314,0.007,0.055,0.019,0.149
+"Clever business tricks",yes,1,32,596,0.259,0.010,0.031,0.006,0.157
+"Shop tricks",yes,1,55,1121,0.149,0.005,0.018,0.003,0.096
+"Investing strategies",yes,1,76,2046,0.054,0.001,0.013,0.002,0.071
+"Investing, animated",yes,1,38,1012,0.076,0.000,0.000,0.000,0.092
