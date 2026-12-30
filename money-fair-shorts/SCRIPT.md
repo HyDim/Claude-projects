@@ -284,3 +284,20 @@ The study is Gal and McShane, [Can Small Victories Help Win the War? Evidence fr
 | About 14 points | The authors simulated the chance to finish, one year in, for someone who always pays the smallest debt against someone who pays in random order (page 500 and Figure 6). The text says "14% more likely", but the figure plots a difference in probability, so we say points |
 
 This doesn't prove that smallest first is better. Nobody was told at random which debt to pay, and the firm picked the order, not the client. These people had stopped paying their cards while the firm bargained the debts down, so they aren't like someone who pays every month. The study compares smallest first with a random order and with largest first, not with highest interest first. "Maybe" in the script is there because the authors only suggest motivation as the reason. With other balances and rates the owl's saving can be much bigger or smaller.
+
+## 23. The magic nine
+
+> The cheapest price lost. Same dress, three different price tags. Thirty-four, thirty-nine, or forty-four dollars. Which one sold the most? A real catalog mailed out all three, to customers picked at random. The cheap one and the expensive one almost tied. The winner? Thirty-nine, with twenty-one sold. Three bigger tests agreed. Prices ending in nine sold more. The trick worked best on brand new clothes. Maybe a nine just looks like a bargain. So round the price up, then decide.
+
+The study is Anderson and Simester, [Effects of $9 Price Endings on Retail Sales: Evidence from Field Experiments](https://www.kellogg.northwestern.edu/faculty/anderson_e/htm/personalpage_files/Papers/Effects_of_9_Price_Endings_on_Retail_Sales.pdf), Quantitative Marketing and Economics, 2003. We opened the full paper on 30 December 2026.
+
+| Number | Meaning |
+|---|---|
+| 16, 21 and 17 sold | The first of four dresses in the pilot test, at $34, $39 and $44 (page 94). Three versions of a US mail-order catalog went to separate random groups of customers |
+| 54 dresses (small print) | 16 + 21 + 17 |
+| +35%, +15%, +7% (signs) | The extra demand for a $9 ending in studies 1, 2 and 3. The versions went to 20,000, 31,250 and 90,000 customers each. The 7% is for items without a "Sale" sign (page 104) |
+| +22% and +10% (signs) | Study 2: items new to the catalog against items it had sold before |
+
+We picked the first dress in the table. Over all four, the $9 prices sold 66, the prices $5 lower sold 46 and the prices $5 higher sold 45. The cheapest price didn't come last for every dress: of the other three, it came last for one, tied for first for one and came second for one.
+
+These are old tests from US clothing catalogs, so other shops may differ. The effect shrank as the tests got bigger, and in study 3 it only counts as clear once the price itself is taken into account. There were also signs that it is weaker next to a "Sale" sign, but the authors call that tentative. They don't know why it works, so the script says "maybe". The last line is our own advice, not a finding.

@@ -966,5 +966,52 @@
    ]
   ],
   "note": "From a simulation in a 2012 study."
+ },
+ "magic-nine": {
+  "voice": "af_heart",
+  "speed": 1.06,
+  "lines": [
+   [
+    "hook",
+    "The cheapest price lost. Same dress, three different price tags.",
+    0.35
+   ],
+   [
+    "guess",
+    "Thirty-four, thirty-nine, or forty-four dollars. Which one sold the most?",
+    2.1
+   ],
+   [
+    "how",
+    "A real catalog mailed out all three, to customers picked at random.",
+    0.4
+   ],
+   [
+    "result",
+    "The cheap one and the expensive one almost tied. The winner? Thirty-nine, with twenty-one sold.",
+    0.45
+   ],
+   [
+    "more",
+    "Three bigger tests agreed. Prices ending in nine sold more.",
+    0.4
+   ],
+   [
+    "new",
+    "The trick worked best on brand new clothes.",
+    0.4
+   ],
+   [
+    "why",
+    "Maybe a nine just looks like a bargain.",
+    0.4
+   ],
+   [
+    "rule",
+    "So round the price up, then decide.",
+    0.9
+   ]
+  ],
+  "note": "2003 study. 54 of these dresses sold."
  }
 }

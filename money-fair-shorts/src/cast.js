@@ -169,3 +169,16 @@ export function debtCard(to, at, w, h, col) {
   const g = group(to, at); mesh(box(w, h, 0.28, 0.13), col, { to: g }); mesh(box(w * 0.94, h * 0.1, 0.04, 0.01), C.ink, { to: g, at: [0, h * 0.4, 0.14], ink: 0 }); mesh(box(0.24, 0.18, 0.05, 0.03), goldPaint(), { to: g, at: [-w * 0.36, h * 0.17, 0.15], ink: 2 });
   for (const q of [-1, 1]) mesh(ball(0.13, 14, 10), C.ink, { to: g, at: [q * w * 0.24, -h / 2 - 0.03, 0.08], scale: [1.2, 0.6, 1.3], ink: 0 }); const eyes = new Eyes(g, [0.06, h * 0.14, 0.17], h * 0.36, h * 0.155, col), plate = new Sign(g, w * 0.86, h * 0.44, { at: [0, -h * 0.25, 0.13], frame: C.ink }); return { g, eyes, plate, w, h };
 }
+// a party dress on a shop stand, facing +z. About 2.2 high, its hem at 0.25
+export function dress(to, at, s = 1, col = C.red, dots = C.ivory) {
+  const g = group(to, at); g.scale.setScalar(s); mesh(drum(0.42, 0.1, 0.04, 30), C.gold, { to: g, at: [0, 0.05, 0] }); mesh(drum(0.05, 0.4, 0.01, 12), C.gold, { to: g, at: [0, 0.25, 0], ink: 3 }); const b = group(g, [0, 0.25, 0]);
+  mesh(lathe([[0, 0], [0.74, 0], [0.82, 0.05], [0.76, 0.18], [0.5, 0.68], [0.3, 1.0], [0.29, 1.08], [0.4, 1.36], [0.38, 1.52], [0.24, 1.6], [0, 1.6]]), col, { to: b }); mesh(new THREE.TorusGeometry(0.3, 0.06, 10, 34), C.gold, { to: b, at: [0, 1.04, 0], rot: [Math.PI / 2, 0, 0], ink: 3 }); mesh(new THREE.TorusGeometry(0.79, 0.05, 10, 44), dots, { to: b, at: [0, 0.06, 0], rot: [Math.PI / 2, 0, 0], ink: 3 });
+  for (const q of [-1, 1]) mesh(ball(0.2, 18, 14), col, { to: b, at: [q * 0.42, 1.44, 0], scale: [1, 0.85, 1] }); for (const [y, r, n, o] of [[0.32, 0.7, 11, 0], [0.62, 0.54, 9, 0.35], [1.28, 0.38, 7, 0.1]]) for (let i = 0; i < n; i++) { const a = o + (i / n) * 6.2832; mesh(ball(0.055, 10, 8), dots, { to: b, at: [Math.sin(a) * r, y, Math.cos(a) * r], ink: 0, cast: false }); }
+  mesh(drum(0.08, 0.2, 0.02, 14), C.gold, { to: b, at: [0, 1.68, 0], ink: 3 }); mesh(ball(0.12, 16, 12), goldPaint(), { to: b, at: [0, 1.84, 0], ink: 3 }); return { g, b };
+}
+// the number nine as a stage magician, facing +z. About 2.9 high with its hat
+export function nine(to, at, s = 1, col = C.red) {
+  const g = group(to, at), b = group(g); g.scale.setScalar(s); mesh(new THREE.TorusGeometry(0.62, 0.25, 18, 48), col, { to: b, at: [0, 1.62, 0] }); const path = new THREE.CatmullRomCurve3([[0.62, 1.62], [0.62, 1.15], [0.5, 0.72], [0.22, 0.38], [-0.16, 0.25]].map(p => new THREE.Vector3(p[0], p[1], 0)));
+  mesh(new THREE.TubeGeometry(path, 40, 0.25, 18), col, { to: b }); mesh(ball(0.25, 18, 14), col, { to: b, at: [-0.16, 0.25, 0] }); mesh(drum(0.44, 0.16, 0.04, 34), C.ivory, { to: b, at: [0, 1.62, 0], rot: [Math.PI / 2, 0, 0], ink: 3 }); const eyes = new Eyes(b, [0, 1.72, 0.13], 0.42, 0.18, col); mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 22, Math.PI), C.ink, { to: b, at: [0, 1.5, 0.13], rot: [0, 0, Math.PI], ink: 0 });
+  const hat = group(b, [0.1, 2.44, 0]); hat.rotation.z = -0.16; mesh(drum(0.58, 0.09, 0.03, 34), C.ink, { to: hat }); mesh(drum(0.36, 0.6, 0.05, 30, 0.42), C.ink, { to: hat, at: [0, 0.33, 0] }); mesh(drum(0.385, 0.13, 0.02, 30), C.gold, { to: hat, at: [0, 0.13, 0], ink: 0 }); return { g, b, eyes, hat };
+}

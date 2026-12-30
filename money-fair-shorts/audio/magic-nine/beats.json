@@ -1,0 +1,53 @@
+{
+ "duration": 31.88,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "The cheapest price lost. Same dress, three different price tags.",
+   "start": 0.25,
+   "end": 3.913
+  },
+  {
+   "id": "guess",
+   "text": "Thirty-four, thirty-nine, or forty-four dollars. Which one sold the most?",
+   "start": 4.263,
+   "end": 8.432
+  },
+  {
+   "id": "how",
+   "text": "A real catalog mailed out all three, to customers picked at random.",
+   "start": 10.532,
+   "end": 14.364
+  },
+  {
+   "id": "result",
+   "text": "The cheap one and the expensive one almost tied. The winner? Thirty-nine, with twenty-one sold.",
+   "start": 14.764,
+   "end": 20.093
+  },
+  {
+   "id": "more",
+   "text": "Three bigger tests agreed. Prices ending in nine sold more.",
+   "start": 20.543,
+   "end": 24.061
+  },
+  {
+   "id": "new",
+   "text": "The trick worked best on brand new clothes.",
+   "start": 24.461,
+   "end": 26.473
+  },
+  {
+   "id": "why",
+   "text": "Maybe a nine just looks like a bargain.",
+   "start": 26.873,
+   "end": 28.776
+  },
+  {
+   "id": "rule",
+   "text": "So round the price up, then decide.",
+   "start": 29.176,
+   "end": 30.981
+  }
+ ]
+}

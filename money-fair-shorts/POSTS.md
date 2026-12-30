@@ -365,3 +365,23 @@ Video: `debt-race.mp4`. Cover: [`cover-debt-race.jpg`](brand/cover-debt-race.jpg
 > #debt #creditcard #personalfinance #moneytips #learnontiktok
 
 For Instagram, swap the last hashtag for `#reels`.
+
+### The cheapest price sold the least
+
+Video: `magic-nine.mp4`. Cover: [`cover-magic-nine.jpg`](brand/cover-magic-nine.jpg)
+
+> A US clothing catalog mailed out the same dress at three prices, each to its own random group of customers.
+>
+> At $34 it sold 16. At $44 it sold 17. At $39 it sold 21.
+>
+> That's a small test. The same researchers then ran three bigger ones, and prices ending in 9 sold about 35%, 15% and 7% more. In the second test the effect was about twice as big for new items as for ones sold before.
+>
+> Nobody knows for sure why it works. Looking like a bargain is one idea.
+>
+> Would you have picked $39?
+>
+> Source: Anderson and Simester, Quantitative Marketing and Economics, 2003. Voice: AI.
+>
+> #money #shopping #psychology #moneyfacts #learnontiktok
+
+For Instagram, swap the last hashtag for `#reels`.
