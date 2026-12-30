@@ -10,7 +10,7 @@
 
 **The subject is the biggest problem we found.** Among small channels whose subject is money, 2.6% had a Short above 10,000 views among their ten latest listed. Among channels we found by searching for odd little stories, it was 35%. Among those that really do tell stories about one person doing one odd thing, it was 47%. The first group includes tests of investing strategies, which is what we make.
 
-**So yes, there is something that can help.** Change the subject. Keep the tin toys, the characters and the honesty, and use them to tell odd stories, true and made up, with physics showdowns and rigged games alongside. The plan does that with a rebrand on 15 January, after the last scheduled film.
+**So yes, there is something that can help.** Change the subject and the look, and keep the honesty. Tell odd stories, true and made up, as if real life were a video game, with physics showdowns and rigged games alongside. The plan does that with a rebrand on 15 January, after the last scheduled film.
 
 ## 1. A short history of things that spread
 
@@ -124,7 +124,9 @@ All the numbers are in [subjects.csv](subjects.csv). The gap between the money g
 
 **Cons are weaker than they look.** Famous cheats and cons reached 12%, and crime 11%.
 
-**A toy world isn't a draw by itself.** Channels about toys and miniature worlds reached 15%. The look can set us apart, but the story has to do the work.
+**A toy world isn't a draw.** Channels about toys and miniature worlds reached 15%.
+
+**No look is a safe bet.** We compared 12 visual styles the same way, across about 630 small channels, and drew a second sample for the three leaders. Pixel art reached 50% and then 51%, hand-drawn 35% and then 30%, and dreamlike places 33% and then 9%. The other nine sat between 10% and 22%. But nearly all the pixel-art winners make one kind of cartoon that looks aimed at small children, so the score says little about pixel art for older viewers. The full table, the doubts and the raw rows are in [weird-side-quests/](../weird-side-quests/README.md).
 
 **Titles matter less than we expected.** We compared titles inside the same channel, across 1,635 channels:
 
@@ -160,7 +162,7 @@ Dramatic words show no clear gain. "How" and "what if" titles do a little better
 
 ## 8. Looking honestly at The Money Fair
 
-**What is good.** The look is original and readable. The cast is there: a boss cat, a tortoise, a robot, a hundred ducks. Every number has a source. A film a day gets made without help, which most channels can't do. And the Shorts get their first audience reliably, while most small money channels don't even get that. The cartoon is earning its place in the feed.
+**What is good.** The look is readable and the cast is easy to tell apart, though the tin toys look dated and don't draw people by themselves. Every number has a source. A film a day gets made without help, which most channels can't do. And the Shorts get their first audience reliably, while most small money channels don't even get that. Something about the cartoon is earning its place in the feed.
 
 **What isn't working.**
 
@@ -177,6 +179,7 @@ Dramatic words show no clear gain. "How" and "what if" titles do a little better
 - Why any single video went viral. All of this is about odds.
 - Whether a subject change *causes* more reach. The subject comparison is observational. The plan can compare three new formats, but it changes too much at once to prove that the subject was the cause.
 - TikTok and Instagram by subject. We could only count YouTube.
+- Whether our new look works. It borrows from pixel art but uses adult characters and true stories, and we found no small channel doing the same.
 - What is said in the breakout Shorts. YouTube blocked the captions, so we used titles and frames.
 - Several vendor studies come from companies that sell video tools. We used them for direction and preferred studies that compare a creator with themselves.
 - We found no randomised test of hooks, pace, loops or characters in short animated video.
