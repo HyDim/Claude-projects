@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Jersey;src:url(node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2)}
+body{margin:0;width:1080px;height:1920px;position:relative;overflow:hidden;background:#000}canvas{position:absolute;inset:0;width:1080px;height:1920px}</style>
+<canvas></canvas><div id="t"></div><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">const q=new URLSearchParams(location.search);await Promise.all([document.fonts.load('40px Jersey')]);const m=await import('./'+q.get('s')+'.js');m.default(+q.get('n'),document.getElementById('t'));await new Promise(r=>setTimeout(r,300));window.done=1</script>
