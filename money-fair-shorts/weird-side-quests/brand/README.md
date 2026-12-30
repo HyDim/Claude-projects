@@ -13,7 +13,7 @@ It makes no promise that every story is true, because some films are tall tales.
 | YouTube | No channel at that address |
 | TikTok | No account at that address |
 | Instagram | Couldn't check without logging in |
-| Trademarks | Not checked |
+| Trademarks | A web search found no show, game or trademark called Weird Side Quests. The EU and US registers themselves weren't searched |
 
 **One thing to look at before we commit.** Plenty of shows use "side quest" in their name. The closest is Side Quest Guys, a comedy podcast that also covers odd news, and one listing shows its name with a registered trademark sign. Check the EU and US trademark registers first.
 
@@ -67,7 +67,7 @@ A face, the odd thing, and as few words as possible. The cover asks the question
 
 > Quest: buy 12,150 puddings.
 > Reward: ???
-> True story, 1999. Source: snopes.com/fact-check/pudding-on-the-ritz
+> True story, 1999. Source: UC Davis, 2000
 >
 > What's the strangest thing you'd do for a free flight?
 

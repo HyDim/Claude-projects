@@ -6,3 +6,7 @@ audio/*/mix.wav
 __pycache__/
 # Finished films stay off GitHub (about 20 MB each). The first nine were added before this rule.
 videos/*.mp4
+
+# side quests: sound can be made again from the script
+weird-side-quests/films/*/*.wav
+weird-side-quests/src/fr/

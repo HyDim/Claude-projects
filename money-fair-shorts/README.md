@@ -1,5 +1,7 @@
 # The Money Fair
 
+**From 15 January 2027 the channel is [Weird Side Quests](weird-side-quests/README.md), with new stories and a new look.** This page covers the 23 money films. The last one goes out on 14 January.
+
 Twenty-three short 3D cartoons about money. Most show what we found while testing trading ideas for [qbot](../stock-quant-bot/); the rest come from published studies and records. They are vertical (1080 × 1920), have captions and a voice-over, and are ready to post as Reels, Shorts or TikToks.
 
 | Video | Length | What it teaches |

@@ -1,5 +1,7 @@
 # Notes
 
+**Since 30 December 2026: new films are made in [`weird-side-quests/`](weird-side-quests/NOTES.md).** The money films run until 14 January. The part on posting below stays valid.
+
 ## Plan and state
 
 - [x] Three videos about findings from `stock-quant-bot/research`: grid bots, big winners and losers, copying insiders
@@ -8,7 +10,7 @@
 - [x] Five made on 26 December: gold against stocks, all at once or monthly, the 60% coin, how long banknotes last, the sunken stone money
 - [x] One made on 27 December from a new study: the auction where the loser pays too
 - [x] One made on 28 December (the 5-cent price) and one on 29 December (which debt to pay first)
-- [ ] 33 more for the test, one a day until 15 February. Topics can come from new research. [TEST_PLAN.md](TEST_PLAN.md) has the rules and `experiments/2027-01.csv` the order
+- [x] One made on 30 December (three price tags), the last money film. The 32 after it were cancelled, see [ideas/unmade-money-topics.md](ideas/unmade-money-topics.md)
 - [ ] Spare ideas: how often a start was still down after 1, 5, 10 and 15 years (the numbers are at the end of `facts/backlog_numbers.py`), adding a little every month, which day of the month is best to buy (research 06, section 6.6), and why losing 90% means you need ten times your money. Moved out of the table on 26 December: Of those who day-traded for 300 days, 97% lost money (research 02, section 10); How many days does the market go up? Barely more than a coin (new test on S&P 500 prices); The best and worst single days, and how close together they came (new test on S&P 500 prices). Moved out on 27 December: A PC left on for a trading bot costs more than €300 can be expected to earn (research 18). Found on 27 December and not checked yet: a professor's class is said to have bid up to $2,000 for a $20 bill ([Murnighan, 2002](https://journals.sagepub.com/doi/10.1177/105256290202600105)). We couldn't open the paper, so don't use the number without it. From China: the zero-rupee note ([ideas/2026-12-china.md](ideas/2026-12-china.md)) From 28 December, not opened yet: a study where [about a third of people chose to receive less money](https://www.sciencedirect.com/science/article/pii/S2214804318300922), and private tokens that shops handed out when small coins ran short. Moved out on 29 December: A home stock market had a record year, and the fund you could buy made less (research 15). Found on 29 December: people with several cards split payments by the size of each balance and [underpay the dearest card](https://www.nber.org/papers/w24161), numbers not checked yet. Found on 30 December: a 2026 check of famous money puzzles [in 21 countries](https://doi.org/10.1093/jcr/ucag022) with 5,589 people, for example that we accept a higher price for the same drink from a fancy resort than from a run-down shop (held in 20 of 21 countries). The exact shares still have to be found. Not opened yet: a test on [over 800 vending machines](https://knowledge.uchicago.edu/records/8v3yz-xrr12).
 
 ## Decisions
@@ -51,7 +53,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `old-notes` | Sun 27 Dec 2026 |
 | `unlucky-duck` | Mon 28 Dec 2026 |
 | `mattress-money` | Tue 29 Dec 2026 (on YouTube through Windsor.ai) |
-| `safety-button` | Wed 30 Dec 2026 |
+| `safety-button` | Wed 30 Dec 2026 (the first one through Zernio, public at 19:01) |
 | `snail-mail` | Thu 31 Dec 2026 |
 | `best-monkey` | Fri 1 Jan 2027 |
 | `joke-coins` | Sat 2 Jan 2027 |
@@ -61,7 +63,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `ten-days` | Wed 6 Jan 2027 |
 | `gold-race` | Thu 7 Jan 2027 (YouTube through Zernio) |
 | `all-at-once` | Fri 8 Jan 2027 (scheduled on all three) |
-| `lucky-coin` | Sat 9 Jan 2027 (uploaded, cover at 33350 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
+| `lucky-coin` | Sat 9 Jan 2027 (scheduled on all three) |
 | `stone-money` | Sun 10 Jan 2027 (uploaded, cover at 15383 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
 | `one-more-bid` | Mon 11 Jan 2027 (uploaded, cover at 14383 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
 | `stuck-price` | Tue 12 Jan 2027 (uploaded, cover at 26750 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
@@ -69,7 +71,7 @@ One video a day, weekends included, the same everywhere: TikTok and Instagram at
 | `magic-nine` | Thu 14 Jan 2027 (uploaded, cover at 32150 ms, scheduled on YouTube, needs a free slot for TikTok and Instagram) |
 
 - **From 29 December 2026 Buffer doesn't publish YouTube Shorts automatically on the free plan.** Its [status page](https://status.buffer.com/incidents/01MAXG6MM1ZKYW6FGK1T90CEA1) says so, gives no end date, and says Shorts already scheduled will fail unless they are switched to Notify Me (a phone reminder to post by hand). `mattress-money` failed on YouTube that evening and a retry was refused. TikTok and Instagram aren't affected. The user wants another tool for YouTube, and it has to be free. TikTok and Instagram stay on Buffer.
-- **YouTube goes through [Zernio](https://zernio.com/pricing) from 30 December 2026** (the user's choice, connected to Claude as "Zernio MCP"). Free for two accounts, no card, 50 posts a day per account. All videos from 30 December to 14 January are scheduled there at 19:00 Sofia, and the waiting YouTube posts in Buffer are deleted. The first real proof is the post of 30 December. How to post: `create_post` with `platform: youtube`, `scheduledFor` plus `timezone: Europe/Sofia`, `externalId: moneyfair-yt-<name>`, category 27, not made for kids, `containsSyntheticMedia: true`. The film is the public link of the Buffer upload, and Zernio may only fetch it at posting time, so don't delete uploads in Buffer. Never add a card there.
+- **YouTube goes through [Zernio](https://zernio.com/pricing) from 30 December 2026** (the user's choice, connected to Claude as "Zernio MCP"). Free for two accounts, no card, 50 posts a day per account. All videos from 30 December to 14 January are scheduled there at 19:00 Sofia, and the waiting YouTube posts in Buffer are deleted. The post of 30 December proved it: it was public within two minutes. How to post: `create_post` with `platform: youtube`, `scheduledFor` plus `timezone: Europe/Sofia`, `externalId: moneyfair-yt-<name>`, category 27, not made for kids, `containsSyntheticMedia: true`. The film is the public link of the Buffer upload, and Zernio may only fetch it at posting time, so don't delete uploads in Buffer. Never add a card there.
 - **If Zernio stops working:** our own Google Cloud project with YouTube's upload API. It allows [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost) and no longer forces videos from unverified projects to private ([2 November 2026](https://developers.google.com/youtube/v3/revision_history)). Windsor.ai, also connected, can upload one YouTube video a week for free, counted from Monday midnight Pacific time. `mattress-money` went out that way on 29 December.
 - **Never two YouTube Shorts within 24 hours.** Buffer's free plan sends one per channel, and a second one fails. It counts hours, not calendar days, so keep the same time each day. YouTube moved to 19:00 because Saturday 26 December had been left empty and its video went out late, at 18:46.
 - After any change to the schedule, list the posts and check every day from today on, one by one.

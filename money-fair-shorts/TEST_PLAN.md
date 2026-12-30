@@ -1,5 +1,7 @@
 # Test plan
 
+> **Stopped early.** On 30 December 2026 the user decided to rebrand after 14 January, so this test ends with 14 counted videos instead of 46. That is too few to name a winning opening, format or ending. The [channel plan](research/2026-12-channel-plan.md) has the next test and its rules. Posting times and the monthly routine below stay.
+
 One video a day to find out which openings, formats and endings work. The first test video goes out on Sunday 27 December 2026. The order is a table in [`experiments/`](experiments/).
 
 ## Posting times
@@ -82,4 +84,4 @@ Results stay out of this public repo. Only the conclusions go below.
 
 ## What we learned
 
-Nothing yet. The first review is on 28 January 2027 and the verdict on 28 February.
+The openings, formats and endings were never decided, because the test stopped early. The first review, on 28 January 2027, looks at the last money films and the first side quests.

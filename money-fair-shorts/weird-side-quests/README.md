@@ -1,10 +1,10 @@
 # Weird Side Quests
 
-30 December 2026. This folder is the proposed change of name, look and theme for the channel. Nothing here is live.
+The Money Fair becomes Weird Side Quests on 15 January 2027. The last money film goes out on 14 January, and until then nothing on the channel changes. The user decided this on 30 December 2026.
 
 ![The test clip](side-quest-test.gif)
 
-[Watch it with sound](side-quest-test.mp4) (12 seconds, no voiceover yet)
+[Watch the first test with sound](side-quest-test.mp4) (12 seconds, no voice). The full pudding film was finished on 30 December. Finished films stay off GitHub.
 
 ## The idea
 
@@ -25,6 +25,12 @@ The other two formats in the plan, boss fights and rigged quests, use the same m
 | | |
 |---|---|
 | [`brand/`](brand/README.md) | The name, profile picture, banner, sample video cover and descriptions for YouTube, TikTok and Instagram |
+| [`WRITING.md`](WRITING.md) | The rules for a film: sources, script, pictures, post text |
+| [`plan.csv`](plan.csv) | What goes out on which day, 15 January to 13 February |
+| [`POSTS.md`](POSTS.md) | Titles and post texts |
+| [`SWITCH.md`](SWITCH.md) | What to change in the three apps on 14 January |
+| [`films/`](films/) | One folder per film: the script and the scene |
+| [`NOTES.md`](NOTES.md) | How to make a film, decisions and traps |
 | [`side-quest-test.mp4`](side-quest-test.mp4) | The test clip |
 | [`data/`](data/README.md) | Every count behind this page, channel by channel |
 | [`src/`](src/README.md) | The code that draws the clip and the brand pictures |
@@ -79,10 +85,10 @@ All of these are counts from YouTube search on one day. They show odds, not caus
 
 ## Is the pudding story true?
 
-Yes. In 1999 a man in California bought 12,150 puddings for $3,140 and sent in the bar codes for about 1.25 million air miles. [Snopes](https://www.snopes.com/fact-check/pudding-on-the-ritz/) rates it true. We don't name him, and our character isn't drawn from him.
+Yes. In 1999 a man in California bought 12,150 puddings for $3,140 and sent in the bar codes for about 1.25 million air miles. [His university told the story](https://www.ucdavis.edu/news/engineer-finds-sweet-travel-deal-cups-pudding) in February 2000, and [Snopes](https://www.snopes.com/fact-check/pudding-on-the-ritz/) covers it too. The university counted 12,500 puddings; later accounts say 12,150, and that some labels came off soup. We don't name him, and our character isn't drawn from him.
 
 ## What happens next?
 
-1. Finish the pudding story as a full film with a voice.
-2. Make a second film about somebody else, to see whether the idea holds up and how long a new person and room take.
-3. Decide. The scheduled films still run until 14 January either way.
+1. One new film a day, in the order of `plan.csv`, so about two weeks are ready before the switch.
+2. On 14 January, after the last money film, the name, pictures and texts change. [SWITCH.md](SWITCH.md) has the steps.
+3. On 21 February we decide with the rules in the [channel plan](../research/2026-12-channel-plan.md).

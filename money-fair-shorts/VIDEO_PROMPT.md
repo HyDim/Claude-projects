@@ -1,5 +1,7 @@
 # The video prompt
 
+> The last film written with this goes out on 14 January 2027. New films follow [Weird Side Quests: how to write one](weird-side-quests/WRITING.md).
+
 How a new Money Fair video gets written. In use since the tenth video. From the test on, the opening, format and ending of each video come from the month's table in [TEST_PLAN.md](TEST_PLAN.md).
 
 ## Finding a topic
