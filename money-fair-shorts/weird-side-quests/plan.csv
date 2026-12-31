@@ -1,6 +1,6 @@
 date,film,title,format,truth,source or idea,state
 2027-01-15,puddings,"He bought 12,150 puddings",Side quest,true,"UC Davis, 2000 https://www.ucdavis.edu/news/engineer-finds-sweet-travel-deal-cups-pudding",done
-2027-01-16,stop-the-train,How many villagers stop a train?,Boss fight,own simulation,Own simulation,to make
+2027-01-16,stop-the-train,How many villagers stop a train?,Boss fight,own simulation,Own simulation (films/stop-the-train/sim.py),done
 2027-01-17,guard,The guard counts everyone who leaves,Side quest,made up,They take the building with them,to make
 2027-01-18,claw,The claw let go nine times,Rigged quest,real source,"Full grip on 1 play in 10 by default, manual https://arcade-museum.com/manuals-arcade/F/Fun-Zone-User-Manual-REV-1_00004.pdf",to make
 2027-01-19,emperor,He made himself emperor. Nobody stopped him,Side quest,true,"San Francisco, 1859, Emperor Norton https://en.wikipedia.org/wiki/Emperor_Norton",to make

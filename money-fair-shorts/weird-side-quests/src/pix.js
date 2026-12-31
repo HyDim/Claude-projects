@@ -12,7 +12,7 @@ void main(){vec2 p=1./vec2(${W}.,${H}.);vec3 c=texture2D(t,v).rgb;c=pow(clamp(c*
 c+=by(gl_FragCoord.xy)*.055;vec3 z=pal[0];float bd=9.;for(int i=0;i<${PAL.length};i++){vec3 e=(c-pal[i])*vec3(.9,1.2,.8);float m=dot(e,e);if(m<bd){bd=m;z=pal[i];}}
 if(o>.5){vec3 g=c*.36;bd=9.;for(int i=0;i<${PAL.length};i++){vec3 e=(g-pal[i])*vec3(.9,1.2,.8);float m=dot(e,e);if(m<bd){bd=m;z=pal[i];}}}gl_FragColor=vec4(z,1.);}`}))}
 const idv='varying float z;varying vec3 q;void main(){vec4 w=vec4(position,1.);q=vec3(0.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;q=fract(instanceMatrix[3].xyz*vec3(3.17,5.31,7.77));\n#endif\nvec4 e=modelViewMatrix*w;z=-e.z;gl_Position=projectionMatrix*e;}',idm={};
-const idMat=(m)=>idm[m.uuid]||=new THREE.ShaderMaterial({uniforms:{i:{value:V(m.userData.id/97%1,m.userData.id/31%1,(m.userData.many||0)/3)}},vertexShader:idv,fragmentShader:'varying float z;varying vec3 q;uniform vec3 i;void main(){gl_FragColor=vec4(fract(i+q),1.-z/60.);}',side:2});
+const idMat=(m)=>idm[m.uuid]||=new THREE.ShaderMaterial({uniforms:{i:{value:V(m.userData.id/97%1,m.userData.id/31%1,(m.userData.many||0)/3)},s:{value:m.userData.solid?0:1}},vertexShader:idv,fragmentShader:'varying float z;varying vec3 q;uniform vec3 i;uniform float s;void main(){gl_FragColor=vec4(fract(i+q*s),1.-z/60.);}',side:2});
 // LS: [light, position, target, softness]; dome: sky light aimed at `aim`
 export function shoot(scene,cam,p,l,LS,dome,seed,n,aim=V(0,1.2,0)){
  const Q=rng(seed);r.setRenderTarget(sum);r.setClearColor(0,1);r.clear();acc.material.uniforms.k.value=1/n;

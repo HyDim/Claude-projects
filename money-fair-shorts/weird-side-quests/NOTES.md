@@ -4,8 +4,8 @@
 
 - [x] Name, look, brand pictures, test clip, research (PR #3, merged into our branch on 30 December 2026)
 - [x] The user decided on 30 December: rebrand after the 14 January video
-- [x] First full film: `puddings`, for Friday 15 January
-- [ ] 29 more, one a day, in the order of [`plan.csv`](plan.csv). Try to have ten finished on 14 January
+- [x] Two films: `puddings` (15 January) and `stop-the-train` (16 January)
+- [ ] 28 more, one a day, in the order of [`plan.csv`](plan.csv). Try to have ten finished on 14 January
 - [ ] 14 January after 19:00: the user changes name, pictures and texts with [SWITCH.md](SWITCH.md)
 - [ ] 29 January: look for faults only (sound, captions, "Shown in feed")
 - [ ] 21 February: decide with the rules in the [channel plan](../research/2026-12-channel-plan.md)
@@ -40,6 +40,8 @@ python tools/check.py ../videos/<film>.mp4
 
 - One browser draws on a single core however many pages it has. The render starts four browsers.
 - A sign hidden behind the card is the usual mistake. Check every still with the card on.
+- Buffer still counts today's posts as waiting until they go out at 18:30. At noon a slot is free only if nothing was added the evening before.
+- `crowd()` in `src/kit.js` draws many simple villagers at once. Never mirror an instanced shape with a negative scale: it turns black.
 - The Internet Archive and Snopes can't be opened from the cloud session. Look for the original publisher's live page.
 
 ## Schedule
@@ -49,3 +51,4 @@ Same times and tools as before, see [Posting in the main notes](../NOTES.md#post
 | Film | Goes out | Cover moment | State |
 |---|---|---|---|
 | `puddings` | Fri 15 Jan 2027 | 32000 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |
+| `stop-the-train` | Sat 16 Jan 2027 | 28500 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |

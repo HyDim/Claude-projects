@@ -43,6 +43,8 @@ FX = {
     "plane": lambda: .3 * flt(np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(75, 110, len(T(1.8)))) / SR)), 900) * np.sin(np.pi * T(1.8) / 1.8) ** 2,
     "reward": lambda: .42 * seq([(i * .085, sq(f, .5, 6, .25)) for i, f in enumerate((523, 659, 784, 1047, 1319))] + [(.48, .45 * (sq(523, 1.4, 2.6, .25) + sq(784, 1.4, 2.6, .25) + sq(1319, 1.4, 2.6, .25)))]),
     "flop": lambda: .3 * seq([(0, sq(hz(64), .25, 7)), (.2, sq(hz(63), .25, 7)), (.4, sq(np.linspace(hz(62), hz(55), len(T(.6))), .6, 3))]),
+    "whistle": lambda: .22 * sum(sq(f, .7, 1.2, .5) for f in (587, 740, 880)) * np.minimum(1, T(.7) / .05), "chug": lambda n=8: .5 * seq([(i * .17, nz(.14, 22, 200, 2600) * (1 if i % 2 else .6)) for i in range(n)], .4),
+    "quack": lambda: .3 * seq([(i * .17, sq(np.linspace(430, 300, len(T(.13))), .13, 7, .2)) for i in range(2)], .4), "screech": lambda: .22 * (nz(1.1, 1.2, 1800, 6500) + .5 * sq(np.linspace(1900, 1250, len(T(1.1))), 1.1, 1.2, .3)) * np.sin(np.pi * T(1.1) / 1.1) ** .5,
     "splash": lambda: .7 * nz(.7, 6, 350, 4200), "whoosh": lambda: .6 * nz(.5, 1, 500, 3500) * np.sin(np.pi * T(.5) / .5) ** 2, "boing": lambda: .35 * sq(220 * (1 + .6 * np.sin(2 * np.pi * 7 * T(.6))), .6, 5, .25), "bell": lambda: .4 * np.sin(2 * np.pi * 880 * T(1.2)) * np.exp(-T(1.2) * 3), "crash": lambda: seq([(0, thud(50, .8)), (0, .9 * nz(1.0, 5, 120, 6000))]),
 }
 v, sr = sf.read(D + "/voice.wav"); v = resample_poly(v, 2, 1); B = json.load(open(D + "/beats.json")); b = {x["id"]: x for x in B["beats"]}; N = len(v); fx = np.zeros(N + SR * 3); mu = np.zeros(N + SR * 3)

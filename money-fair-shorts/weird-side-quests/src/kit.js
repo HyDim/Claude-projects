@@ -27,6 +27,9 @@ export function person(p,at,o){const M=G(p,at),bod=G(M),{skin,lid,nose,hair}=o,w
  if(o.hat==='emperor'){part();A(h,S(.5),'#131a38',[0,.56,0],[0,0,0],[1.25,.55,.42]);part();A(h,new THREE.TorusGeometry(.5,.035,8,40,Math.PI),'#e3a336',[0,.55,.12],[0,0,0],[1.24,.55,1]);part();A(h,limb([[0,.72,.2],[.06,.98,.16],[.22,1.12,.1]],[.07,.1,.02],16,10),'#b8402f')}
  if(o.hat==='cap'){part();A(h,S(.44),o.hatc||'#3c5aa8',[0,.3,-.03],[0,0,0],[.95*w,.8,.95]);part();A(h,S(.3),o.hatc||'#3c5aa8',[0,.36,.32],[.15,0,0],[1.05,.13,.9])}
  let pot;if(o.hat==='pot'){pot=G(h,[0,.36,-.02]);part();A(pot,L([[.47,0],[.45,.03],[.44,.34],[.38,.42],[0,.43]],36),mat('#8a8d88',{side:2,roughness:.4}));part();A(pot,B(.62,.07,.1,.03),'#3b2418',[.72,.12,0])}
+ if(o.hat==='baker'){part();A(h,L([[.4,.3],[.4,.6],[.52,.78],[.5,1],[.3,1.12],[0,1.14]],40),mat('#fff8e6',{side:2}),[0,.12,-.02])}
+ if(o.hat==='veil'){part();A(h,L([[.62,-1],[.55,-.2],[.47,.35],[.3,.58],[0,.66]],40),mat('#f6fff0',{side:2}),[0,.1,-.2],[-.12,0,0],[1,1,.75]);part();for(let i=0;i<7;i++){const a=(i/6-.5)*2.2;A(h,S(.075),i%2?'#e8b24a':'#fff0cf',[Math.sin(a)*.38,.62,Math.cos(a)*.26-.05])}}
+ if(o.boots)for(const s of[-1,1]){part();A(M,limb([[s*.2,.5,0],[s*.22,.2,.06]],[.15,.13],6,10),o.pants||'#22326b');part();A(M,S(.17),o.boots,[s*.23,.12,.16],[-.25,0,0],[.95,.75,1.5])}
  if(o.gold)for(const s of[-1,1]){part();A(M,S(.2),'#e3a336',[s*.44,1.78,.02],[0,0,0],[1.1,.5,1])}
  const arms=[-1,1].map(s=>{part();const u=A(M,S(.1),mat(o.sleeve||o.top));part();return{s,u,h:A(M,S(.13),skin,[0,0,0],[0,0,0],[1,.9,.9])}});let was='';
  const R=o.seed||1,q={g:M,head:h,body:bod,pot,belly,
@@ -35,6 +38,16 @@ export function person(p,at,o){const M=G(p,at),bod=G(M),{skin,lid,nose,hair}=o,w
   act(t,{look=[0,0],lid:ld=.42,brow=-.12,up=0,mouth:m=[1.1,.35],tilt=0,nod=0,turn=0,talk=false,bob=1}={}){const br=Math.sin(t*2.2+R)*.012*bob;bod.scale.y=1+br;h.position.y=2.12+br*1.5;h.rotation.set(nod,turn,tilt);
    const bl=((t*1.0+R*.77)%2.9)<.12;eyes.forEach((e,i)=>{e.position.x=(i?1:-1)*.16*w+look[0];e.position.y=.15+look[1]});lids.forEach(e=>{e.rotation.x=bl?1.05:mix(-.95,1.05,ld)});brows.forEach((e,i)=>{e.position.y=.4+up*.045;e.position.z=.35-up*.03;e.rotation.z=(i?1:-1)*brow});const tk=talk?Math.abs(Math.sin(t*13+R))*.8:0;mouth.scale.set(m[0],m[1]+tk,.4)}};
  q.hands([-.24,1.15,.68],[.24,1.15,.68]);q.act(0);return q}
+
+// Many simple townspeople in one go. list: {x,z,side,skin,top,hair,seed}; place(i,t) -> {y,lean,roll,look} or null while that one isn't there
+export function crowd(p,list){const a=list.map((v,i)=>({...v,i})),two=[1,-1].map(s=>[s,a.filter(v=>(v.side||1)===s)]).filter(x=>x[1].length).map(([s,l])=>half(p,l,s));return(place,t)=>two.forEach(f=>f(place,t))}
+// everyone on one side of the rope; k = 1 or -1 says which side it is on
+function half(p,list,k){const N=list.length,q=(r,a=20,b=14)=>new THREE.SphereGeometry(r,a,b),white=mat('#fff',{side:2}),bits=[
+  ['top',L([[0,0],[.5,0],[.56,.25],[.55,.8],[.47,1.25],[.3,1.55],[.16,1.66],[0,1.66]],20),[0,.35,0],[1,1,.8]],['trim',new THREE.TorusGeometry(.25,.06,8,18),[0,1.92,.02],[1,.85,1],[Math.PI/2,0,0]],['skin',q(.42),[0,2.2,.02],[.92,1.18,.92]],['hair',q(.44),[0,2.36,-.08],[.96,.98,.86]],['nose',q(.13),[0,2.09,.42],[1,1.1,1]],
+  ['eye',q(.125),[-.16,2.27,.31],[1,1.1,.7]],['eye',q(.125),[.16,2.27,.31],[1,1.1,.7]],['ink',q(.05,10,8),[-.16,2.27,.405],[1,1.15,.4],0,1],['ink',q(.05,10,8),[.16,2.27,.405],[1,1.15,.4],0,1],['mouth',q(.07,10,8),[0,1.88,.36],[1.3,.7,.4]],
+  ['boot',q(.17),[-.23,.12,.16],[.95,.75,1.5]],['boot',q(.17),[.23,.12,.16],[.95,.75,1.5]],['top',limb([[-.38*k,1.72,.02],[-.2*k,1.3,.42],[.42*k,1.32,.78]],[.15,.14,.13],10,8),[0,0,0],[1,1,1]],['top',limb([[.4*k,1.72,.02],[.56*k,1.32,.2],[.48*k,1.32,.52]],[.15,.14,.13],10,8),[0,0,0],[1,1,1]],['skin',q(.14),[.46*k,1.32,.82],[1,1,1]],['skin',q(.14),[.5*k,1.32,.54],[1,1,1]]];
+ const fix={eye:'#fff8e6',ink:'#0c0f14',mouth:'#3a1418',boot:'#2a120f',trim:'#efe3c4'},ms=bits.map(([k,g],j)=>{const m=new THREE.InstancedMesh(g,white,N);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.userData.id=part();m.userData.many=1+j%2;list.forEach((v,i)=>m.setColorAt(i,new THREE.Color(fix[k]||v[k])));p.add(m);return m}),d=new THREE.Object3D(),e=new THREE.Object3D(),M4=new THREE.Matrix4();d.rotation.order='YXZ';
+ return(place,t)=>{list.forEach((v,i)=>{const w=place(v.i,t);d.position.set(v.x,w?w.y||0:-50,v.z);d.rotation.set(w?.lean||0,w?.turn||0,w?.roll||0);d.scale.setScalar(w?1:.001);d.updateMatrix();bits.forEach(([,,at,sc,ro,look],j)=>{e.position.set(...at);if(look&&w)e.position.x+=(w.look||0);e.rotation.set(...(ro||[0,0,0]));e.scale.set(...sc);e.updateMatrix();ms[j].setMatrixAt(i,M4.multiplyMatrices(d.matrix,e.matrix))})});ms.forEach(m=>m.instanceMatrix.needsUpdate=true)}}
 
 // ---- puddings
 const potG=L([[0,0],[.13,0],[.17,.02],[.2,.24],[.215,.25],[0,.25]],20),foilG=L([[0,.25],[.225,.25],[.225,.285],[0,.29]],20);
