@@ -35,3 +35,18 @@ Video: `stop-the-train.mp4`. Cover: [`cover-stop-the-train.png`](brand/cover-sto
 > Our own simulation. Voice: AI.
 >
 > #train #physics #simulation #sidequest #learnontiktok
+
+### The guard counts everyone who leaves
+
+Video: `guard.mp4`. Cover: [`cover-guard.png`](brand/cover-guard.png)
+
+> Quest: get twelve thieves past one guard.
+> Reward: ???
+>
+> He counts everyone who walks out of the museum, and he never looks away from the door.
+>
+> How would you get out?
+>
+> Made-up quest, we wrote this one ourselves. Voice: AI.
+>
+> #comedy #animation #heist #sidequest #learnontiktok
