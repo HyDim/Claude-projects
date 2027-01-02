@@ -50,3 +50,20 @@ Video: `guard.mp4`. Cover: [`cover-guard.png`](brand/cover-guard.png)
 > Made-up quest, we wrote this one ourselves. Voice: AI.
 >
 > #comedy #animation #heist #sidequest #learnontiktok
+
+### The claw let go nine times
+
+Video: `claw.mp4`. Cover: [`cover-claw.png`](brand/cover-claw.png)
+
+> Quest: win the bear.
+> Reward: ???
+>
+> He had it nine times. The claw had other plans.
+>
+> This is one machine, and the owner can change the setting. Want to spot it? Watch somebody else play first. If the claw grabs tight and goes soft on the way to the hole, it wasn't their hands.
+>
+> How many tries before you walk away?
+>
+> Source: a claw machine's user manual, "Claw Strength Set up", page 6 in its contents list, arcade-museum.com. Voice: AI.
+>
+> #clawmachine #arcade #rigged #sidequest #learnontiktok

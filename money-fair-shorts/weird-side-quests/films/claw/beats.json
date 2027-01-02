@@ -1,0 +1,77 @@
+{
+ "duration": 28.86,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "He had it. Then the claw let go.",
+   "start": 0.12,
+   "end": 1.779
+  },
+  {
+   "id": "again",
+   "text": "He pays again. It lets go again.",
+   "start": 2.079,
+   "end": 3.946
+  },
+  {
+   "id": "nine",
+   "text": "Nine tries. Nine drops.",
+   "start": 4.246,
+   "end": 6.067
+  },
+  {
+   "id": "blame",
+   "text": "He blames his hands. He blames the bear.",
+   "start": 6.417,
+   "end": 8.572
+  },
+  {
+   "id": "open",
+   "text": "So they open it up to find the broken part.",
+   "start": 8.922,
+   "end": 11.13
+  },
+  {
+   "id": "fine",
+   "text": "Nothing's broken.",
+   "start": 11.48,
+   "end": 12.442
+  },
+  {
+   "id": "set",
+   "text": "It's a setting. The claw grabs hard, then goes soft on the way to the hole.",
+   "start": 12.942,
+   "end": 16.901
+  },
+  {
+   "id": "ten",
+   "text": "On this machine, it keeps its grip one play in ten.",
+   "start": 17.25,
+   "end": 19.988
+  },
+  {
+   "id": "page",
+   "text": "It's in the manual. Page six.",
+   "start": 20.338,
+   "end": 22.1
+  },
+  {
+   "id": "hold",
+   "text": "So he tries a tenth time. It holds.",
+   "start": 22.6,
+   "end": 24.522
+  },
+  {
+   "id": "good",
+   "text": "Now he thinks he's good at this.",
+   "start": 24.972,
+   "end": 26.395
+  },
+  {
+   "id": "pay",
+   "text": "So he pays again.",
+   "start": 26.745,
+   "end": 27.76
+  }
+ ]
+}

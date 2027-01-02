@@ -4,8 +4,8 @@
 
 - [x] Name, look, brand pictures, test clip, research (PR #3, merged into our branch on 30 December 2026)
 - [x] The user decided on 30 December: rebrand after the 14 January video
-- [x] Three films: `puddings` (15 January), `stop-the-train` (16 January) and `guard` (17 January)
-- [ ] 27 more, one a day, in the order of [`plan.csv`](plan.csv). Try to have ten finished on 14 January
+- [x] Four films: `puddings` (15 January), `stop-the-train` (16 January), `guard` (17 January) and `claw` (18 January)
+- [ ] 26 more, one a day, in the order of [`plan.csv`](plan.csv). Try to have ten finished on 14 January
 - [ ] 14 January after 19:00: the user changes name, pictures and texts with [SWITCH.md](SWITCH.md)
 - [ ] 29 January: look for faults only (sound, captions, "Shown in feed")
 - [ ] 21 February: decide with the rules in the [channel plan](../research/2026-12-channel-plan.md)
@@ -44,6 +44,7 @@ python tools/check.py ../videos/<film>.mp4
 - `crowd()` in `src/kit.js` draws many simple villagers at once. Never mirror an instanced shape with a negative scale: it turns black.
 - Shots that share a set also share what was last shown in it. The four browsers draw frames out of order, so every shot has to set the visibility of everything in its set itself.
 - The card can be hidden for one big picture with `hide: true` in `card()`. Bring it back with the reward.
+- The cover can spoil the ending too. It shows the problem ("9 tries. 9 drops."), never the reason.
 - The Internet Archive and Snopes can't be opened from the cloud session. Look for the original publisher's live page.
 
 ## Schedule
@@ -55,3 +56,4 @@ Same times and tools as before, see [Posting in the main notes](../NOTES.md#post
 | `puddings` | Fri 15 Jan 2027 | 32000 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |
 | `stop-the-train` | Sat 16 Jan 2027 | 28500 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |
 | `guard` | Sun 17 Jan 2027 | 29167 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |
+| `claw` | Mon 18 Jan 2027 | 29083 ms | uploaded, scheduled on YouTube, needs a free slot for TikTok and Instagram |
