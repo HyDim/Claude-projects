@@ -1,0 +1,53 @@
+{
+ "duration": 30.97,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "You have a hundred dollars in nineteen ninety-nine. Gold, or stocks?",
+   "start": 0.25,
+   "end": 4.012
+  },
+  {
+   "id": "go",
+   "text": "The mole takes the gold balloon. The tortoise takes stocks.",
+   "start": 4.412,
+   "end": 7.423
+  },
+  {
+   "id": "early",
+   "text": "The tortoise jumps ahead. Then comes a crash, and gold flies past!",
+   "start": 7.773,
+   "end": 11.452
+  },
+  {
+   "id": "mid",
+   "text": "For years, it isn't even close. But then, the tortoise catches up!",
+   "start": 11.852,
+   "end": 15.486
+  },
+  {
+   "id": "end",
+   "text": "Today, stocks are at nine hundred and fifty-nine. Gold? Eleven hundred and thirty-six!",
+   "start": 15.886,
+   "end": 21.102
+  },
+  {
+   "id": "twist",
+   "text": "So, always gold? Start in nineteen eighty instead.",
+   "start": 21.602,
+   "end": 24.443
+  },
+  {
+   "id": "wait",
+   "text": "Then gold needed twenty-seven years, just to get back to even.",
+   "start": 24.793,
+   "end": 28.157
+  },
+  {
+   "id": "last",
+   "text": "And the tortoise? Almost out of sight.",
+   "start": 28.557,
+   "end": 30.368
+  }
+ ]
+}

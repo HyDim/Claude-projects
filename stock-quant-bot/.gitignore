@@ -1,0 +1,7 @@
+# market data and the live journal are rebuilt by `qbot download` / `qbot serve`
+/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/target/
+*.csv.part

@@ -1,0 +1,53 @@
+{
+ "duration": 33.08,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "Heads wins sixty percent of the time. And people still went broke.",
+   "start": 0.25,
+   "end": 3.831
+  },
+  {
+   "id": "test",
+   "text": "This was a real experiment. Sixty-one people. Twenty-five dollars each. Half an hour to bet.",
+   "start": 4.231,
+   "end": 9.751
+  },
+  {
+   "id": "knew",
+   "text": "They all knew the odds. Most even worked in finance, or studied it.",
+   "start": 10.151,
+   "end": 13.617
+  },
+  {
+   "id": "guess",
+   "text": "So how many lost everything? None? Six? Or seventeen?",
+   "start": 14.017,
+   "end": 17.488
+  },
+  {
+   "id": "reveal",
+   "text": "Seventeen!",
+   "start": 19.388,
+   "end": 20.164
+  },
+  {
+   "id": "why",
+   "text": "Some bet it all on one flip. And some even bet on tails.",
+   "start": 20.664,
+   "end": 23.978
+  },
+  {
+   "id": "fix",
+   "text": "With small bets, almost everyone should have won the top prize. Two hundred and fifty dollars.",
+   "start": 24.378,
+   "end": 29.382
+  },
+  {
+   "id": "ask",
+   "text": "How many of your twenty-five dollars would you bet first?",
+   "start": 29.832,
+   "end": 32.485
+  }
+ ]
+}

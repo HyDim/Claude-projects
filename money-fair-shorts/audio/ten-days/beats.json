@@ -1,0 +1,53 @@
+{
+ "duration": 26.73,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "Miss ten days, and more than half this money disappears.",
+   "start": 0.25,
+   "end": 2.964
+  },
+  {
+   "id": "which",
+   "text": "Just ten days. But which ten?",
+   "start": 3.364,
+   "end": 5.008
+  },
+  {
+   "id": "all",
+   "text": "A hundred dollars, left alone, became nine hundred and fifty-nine.",
+   "start": 5.408,
+   "end": 9.19
+  },
+  {
+   "id": "skip",
+   "text": "Take away the ten best days. Four hundred and sixteen.",
+   "start": 9.59,
+   "end": 12.591
+  },
+  {
+   "id": "cat",
+   "text": "So the cat only wants the good days. Easy!",
+   "start": 13.091,
+   "end": 15.488
+  },
+  {
+   "id": "where",
+   "text": "But look where they hide. Eight of them came within a week of the worst days.",
+   "start": 15.838,
+   "end": 19.561
+  },
+  {
+   "id": "fair",
+   "text": "Skipping the worst days would be even better. But they arrive together.",
+   "start": 20.011,
+   "end": 23.442
+  },
+  {
+   "id": "loop",
+   "text": "So the tortoise just stays in its seat. Because if you...",
+   "start": 23.842,
+   "end": 26.608
+  }
+ ]
+}

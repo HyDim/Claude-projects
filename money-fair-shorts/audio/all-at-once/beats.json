@@ -1,0 +1,53 @@
+{
+ "duration": 31.43,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "All your money today, or a bit every month?",
+   "start": 0.25,
+   "end": 2.361
+  },
+  {
+   "id": "race",
+   "text": "The cat jumps in with twelve hundred dollars. The duck adds a hundred a month.",
+   "start": 2.761,
+   "end": 6.838
+  },
+  {
+   "id": "fear",
+   "text": "The duck feels clever. What if prices fall tomorrow?",
+   "start": 7.238,
+   "end": 10.063
+  },
+  {
+   "id": "test",
+   "text": "So we raced them. Once for every month since nineteen ninety-nine.",
+   "start": 10.463,
+   "end": 14.06
+  },
+  {
+   "id": "result",
+   "text": "The cat won almost three races out of four!",
+   "start": 14.46,
+   "end": 16.601
+  },
+  {
+   "id": "why",
+   "text": "Stocks rose more often than they fell. And the duck's money was still waiting outside.",
+   "start": 17.101,
+   "end": 21.636
+  },
+  {
+   "id": "crash",
+   "text": "But jump in right before the crash of two thousand and eight? The cat lost two hundred and thirty-five. The duck made money.",
+   "start": 22.036,
+   "end": 28.711
+  },
+  {
+   "id": "rule",
+   "text": "If a crash would scare you out, split it.",
+   "start": 29.161,
+   "end": 30.835
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "duration": 35.29,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "A boss just bought shares in their own company. Should you copy them?",
+   "start": 0.25,
+   "end": 3.57
+  },
+  {
+   "id": "gold",
+   "text": "Let's race it. The gold horse is stocks that bosses and directors bought. Nearly fourteen hundred cases, since twenty twenty-five.",
+   "start": 3.97,
+   "end": 11.417
+  },
+  {
+   "id": "blue",
+   "text": "The blue horse is similar stocks, on the same day. No boss needed.",
+   "start": 11.767,
+   "end": 15.489
+  },
+  {
+   "id": "race",
+   "text": "Six months later...",
+   "start": 15.889,
+   "end": 16.95
+  },
+  {
+   "id": "result",
+   "text": "Gold is up twelve point eight percent. And blue is up... twelve point eight percent.",
+   "start": 17.85,
+   "end": 22.33
+  },
+  {
+   "id": "double",
+   "text": "About six in a hundred doubled. On both sides.",
+   "start": 22.93,
+   "end": 25.625
+  },
+  {
+   "id": "why",
+   "text": "Copying the boss looked smart, because the stocks went up. But so did the ones just like them.",
+   "start": 26.025,
+   "end": 30.925
+  },
+  {
+   "id": "ask",
+   "text": "So before you copy anyone, ask: compared to what?",
+   "start": 31.325,
+   "end": 34.087
+  }
+ ]
+}

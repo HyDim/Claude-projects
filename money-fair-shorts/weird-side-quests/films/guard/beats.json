@@ -1,0 +1,77 @@
+{
+ "duration": 28.98,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "Twelve thieves are stuck in this museum.",
+   "start": 0.12,
+   "end": 1.961
+  },
+  {
+   "id": "guard",
+   "text": "The guard counts everyone who walks out.",
+   "start": 2.161,
+   "end": 4.133
+  },
+  {
+   "id": "statue",
+   "text": "They go as a statue. He counts the shoes.",
+   "start": 4.483,
+   "end": 6.678
+  },
+  {
+   "id": "horse",
+   "text": "They go as a horse. He counts twenty-four legs.",
+   "start": 6.978,
+   "end": 9.485
+  },
+  {
+   "id": "rules",
+   "text": "So they read his rules. Count the people. Watch the door.",
+   "start": 9.835,
+   "end": 12.827
+  },
+  {
+   "id": "idea",
+   "text": "Nobody said anything about the building.",
+   "start": 13.177,
+   "end": 14.938
+  },
+  {
+   "id": "walk",
+   "text": "So that night, the museum leaves. On tiptoe.",
+   "start": 15.388,
+   "end": 17.801
+  },
+  {
+   "id": "door",
+   "text": "They leave him the door. He's watching it.",
+   "start": 18.301,
+   "end": 20.282
+  },
+  {
+   "id": "boss",
+   "text": "In the morning, the boss asks who got out.",
+   "start": 20.632,
+   "end": 22.69
+  },
+  {
+   "id": "none",
+   "text": "Nobody, says the guard. Not one.",
+   "start": 22.94,
+   "end": 24.924
+  },
+  {
+   "id": "through",
+   "text": "Then the boss walks out through the door.",
+   "start": 25.274,
+   "end": 26.908
+  },
+  {
+   "id": "one",
+   "text": "One.",
+   "start": 27.358,
+   "end": 27.775
+  }
+ ]
+}

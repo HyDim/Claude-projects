@@ -1,0 +1,397 @@
+[
+ {
+  "text": "Two",
+  "start": 0.2,
+  "end": 0.26
+ },
+ {
+  "text": "world",
+  "start": 0.26,
+  "end": 0.54
+ },
+ {
+  "text": "wars",
+  "start": 0.54,
+  "end": 0.81
+ },
+ {
+  "text": "couldn't",
+  "start": 0.81,
+  "end": 1.35
+ },
+ {
+  "text": "move",
+  "start": 1.35,
+  "end": 1.61
+ },
+ {
+  "text": "this",
+  "start": 1.64,
+  "end": 1.89
+ },
+ {
+  "text": "price.",
+  "start": 1.89,
+  "end": 2.44
+ },
+ {
+  "text": "5",
+  "start": 2.44,
+  "end": 2.77
+ },
+ {
+  "text": "cents.",
+  "start": 2.77,
+  "end": 3.34
+ },
+ {
+  "text": "The",
+  "start": 3.34,
+  "end": 3.6
+ },
+ {
+  "text": "soda",
+  "start": 3.6,
+  "end": 3.79
+ },
+ {
+  "text": "machines",
+  "start": 3.79,
+  "end": 4.28
+ },
+ {
+  "text": "were",
+  "start": 4.3,
+  "end": 4.57
+ },
+ {
+  "text": "stuck,",
+  "start": 4.57,
+  "end": 5.03
+ },
+ {
+  "text": "too.",
+  "start": 5.03,
+  "end": 5.31
+ },
+ {
+  "text": "Most",
+  "start": 5.71,
+  "end": 5.72
+ },
+ {
+  "text": "of",
+  "start": 5.72,
+  "end": 5.85
+ },
+ {
+  "text": "them",
+  "start": 5.85,
+  "end": 6.09
+ },
+ {
+  "text": "took",
+  "start": 6.11,
+  "end": 6.37
+ },
+ {
+  "text": "just",
+  "start": 6.37,
+  "end": 6.63
+ },
+ {
+  "text": "one",
+  "start": 6.63,
+  "end": 6.82
+ },
+ {
+  "text": "coin,",
+  "start": 6.82,
+  "end": 7.21
+ },
+ {
+  "text": "the",
+  "start": 7.21,
+  "end": 7.39
+ },
+ {
+  "text": "nickel.",
+  "start": 7.41,
+  "end": 8.01
+ },
+ {
+  "text": "So",
+  "start": 8.01,
+  "end": 8.28
+ },
+ {
+  "text": "the",
+  "start": 8.28,
+  "end": 8.37
+ },
+ {
+  "text": "boss",
+  "start": 8.37,
+  "end": 8.64
+ },
+ {
+  "text": "asked",
+  "start": 8.64,
+  "end": 9
+ },
+ {
+  "text": "for",
+  "start": 9.06,
+  "end": 9.22
+ },
+ {
+  "text": "a",
+  "start": 9.22,
+  "end": 9.29
+ },
+ {
+  "text": "brand",
+  "start": 9.29,
+  "end": 9.55
+ },
+ {
+  "text": "new",
+  "start": 9.66,
+  "end": 9.86
+ },
+ {
+  "text": "coin.",
+  "start": 9.86,
+  "end": 10.34
+ },
+ {
+  "text": "7.5",
+  "start": 10.37,
+  "end": 11.03
+ },
+ {
+  "text": "cents.",
+  "start": 11.49,
+  "end": 11.7
+ },
+ {
+  "text": "The",
+  "start": 11.7,
+  "end": 11.96
+ },
+ {
+  "text": "government",
+  "start": 11.96,
+  "end": 12.47
+ },
+ {
+  "text": "didn't",
+  "start": 12.47,
+  "end": 12.82
+ },
+ {
+  "text": "like",
+  "start": 12.82,
+  "end": 13.06
+ },
+ {
+  "text": "it.",
+  "start": 13.06,
+  "end": 13.38
+ },
+ {
+  "text": "They",
+  "start": 13.38,
+  "end": 13.64
+ },
+ {
+  "text": "had",
+  "start": 13.64,
+  "end": 13.8
+ },
+ {
+  "text": "already",
+  "start": 13.8,
+  "end": 14.23
+ },
+ {
+  "text": "tested",
+  "start": 14.23,
+  "end": 14.59
+ },
+ {
+  "text": "a",
+  "start": 14.59,
+  "end": 14.65
+ },
+ {
+  "text": "trick,",
+  "start": 14.65,
+  "end": 14.91
+ },
+ {
+  "text": "in",
+  "start": 14.98,
+  "end": 15.07
+ },
+ {
+  "text": "Canada.",
+  "start": 15.07,
+  "end": 15.66
+ },
+ {
+  "text": "Same",
+  "start": 15.92,
+  "end": 15.98
+ },
+ {
+  "text": "machine,",
+  "start": 15.99,
+  "end": 16.7
+ },
+ {
+  "text": "same",
+  "start": 16.74,
+  "end": 17.02
+ },
+ {
+  "text": "price.",
+  "start": 17.02,
+  "end": 17.62
+ },
+ {
+  "text": "But",
+  "start": 17.62,
+  "end": 17.64
+ },
+ {
+  "text": "one",
+  "start": 18.01,
+  "end": 18.02
+ },
+ {
+  "text": "coin",
+  "start": 18.02,
+  "end": 18.26
+ },
+ {
+  "text": "in",
+  "start": 18.34,
+  "end": 18.51
+ },
+ {
+  "text": "nine",
+  "start": 18.51,
+  "end": 18.67
+ },
+ {
+  "text": "bought",
+  "start": 18.67,
+  "end": 19.15
+ },
+ {
+  "text": "you",
+  "start": 19.15,
+  "end": 19.23
+ },
+ {
+  "text": "nothing.",
+  "start": 19.32,
+  "end": 19.82
+ },
+ {
+  "text": "So",
+  "start": 19.82,
+  "end": 20.07
+ },
+ {
+  "text": "on",
+  "start": 20.07,
+  "end": 20.08
+ },
+ {
+  "text": "average,",
+  "start": 20.08,
+  "end": 20.68
+ },
+ {
+  "text": "everyone",
+  "start": 20.68,
+  "end": 21.18
+ },
+ {
+  "text": "paid",
+  "start": 21.25,
+  "end": 21.49
+ },
+ {
+  "text": "a",
+  "start": 21.49,
+  "end": 21.55
+ },
+ {
+  "text": "little",
+  "start": 21.55,
+  "end": 21.78
+ },
+ {
+  "text": "more.",
+  "start": 22.17,
+  "end": 22.42
+ },
+ {
+  "text": "And",
+  "start": 22.42,
+  "end": 22.72
+ },
+ {
+  "text": "that",
+  "start": 22.72,
+  "end": 22.95
+ },
+ {
+  "text": "empty",
+  "start": 22.95,
+  "end": 23.29
+ },
+ {
+  "text": "bottle",
+  "start": 23.29,
+  "end": 23.7
+ },
+ {
+  "text": "even",
+  "start": 23.7,
+  "end": 23.98
+ },
+ {
+  "text": "had",
+  "start": 23.98,
+  "end": 24.19
+ },
+ {
+  "text": "a",
+  "start": 24.19,
+  "end": 24.26
+ },
+ {
+  "text": "name.",
+  "start": 24.26,
+  "end": 24.7
+ },
+ {
+  "text": "The",
+  "start": 24.81,
+  "end": 24.86
+ },
+ {
+  "text": "official",
+  "start": 24.86,
+  "end": 25.29
+ },
+ {
+  "text": "blank.",
+  "start": 25.29,
+  "end": 25.74
+ }
+]

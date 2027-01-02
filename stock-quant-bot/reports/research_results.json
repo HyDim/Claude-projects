@@ -1,0 +1,1299 @@
+{
+  "generated_at": "2026-12-21 06:30 UTC",
+  "key_numbers": {
+    "confidence": {
+      "block": 5.0,
+      "cagr_ci": [
+        0.029455816039376782,
+        0.11103203305516317
+      ],
+      "dsr": 0.979835929831335,
+      "expected_live": [
+        0.34005059787054354,
+        0.18362732285009353
+      ],
+      "haircut_pct": 0.20764960961765055,
+      "haircut_sharpe": 0.538878447944953,
+      "maxdd_ci": [
+        -0.26817128846920657,
+        -0.0968691151587274
+      ],
+      "mc_1y_dd": [
+        -0.06081489814051649,
+        -0.13516562301338741,
+        -0.17222610150125023
+      ],
+      "min_trl_years": 6.053368446682889,
+      "n_trials": 13,
+      "psr": 0.9970345223611312,
+      "psr_vs_spy": 0.4033592073997079,
+      "sharpe_ci": [
+        0.38665120583799384,
+        1.3450904107801618
+      ],
+      "spa_p_vs_cash": 0.002,
+      "spa_p_vs_spy": 1.0,
+      "white_p_vs_cash": 0.005,
+      "white_p_vs_spy": 0.996
+    },
+    "main": {
+      "alpha_annual": 0.011528405735922287,
+      "alpha_t": 0.8988493599459024,
+      "best_year": 0.17378470365781795,
+      "beta": 0.35521122395410953,
+      "cagr": 0.07033457702589341,
+      "calmar": 0.4829419965461604,
+      "cost_drag_annual": 0.0044259354074612026,
+      "final_equity": 316639.72910251166,
+      "hit_rate": 0.5649320206282231,
+      "max_dd_days": 467.0,
+      "max_drawdown": -0.14563773191998786,
+      "sharpe": 0.6801011957410871,
+      "sortino": 0.9213884613641384,
+      "total_return": 2.160267926509649,
+      "turnover_annual": 5.731950255367306,
+      "ulcer": 3.733807833115953,
+      "vol": 0.0827641479587748,
+      "worst_year": -0.05136291437721974
+    },
+    "pbo": {
+      "default_sharpe_same_years": 0.8322375226055223,
+      "pbo": 0.703030303030303,
+      "prob_oos_loss": 0.0,
+      "slope": -0.9706638104279254,
+      "wf_sharpe": 0.8590319285763806
+    },
+    "sleeve_allocation_now": {
+      "lowvol": 0.4484534571002641,
+      "momentum": 0.14072080901021058,
+      "trend_etf": 0.4108257338895254
+    },
+    "spy": {
+      "alpha_annual": null,
+      "alpha_t": null,
+      "best_year": 0.32019168931668873,
+      "beta": null,
+      "cagr": 0.13497311211699836,
+      "calmar": 0.40256684775551094,
+      "cost_drag_annual": 5.7349735486466185e-6,
+      "final_equity": 859850.4705061701,
+      "hit_rate": 0.5528913963328632,
+      "max_dd_days": 488.0,
+      "max_drawdown": -0.33528124054311337,
+      "sharpe": 0.7405737648467103,
+      "sortino": 1.0401107881244285,
+      "total_return": 7.527607469170034,
+      "turnover_annual": 0.01569365716032739,
+      "ulcer": 6.227916368783518,
+      "vol": 0.17019605064195834,
+      "worst_year": -0.18084341988079233
+    },
+    "survivorship_bias_2010": 0.01707519744511947,
+    "taxes": {
+      "spy_after_tax_cagr": 0.13217168886168618,
+      "spy_liquidated_cagr": 0.12435288406702805,
+      "strategy_after_tax_cagr": 0.053204702084024724,
+      "strategy_liquidated_cagr": 0.05328236818642895
+    }
+  },
+  "notes": [
+    "The default configuration was fixed from the published research before any backtest ran. The ablations above are the only other configurations evaluated, and every one counts toward the deflated Sharpe ratio.",
+    "All results are net of commissions, SEC/FINRA/CAT fees, half-spreads by liquidity tier, square-root market impact and cash interest, with trades at the next day's open after each signal.",
+    "Stock data comes from Yahoo, which lacks most companies that left the S&P 500, so results before about 2014 rely on a partial universe. The survivorship table measures the size of that bias.",
+    "Excluded techniques (short-term reversal, pre-FOMC drift, overnight returns, PEAD, calendar effects, pairs trading, leveraged ETFs, day trading and others) are listed with reasons in REPORT.md."
+  ],
+  "summary": "From 2010-01-04 to 2026-12-18, with $100,000 at Alpaca's costs, the default configuration returned 7.0% a year with 8.3% volatility (Sharpe 0.68) and a worst loss of -14.6%. SPY returned 13.5% a year with 17.0% volatility (Sharpe 0.74) and a worst loss of -33.5%. So the strategy earned 52% of SPY's yearly return with 49% of its volatility, and beat SPY in 4 of 17 calendar years. Its risk-adjusted return is statistically indistinguishable from SPY's: the probability that its true Sharpe is above SPY's is 0.40.\n\nIts edge over cash is statistically solid. The probabilistic Sharpe ratio vs zero is 1.00, and 0.98 after deflating for the 13 configurations tried. The overfitting probability (PBO) across those configurations is 0.70: the variants are too similar to rank reliably, so picking the best-looking one would not help, and the bot keeps the pre-registered default. Expect a live Sharpe nearer 0.34 than 0.68: published strategies lose a third to two thirds of their backtested edge. Our stock data misses most delisted companies, which flatters the stock sleeves by an estimated 1.7 percentage points a year since 2010. Costs took 0.44% a year at Alpaca; US taxes in a taxable account come on top (see the tax table).",
+  "tables": [
+    {
+      "columns": [
+        "",
+        "CAGR",
+        "Volatility",
+        "Sharpe",
+        "Max drawdown",
+        "Calmar",
+        "Worst year",
+        "Turnover / yr",
+        "Cost drag / yr"
+      ],
+      "rows": [
+        [
+          "This strategy",
+          "7.0%",
+          "8.3%",
+          0.68,
+          "-14.6%",
+          0.48,
+          "-5.1%",
+          5.73,
+          "0.44%"
+        ],
+        [
+          "SPY buy and hold",
+          "13.5%",
+          "17.0%",
+          0.74,
+          "-33.5%",
+          0.4,
+          "-18.1%",
+          0.02,
+          "0.00%"
+        ],
+        [
+          "60/40 SPY/IEF",
+          "9.5%",
+          "10.1%",
+          0.81,
+          "-21.8%",
+          0.44,
+          "-17.1%",
+          0.03,
+          "0.00%"
+        ],
+        [
+          "Dual momentum (GEM)",
+          "6.6%",
+          "16.3%",
+          0.38,
+          "-34.1%",
+          0.19,
+          "-17.6%",
+          1.96,
+          "0.12%"
+        ],
+        [
+          "1/N asset classes",
+          "6.5%",
+          "9.4%",
+          0.56,
+          "-20.6%",
+          0.32,
+          "-14.5%",
+          0.06,
+          "0.00%"
+        ],
+        [
+          "Sector momentum alone",
+          "11.8%",
+          "17.3%",
+          0.64,
+          "-30.1%",
+          0.39,
+          "-6.6%",
+          2.56,
+          "0.21%"
+        ]
+      ],
+      "title": "Headline: 2010-2026 with $100,000 at Alpaca costs, every strategy through the same engine"
+    },
+    {
+      "columns": [
+        "Test",
+        "Result",
+        "What it means"
+      ],
+      "rows": [
+        [
+          "Sharpe ratio (net of costs)",
+          0.68,
+          "95% bootstrap range 0.39 to 1.35 (stationary bootstrap, 5-day blocks)."
+        ],
+        [
+          "CAGR",
+          "7.0%",
+          "95% range 2.9% to 11.1% a year."
+        ],
+        [
+          "Max drawdown",
+          "-14.6%",
+          "95% range -26.8% to -9.7% for a path of the same length."
+        ],
+        [
+          "Probabilistic Sharpe ratio vs 0",
+          1.0,
+          "Probability the true Sharpe is above zero, allowing for fat tails and skew."
+        ],
+        [
+          "Probabilistic Sharpe ratio vs SPY's",
+          0.4,
+          "Probability the true Sharpe beats SPY's 0.74. Near 0.5 means no evidence either way."
+        ],
+        [
+          "Deflated Sharpe ratio",
+          0.98,
+          "PSR after allowing for the 13 configurations tried here."
+        ],
+        [
+          "Minimum track record",
+          "6.1 years",
+          "Years of data needed to be 95% sure the Sharpe is above zero. We have more than that if this is smaller than the window."
+        ],
+        [
+          "Harvey-Liu haircut (BHY)",
+          0.54,
+          "Sharpe after a multiple-testing adjustment (21% haircut)."
+        ],
+        [
+          "Expected live Sharpe",
+          "0.34 / 0.18",
+          "Realistic and pessimistic guesses for live trading, using published decay of backtested Sharpe ratios."
+        ],
+        [
+          "Alpha vs SPY (Newey-West)",
+          "1.2%",
+          "t-stat 0.90, beta 0.36. A t-stat under 2 means the alpha could be luck."
+        ],
+        [
+          "White reality check / Hansen SPA vs SPY",
+          "p = 1.00 / 1.00",
+          "Does the best of the configurations beat SPY's daily return after data snooping? Small p (< 0.05) would mean yes."
+        ],
+        [
+          "Same, vs cash",
+          "p = 0.01 / 0.00",
+          "Does the best configuration beat T-bills after data snooping?"
+        ],
+        [
+          "One-year drawdown, Monte Carlo",
+          "-6.1% / -13.5% / -17.2%",
+          "Median, 1-in-20 and 1-in-100 worst peak-to-trough loss within a year."
+        ]
+      ],
+      "title": "How sure can we be? (default configuration)"
+    },
+    {
+      "columns": [
+        "",
+        "CAGR",
+        "Volatility",
+        "Sharpe",
+        "Max drawdown",
+        "Calmar",
+        "Worst year",
+        "Turnover / yr",
+        "Cost drag / yr"
+      ],
+      "rows": [
+        [
+          "Default (pre-registered)",
+          "7.0%",
+          "8.3%",
+          0.68,
+          "-14.6%",
+          0.48,
+          "-5.1%",
+          5.73,
+          "0.44%"
+        ],
+        [
+          "Trend sleeve only",
+          "4.0%",
+          "7.6%",
+          0.35,
+          "-18.8%",
+          0.21,
+          "-7.9%",
+          9.65,
+          "0.72%"
+        ],
+        [
+          "Momentum sleeve only",
+          "8.4%",
+          "12.7%",
+          0.58,
+          "-20.0%",
+          0.42,
+          "-4.9%",
+          2.83,
+          "0.24%"
+        ],
+        [
+          "Low-vol sleeve only",
+          "9.0%",
+          "10.2%",
+          0.75,
+          "-20.5%",
+          0.44,
+          "-4.2%",
+          1.5,
+          "0.12%"
+        ],
+        [
+          "Without trend",
+          "9.1%",
+          "11.1%",
+          0.7,
+          "-20.5%",
+          0.44,
+          "-3.9%",
+          2.31,
+          "0.19%"
+        ],
+        [
+          "Without momentum",
+          "6.3%",
+          "7.3%",
+          0.66,
+          "-14.6%",
+          0.43,
+          "-5.7%",
+          6.18,
+          "0.47%"
+        ],
+        [
+          "Without low-vol",
+          "6.7%",
+          "9.5%",
+          0.57,
+          "-15.4%",
+          0.44,
+          "-6.0%",
+          6.93,
+          "0.53%"
+        ],
+        [
+          "Plus sector momentum",
+          "7.4%",
+          "8.8%",
+          0.68,
+          "-14.3%",
+          0.52,
+          "-5.1%",
+          5.53,
+          "0.42%"
+        ],
+        [
+          "No overlays",
+          "8.0%",
+          "9.3%",
+          0.71,
+          "-19.1%",
+          0.42,
+          "-4.9%",
+          5.33,
+          "0.41%"
+        ],
+        [
+          "No market trend filter",
+          "7.7%",
+          "9.1%",
+          0.69,
+          "-18.0%",
+          0.43,
+          "-5.0%",
+          5.34,
+          "0.41%"
+        ],
+        [
+          "No volatility cap",
+          "7.1%",
+          "8.3%",
+          0.69,
+          "-14.6%",
+          0.49,
+          "-5.1%",
+          5.72,
+          "0.44%"
+        ],
+        [
+          "Plus drawdown brake",
+          "6.1%",
+          "7.6%",
+          0.62,
+          "-13.0%",
+          0.47,
+          "-5.3%",
+          5.53,
+          "0.44%"
+        ],
+        [
+          "Market-on-close fills",
+          "7.3%",
+          "8.3%",
+          0.71,
+          "-13.6%",
+          0.54,
+          "-4.8%",
+          5.76,
+          "0.44%"
+        ]
+      ],
+      "title": "Every configuration tried (2010-2026, $100,000, Alpaca costs)"
+    },
+    {
+      "columns": [
+        "Year",
+        "Picked",
+        "Picked config's return",
+        "Default's return",
+        "SPY"
+      ],
+      "rows": [
+        [
+          2013,
+          "Without momentum",
+          "14.5%",
+          "17.4%",
+          "32.0%"
+        ],
+        [
+          2014,
+          "Without momentum",
+          "9.2%",
+          "8.8%",
+          "13.4%"
+        ],
+        [
+          2015,
+          "Low-vol sleeve only",
+          "-0.1%",
+          "-4.9%",
+          "1.3%"
+        ],
+        [
+          2016,
+          "Low-vol sleeve only",
+          "8.7%",
+          "7.2%",
+          "11.9%"
+        ],
+        [
+          2017,
+          "Low-vol sleeve only",
+          "18.2%",
+          "14.3%",
+          "21.5%"
+        ],
+        [
+          2018,
+          "Low-vol sleeve only",
+          "1.1%",
+          "-4.2%",
+          "-4.5%"
+        ],
+        [
+          2019,
+          "Low-vol sleeve only",
+          "21.6%",
+          "14.5%",
+          "31.0%"
+        ],
+        [
+          2020,
+          "Low-vol sleeve only",
+          "2.2%",
+          "4.3%",
+          "18.2%"
+        ],
+        [
+          2021,
+          "Low-vol sleeve only",
+          "23.6%",
+          "15.2%",
+          "28.5%"
+        ],
+        [
+          2022,
+          "Without momentum",
+          "-5.7%",
+          "-5.1%",
+          "-18.1%"
+        ],
+        [
+          2023,
+          "Low-vol sleeve only",
+          "-1.4%",
+          "2.9%",
+          "25.9%"
+        ],
+        [
+          2024,
+          "Low-vol sleeve only",
+          "13.8%",
+          "12.7%",
+          "24.7%"
+        ],
+        [
+          2025,
+          "Momentum sleeve only",
+          "10.3%",
+          "9.0%",
+          "17.6%"
+        ],
+        [
+          2026,
+          "Momentum sleeve only",
+          "9.0%",
+          "8.2%",
+          "7.8%"
+        ],
+        [
+          "Whole period",
+          "(chained picks)",
+          "CAGR 8.6%, Sharpe 0.86",
+          "CAGR 6.9%, Sharpe 0.83",
+          null
+        ]
+      ],
+      "title": "Walk-forward: pick the best configuration on the past 3 years, hold it for the next"
+    },
+    {
+      "columns": [
+        "Check",
+        "Value",
+        "What it means"
+      ],
+      "rows": [
+        [
+          "Probability of backtest overfitting (CSCV, 16 blocks)",
+          0.7,
+          "Share of in-sample/out-of-sample splits where the in-sample winner lands in the bottom half out of sample. Under 0.2 is reassuring; 0.5 is a coin flip."
+        ],
+        [
+          "Chance the in-sample winner loses money out of sample",
+          0.0,
+          "Across the same splits."
+        ],
+        [
+          "Performance degradation slope",
+          -0.97,
+          "Out-of-sample Sharpe vs in-sample Sharpe of the winner. Negative means the best-looking configurations disappoint most."
+        ],
+        [
+          "Walk-forward selection vs just keeping the default",
+          "0.86 vs 0.83",
+          "Sharpe of re-picking the best recent configuration each year vs never changing anything."
+        ]
+      ],
+      "title": "Overfitting checks"
+    },
+    {
+      "columns": [
+        "Start $",
+        "Broker",
+        "CAGR",
+        "Sharpe",
+        "Cost drag / yr",
+        "Total costs $",
+        "Commission $",
+        "Spread + impact $",
+        "SEC + FINRA $"
+      ],
+      "rows": [
+        [
+          "10,000",
+          "Alpaca (commission-free API)",
+          "7.3%",
+          0.71,
+          "0.54%",
+          "1,731",
+          "0",
+          "1,525",
+          "205"
+        ],
+        [
+          "10,000",
+          "Interactive Brokers Pro (tiered)",
+          "6.3%",
+          0.64,
+          "1.17%",
+          "3,324",
+          "2,407",
+          "877",
+          "41"
+        ],
+        [
+          "10,000",
+          "Interactive Brokers Pro (fixed)",
+          "4.6%",
+          0.43,
+          "2.85%",
+          "6,794",
+          "6,031",
+          "729",
+          "34"
+        ],
+        [
+          "10,000",
+          "Interactive Brokers Lite",
+          "7.6%",
+          0.79,
+          "0.45%",
+          "1,437",
+          "0",
+          "1,391",
+          "47"
+        ],
+        [
+          "10,000",
+          "Charles Schwab (API)",
+          "7.6%",
+          0.79,
+          "0.47%",
+          "1,481",
+          "0",
+          "1,389",
+          "92"
+        ],
+        [
+          "10,000",
+          "Frictionless (reference only)",
+          "7.9%",
+          0.78,
+          "0.00%",
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "100,000",
+          "Alpaca (commission-free API)",
+          "7.0%",
+          0.68,
+          "0.44%",
+          "14,314",
+          "0",
+          "13,379",
+          "935"
+        ],
+        [
+          "100,000",
+          "Interactive Brokers Pro (tiered)",
+          "6.3%",
+          0.67,
+          "0.55%",
+          "16,030",
+          "7,199",
+          "8,458",
+          "373"
+        ],
+        [
+          "100,000",
+          "Interactive Brokers Pro (fixed)",
+          "6.0%",
+          0.63,
+          "0.87%",
+          "24,669",
+          "16,148",
+          "8,161",
+          "360"
+        ],
+        [
+          "100,000",
+          "Interactive Brokers Lite",
+          "6.5%",
+          0.69,
+          "0.41%",
+          "12,277",
+          "0",
+          "11,898",
+          "380"
+        ],
+        [
+          "100,000",
+          "Charles Schwab (API)",
+          "6.5%",
+          0.69,
+          "0.42%",
+          "12,392",
+          "0",
+          "11,894",
+          "497"
+        ],
+        [
+          "100,000",
+          "Frictionless (reference only)",
+          "7.5%",
+          0.73,
+          "0.00%",
+          "0",
+          "0",
+          "0",
+          "0"
+        ]
+      ],
+      "title": "Broker cost presets"
+    },
+    {
+      "columns": [
+        "Scenario",
+        "CAGR",
+        "Sharpe",
+        "Cost drag / yr"
+      ],
+      "rows": [
+        [
+          "As modelled (Alpaca)",
+          "7.0%",
+          0.68,
+          "0.44%"
+        ],
+        [
+          "Spreads doubled",
+          "6.8%",
+          0.65,
+          "0.66%"
+        ],
+        [
+          "Market impact doubled",
+          "7.0%",
+          0.68,
+          "0.47%"
+        ],
+        [
+          "Extra 5 bps slippage per trade",
+          "6.4%",
+          0.61,
+          "1.01%"
+        ],
+        [
+          "Extra 10 bps slippage per trade",
+          "5.9%",
+          0.55,
+          "1.58%"
+        ],
+        [
+          "All of the above (spreads, impact x2, +10 bps)",
+          "5.6%",
+          0.52,
+          "1.82%"
+        ]
+      ],
+      "title": "Cost stress test ($100,000)"
+    },
+    {
+      "columns": [
+        "",
+        "CAGR before tax",
+        "CAGR after tax paid each year",
+        "CAGR if sold at the end",
+        "Taxes paid $",
+        "Tax still owed at end $"
+      ],
+      "rows": [
+        [
+          "This strategy",
+          "7.0%",
+          "5.3%",
+          "5.3%",
+          "48,018",
+          "166"
+        ],
+        [
+          "SPY buy and hold",
+          "13.5%",
+          "13.2%",
+          "12.4%",
+          "13,371",
+          "97,328"
+        ]
+      ],
+      "title": "US taxes (35.8% short-term, 15% long-term and dividends, wash sales, loss carryforward)"
+    },
+    {
+      "columns": [
+        "Broker",
+        "Start $",
+        "CAGR",
+        "Sharpe",
+        "Max drawdown",
+        "Cost drag / yr",
+        "Average cash",
+        "Holdings at end",
+        "Tracking error vs largest"
+      ],
+      "rows": [
+        [
+          "Alpaca",
+          "500",
+          "7.7%",
+          0.74,
+          "-14.1%",
+          "0.98%",
+          "0.6%",
+          11,
+          "3.2%"
+        ],
+        [
+          "Alpaca",
+          "1,000",
+          "8.0%",
+          0.78,
+          "-14.0%",
+          "0.74%",
+          "0.5%",
+          11,
+          "3.2%"
+        ],
+        [
+          "Alpaca",
+          "2,000",
+          "8.2%",
+          0.8,
+          "-14.0%",
+          "0.60%",
+          "0.6%",
+          11,
+          "3.2%"
+        ],
+        [
+          "Alpaca",
+          "5,000",
+          "8.4%",
+          0.82,
+          "-13.5%",
+          "0.53%",
+          "0.6%",
+          13,
+          "3.0%"
+        ],
+        [
+          "Alpaca",
+          "10,000",
+          "7.3%",
+          0.71,
+          "-14.3%",
+          "0.54%",
+          "0.6%",
+          27,
+          "2.4%"
+        ],
+        [
+          "Alpaca",
+          "25,000",
+          "6.6%",
+          0.69,
+          "-12.9%",
+          "0.43%",
+          "0.5%",
+          50,
+          "1.9%"
+        ],
+        [
+          "Alpaca",
+          "100,000",
+          "7.0%",
+          0.68,
+          "-14.6%",
+          "0.44%",
+          "0.6%",
+          162,
+          "0.6%"
+        ],
+        [
+          "Alpaca",
+          "1,000,000",
+          "6.9%",
+          0.67,
+          "-14.7%",
+          "0.46%",
+          "0.6%",
+          193,
+          "0.0%"
+        ],
+        [
+          "IBKR Pro tiered",
+          "2,000",
+          "1.6%",
+          0.04,
+          "-13.1%",
+          "2.70%",
+          "34.1%",
+          4,
+          "4.8%"
+        ],
+        [
+          "IBKR Pro tiered",
+          "10,000",
+          "6.3%",
+          0.64,
+          "-13.2%",
+          "1.17%",
+          "6.1%",
+          10,
+          "3.1%"
+        ],
+        [
+          "IBKR Pro tiered",
+          "100,000",
+          "6.3%",
+          0.67,
+          "-12.7%",
+          "0.55%",
+          "1.5%",
+          61,
+          "1.9%"
+        ],
+        [
+          "IBKR Pro tiered",
+          "1,000,000",
+          "6.8%",
+          0.67,
+          "-14.6%",
+          "0.48%",
+          "0.9%",
+          210,
+          "0.0%"
+        ]
+      ],
+      "title": "Does the starting sum matter?"
+    },
+    {
+      "columns": [
+        "Years",
+        "Members with data (at start)",
+        "Our equal-weight CAGR",
+        "RSP CAGR",
+        "Upward bias"
+      ],
+      "rows": [
+        [
+          "2005-2009",
+          "51.8%",
+          "5.8%",
+          "1.6%",
+          "4.2%"
+        ],
+        [
+          "2010-2014",
+          "63.6%",
+          "19.7%",
+          "16.9%",
+          "2.8%"
+        ],
+        [
+          "2015-2019",
+          "69.3%",
+          "11.1%",
+          "9.4%",
+          "1.7%"
+        ],
+        [
+          "2020-2026",
+          "85.7%",
+          "12.2%",
+          "11.2%",
+          "1.0%"
+        ],
+        [
+          "2010-2026",
+          "63.6%",
+          "14.0%",
+          "12.3%",
+          "1.7%"
+        ]
+      ],
+      "title": "Survivorship bias: equal-weight of the S&P 500 members we have data for vs the real equal-weight ETF (RSP)"
+    },
+    {
+      "columns": [
+        "Year",
+        "Strategy",
+        "SPY",
+        "Difference"
+      ],
+      "rows": [
+        [
+          2010,
+          "9.2%",
+          "13.1%",
+          "-3.9%"
+        ],
+        [
+          2011,
+          "6.1%",
+          "1.9%",
+          "4.2%"
+        ],
+        [
+          2012,
+          "7.2%",
+          "15.9%",
+          "-8.7%"
+        ],
+        [
+          2013,
+          "17.4%",
+          "32.0%",
+          "-14.6%"
+        ],
+        [
+          2014,
+          "8.8%",
+          "13.4%",
+          "-4.6%"
+        ],
+        [
+          2015,
+          "-4.9%",
+          "1.3%",
+          "-6.2%"
+        ],
+        [
+          2016,
+          "7.2%",
+          "11.9%",
+          "-4.7%"
+        ],
+        [
+          2017,
+          "14.3%",
+          "21.5%",
+          "-7.2%"
+        ],
+        [
+          2018,
+          "-4.2%",
+          "-4.5%",
+          "0.3%"
+        ],
+        [
+          2019,
+          "14.5%",
+          "31.0%",
+          "-16.5%"
+        ],
+        [
+          2020,
+          "4.3%",
+          "18.2%",
+          "-13.9%"
+        ],
+        [
+          2021,
+          "15.2%",
+          "28.5%",
+          "-13.3%"
+        ],
+        [
+          2022,
+          "-5.1%",
+          "-18.1%",
+          "12.9%"
+        ],
+        [
+          2023,
+          "2.9%",
+          "25.9%",
+          "-23.1%"
+        ],
+        [
+          2024,
+          "12.7%",
+          "24.7%",
+          "-12.0%"
+        ],
+        [
+          2025,
+          "9.0%",
+          "17.6%",
+          "-8.6%"
+        ],
+        [
+          2026,
+          "8.2%",
+          "7.8%",
+          "0.4%"
+        ]
+      ],
+      "title": "Year by year"
+    },
+    {
+      "columns": [
+        "Period",
+        "Dates",
+        "Strategy",
+        "SPY",
+        "Strategy worst dip",
+        "SPY worst dip"
+      ],
+      "rows": [
+        [
+          "2011 US downgrade",
+          "2011-07-22 to 2011-10-03",
+          "-4.1%",
+          "-17.8%",
+          "-6.1%",
+          "-17.8%"
+        ],
+        [
+          "2015-16 China and oil",
+          "2015-08-10 to 2016-02-11",
+          "-5.7%",
+          "-12.1%",
+          "-8.2%",
+          "-12.8%"
+        ],
+        [
+          "2018 Q4 sell-off",
+          "2018-09-20 to 2018-12-24",
+          "-10.2%",
+          "-19.2%",
+          "-10.2%",
+          "-19.2%"
+        ],
+        [
+          "COVID crash",
+          "2020-02-19 to 2020-03-23",
+          "-13.9%",
+          "-33.5%",
+          "-14.6%",
+          "-33.5%"
+        ],
+        [
+          "COVID rebound",
+          "2020-03-23 to 2020-08-31",
+          "11.9%",
+          "56.8%",
+          "-2.6%",
+          "-7.0%"
+        ],
+        [
+          "2022 bear market",
+          "2022-01-03 to 2022-10-12",
+          "-5.9%",
+          "-24.4%",
+          "-8.1%",
+          "-24.4%"
+        ],
+        [
+          "2023 rally",
+          "2022-10-12 to 2023-12-29",
+          "4.2%",
+          "35.6%",
+          "-8.6%",
+          "-9.9%"
+        ],
+        [
+          "2025 tariff shock",
+          "2025-02-19 to 2025-04-08",
+          "-6.3%",
+          "-18.6%",
+          "-6.3%",
+          "-18.6%"
+        ],
+        [
+          "Last 12 months",
+          "2025-12-17 to 2026-12-18",
+          "9.3%",
+          "9.8%",
+          "-7.5%",
+          "-11.6%"
+        ]
+      ],
+      "title": "Stress periods"
+    },
+    {
+      "columns": [
+        "Ticker",
+        "What it is",
+        "Weight"
+      ],
+      "rows": [
+        [
+          "BIL",
+          "1-3 month T-bills",
+          "42.9%"
+        ],
+        [
+          "VNQ",
+          "US real estate",
+          "27.7%"
+        ],
+        [
+          "IEX",
+          "S&P 500 stock",
+          "0.4%"
+        ],
+        [
+          "HST",
+          "S&P 500 stock",
+          "0.4%"
+        ],
+        [
+          "NDSN",
+          "S&P 500 stock",
+          "0.4%"
+        ],
+        [
+          "CHD",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "CSX",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "GWW",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "EG",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "KO",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "LIN",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "BRK.B",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "CVX",
+          "S&P 500 stock",
+          "0.3%"
+        ],
+        [
+          "EQIX",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "L",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "ATO",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "FE",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "REG",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "FRT",
+          "S&P 500 stock",
+          "0.2%"
+        ],
+        [
+          "EVRG",
+          "S&P 500 stock",
+          "0.2%"
+        ]
+      ],
+      "title": "What it would hold after the 2026-12-18 close ($100,000; 164 holdings, 29% in single stocks; top 20 shown)"
+    }
+  ],
+  "title": "Validation study"
+}

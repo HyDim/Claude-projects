@@ -1,0 +1,372 @@
+[
+ {
+  "text": "You",
+  "start": 0.19,
+  "end": 0.26
+ },
+ {
+  "text": "have",
+  "start": 0.26,
+  "end": 0.45
+ },
+ {
+  "text": "$100",
+  "start": 0.45,
+  "end": 1.43
+ },
+ {
+  "text": "in",
+  "start": 1.43,
+  "end": 1.56
+ },
+ {
+  "text": "1999.",
+  "start": 1.56,
+  "end": 2.52
+ },
+ {
+  "text": "Gold,",
+  "start": 2.7,
+  "end": 3.01
+ },
+ {
+  "text": "or",
+  "start": 3.01,
+  "end": 3.11
+ },
+ {
+  "text": "stocks?",
+  "start": 3.29,
+  "end": 4.36
+ },
+ {
+  "text": "The",
+  "start": 4.36,
+  "end": 4.62
+ },
+ {
+  "text": "mole",
+  "start": 4.62,
+  "end": 4.77
+ },
+ {
+  "text": "takes",
+  "start": 4.8,
+  "end": 5.1
+ },
+ {
+  "text": "the",
+  "start": 5.1,
+  "end": 5.28
+ },
+ {
+  "text": "gold",
+  "start": 5.28,
+  "end": 5.52
+ },
+ {
+  "text": "balloon.",
+  "start": 5.58,
+  "end": 6.12
+ },
+ {
+  "text": "The",
+  "start": 6.12,
+  "end": 6.32
+ },
+ {
+  "text": "tortoise",
+  "start": 6.32,
+  "end": 6.64
+ },
+ {
+  "text": "takes",
+  "start": 7.06,
+  "end": 7.2
+ },
+ {
+  "text": "stocks.",
+  "start": 7.2,
+  "end": 7.76
+ },
+ {
+  "text": "The",
+  "start": 7.76,
+  "end": 7.89
+ },
+ {
+  "text": "tortoise",
+  "start": 7.89,
+  "end": 8.24
+ },
+ {
+  "text": "jumps",
+  "start": 8.24,
+  "end": 8.32
+ },
+ {
+  "text": "ahead.",
+  "start": 8.79,
+  "end": 9.11
+ },
+ {
+  "text": "Then",
+  "start": 9.21,
+  "end": 9.3
+ },
+ {
+  "text": "comes",
+  "start": 9.58,
+  "end": 9.75
+ },
+ {
+  "text": "a",
+  "start": 9.76,
+  "end": 9.81
+ },
+ {
+  "text": "crash,",
+  "start": 9.84,
+  "end": 10.26
+ },
+ {
+  "text": "and",
+  "start": 10.26,
+  "end": 10.48
+ },
+ {
+  "text": "gold",
+  "start": 10.54,
+  "end": 10.82
+ },
+ {
+  "text": "flies",
+  "start": 10.85,
+  "end": 11.29
+ },
+ {
+  "text": "past!",
+  "start": 11.29,
+  "end": 11.92
+ },
+ {
+  "text": "For",
+  "start": 11.92,
+  "end": 12.18
+ },
+ {
+  "text": "years,",
+  "start": 12.18,
+  "end": 12.47
+ },
+ {
+  "text": "it",
+  "start": 12.48,
+  "end": 12.62
+ },
+ {
+  "text": "isn't",
+  "start": 12.62,
+  "end": 12.97
+ },
+ {
+  "text": "even",
+  "start": 12.97,
+  "end": 13.25
+ },
+ {
+  "text": "close.",
+  "start": 13.25,
+  "end": 13.74
+ },
+ {
+  "text": "But",
+  "start": 13.74,
+  "end": 13.95
+ },
+ {
+  "text": "then,",
+  "start": 13.95,
+  "end": 14.2
+ },
+ {
+  "text": "the",
+  "start": 14.2,
+  "end": 14.61
+ },
+ {
+  "text": "tortoise",
+  "start": 14.61,
+  "end": 15
+ },
+ {
+  "text": "catches",
+  "start": 15,
+  "end": 15.49
+ },
+ {
+  "text": "up!",
+  "start": 15.49,
+  "end": 15.87
+ },
+ {
+  "text": "Today,",
+  "start": 16.14,
+  "end": 16.64
+ },
+ {
+  "text": "stocks",
+  "start": 16.69,
+  "end": 17.38
+ },
+ {
+  "text": "are",
+  "start": 17.42,
+  "end": 17.71
+ },
+ {
+  "text": "at",
+  "start": 17.73,
+  "end": 17.96
+ },
+ {
+  "text": "$959.",
+  "start": 17.97,
+  "end": 19.24
+ },
+ {
+  "text": "Gold?",
+  "start": 19.24,
+  "end": 19.84
+ },
+ {
+  "text": "$1,136!",
+  "start": 20.31,
+  "end": 21.72
+ },
+ {
+  "text": "So,",
+  "start": 21.72,
+  "end": 21.98
+ },
+ {
+  "text": "always",
+  "start": 21.98,
+  "end": 22.3
+ },
+ {
+  "text": "gold?",
+  "start": 22.3,
+  "end": 22.73
+ },
+ {
+  "text": "Start",
+  "start": 22.73,
+  "end": 23.1
+ },
+ {
+  "text": "in",
+  "start": 23.1,
+  "end": 23.22
+ },
+ {
+  "text": "1980",
+  "start": 23.25,
+  "end": 23.99
+ },
+ {
+  "text": "instead.",
+  "start": 24.41,
+  "end": 24.82
+ },
+ {
+  "text": "Then",
+  "start": 25.18,
+  "end": 25.22
+ },
+ {
+  "text": "gold",
+  "start": 25.22,
+  "end": 25.52
+ },
+ {
+  "text": "needed",
+  "start": 25.52,
+  "end": 25.97
+ },
+ {
+  "text": "27",
+  "start": 25.97,
+  "end": 26.42
+ },
+ {
+  "text": "years,",
+  "start": 26.42,
+  "end": 26.94
+ },
+ {
+  "text": "just",
+  "start": 26.94,
+  "end": 27.2
+ },
+ {
+  "text": "to",
+  "start": 27.2,
+  "end": 27.6
+ },
+ {
+  "text": "get",
+  "start": 27.6,
+  "end": 27.61
+ },
+ {
+  "text": "back",
+  "start": 27.66,
+  "end": 27.91
+ },
+ {
+  "text": "to",
+  "start": 27.91,
+  "end": 28.02
+ },
+ {
+  "text": "even.",
+  "start": 28.08,
+  "end": 28.61
+ },
+ {
+  "text": "And",
+  "start": 28.61,
+  "end": 28.61
+ },
+ {
+  "text": "the",
+  "start": 28.61,
+  "end": 28.9
+ },
+ {
+  "text": "tortoise?",
+  "start": 28.9,
+  "end": 29.29
+ },
+ {
+  "text": "Almost",
+  "start": 29.31,
+  "end": 29.66
+ },
+ {
+  "text": "out",
+  "start": 29.66,
+  "end": 29.81
+ },
+ {
+  "text": "of",
+  "start": 29.86,
+  "end": 29.96
+ },
+ {
+  "text": "sight.",
+  "start": 29.96,
+  "end": 30.36
+ }
+]

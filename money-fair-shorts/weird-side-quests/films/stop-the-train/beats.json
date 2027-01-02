@@ -1,0 +1,71 @@
+{
+ "duration": 28.27,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This village has to stop a train.",
+   "start": 0.12,
+   "end": 1.901
+  },
+  {
+   "id": "brake",
+   "text": "The driver forgot the brake.",
+   "start": 2.102,
+   "end": 3.408
+  },
+  {
+   "id": "lake",
+   "text": "And the track ends in a lake.",
+   "start": 3.608,
+   "end": 4.913
+  },
+  {
+   "id": "one",
+   "text": "One villager grabs the rope. The train arrives a tenth of a second late.",
+   "start": 5.263,
+   "end": 9.352
+  },
+  {
+   "id": "ten",
+   "text": "Ten villagers. It's still speeding up.",
+   "start": 9.752,
+   "end": 11.759
+  },
+  {
+   "id": "thirty",
+   "text": "Thirty. It stops getting faster. It doesn't get slower.",
+   "start": 12.109,
+   "end": 15.047
+  },
+  {
+   "id": "all",
+   "text": "So everyone comes. The baker. The bride. The driver.",
+   "start": 15.397,
+   "end": 18.422
+  },
+  {
+   "id": "sixty",
+   "text": "Sixty people. Heels down.",
+   "start": 18.672,
+   "end": 20.391
+  },
+  {
+   "id": "stop",
+   "text": "And it stops. Nine meters from the water.",
+   "start": 20.891,
+   "end": 23.087
+  },
+  {
+   "id": "end",
+   "text": "Great. Everyone is holding the rope.",
+   "start": 23.637,
+   "end": 25.377
+  },
+  {
+   "id": "who",
+   "text": "So who's going to pull the brake?",
+   "start": 25.677,
+   "end": 27.174
+  }
+ ]
+}

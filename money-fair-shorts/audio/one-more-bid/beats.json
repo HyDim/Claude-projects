@@ -1,0 +1,35 @@
+{
+ "duration": 14.16,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "They bid more than a hundred points, to win a hundred points.",
+   "start": 0.25,
+   "end": 3.254
+  },
+  {
+   "id": "why",
+   "text": "The catch: the loser pays too.",
+   "start": 3.654,
+   "end": 5.261
+  },
+  {
+   "id": "trap",
+   "text": "Stop, and your bid is gone. One more looks cheaper.",
+   "start": 5.661,
+   "end": 8.246
+  },
+  {
+   "id": "study",
+   "text": "In a new study, one pair in seven averaged over a hundred.",
+   "start": 8.646,
+   "end": 11.891
+  },
+  {
+   "id": "ask",
+   "text": "What would your last bid be?",
+   "start": 12.341,
+   "end": 13.563
+  }
+ ]
+}

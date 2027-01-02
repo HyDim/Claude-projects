@@ -1,0 +1,34 @@
+{
+  "daily_sharpes": [
+    0.04283731981199749,
+    0.02234536998706093,
+    0.036565687690797856,
+    0.04708019762079934,
+    0.044261675100488194,
+    0.041688431058958364,
+    0.03607898610705361,
+    0.043125062837518435,
+    0.044982667950969675,
+    0.043457661973133964,
+    0.043347126769086634,
+    0.039116643930872434,
+    0.04485997263511907
+  ],
+  "n_trials": 13,
+  "names": [
+    "Default (pre-registered)",
+    "Trend sleeve only",
+    "Momentum sleeve only",
+    "Low-vol sleeve only",
+    "Without trend",
+    "Without momentum",
+    "Without low-vol",
+    "Plus sector momentum",
+    "No overlays",
+    "No market trend filter",
+    "No volatility cap",
+    "Plus drawdown brake",
+    "Market-on-close fills"
+  ],
+  "note": "Every configuration evaluated in `qbot research` (net of Alpaca costs, $100k, from 2010). Used for the deflated Sharpe ratio."
+}

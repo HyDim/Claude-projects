@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/stats", "crates/core", "crates/app"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+
+[profile.dev]
+opt-level = 1
+
+[workspace.lints.clippy]
+# numeric code indexes parallel arrays by column; `!(x > 0.0)` is the deliberate NaN-safe test
+needless_range_loop = "allow"
+neg_cmp_op_on_partial_ord = "allow"

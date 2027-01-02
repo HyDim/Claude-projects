@@ -1,0 +1,26 @@
+{
+ "quest": "Win the bear", "kind": "Rigged quest", "goal": 10, "unit": " tries", "reward": "1 bear",
+ "voice": "af_heart", "speed": 1.08,
+ "cover": {"t": 0.5, "top": "9 tries.<br>9 drops.", "bottom": "Win the bear.", "size": 200, "topY": 232},
+ "music": {"key": 50, "bpm": 126, "seed": 14, "drop": ["open", "set"]},
+ "lines": [
+  ["hook", "He had it. Then the claw let go.", 0.3],
+  ["again", "He pays again. It lets go again.", 0.3],
+  ["nine", "Nine tries. Nine drops.", 0.35],
+  ["blame", "He blames his hands. He blames the bear.", 0.35],
+  ["open", "So they open it up to find the broken part.", 0.35],
+  ["fine", "Nothing's broken.", 0.5],
+  ["set", "It's a setting. The claw grabs hard, then goes soft on the way to the hole.", 0.35],
+  ["ten", "On this machine, it keeps its grip one play in ten.", 0.35],
+  ["page", "It's in the manual. Page six.", 0.5],
+  ["hold", "So he tries a tenth time. It holds.", 0.45],
+  ["good", "Now he thinks he's good at this.", 0.35],
+  ["pay", "So he pays again.", 1.1]
+ ],
+ "captions": {
+  "hook": "He had it.|Then the claw|let go.", "again": "He pays again.|It lets go|again.", "nine": "Nine tries.|Nine drops.", "blame": "He blames his hands.|He blames the bear.",
+  "open": "So they open it up|to find the|broken part.", "set": "It's a setting.|The claw grabs hard,|then goes soft|on the way to the hole.", "ten": "On this machine,|it keeps its grip|1 play in 10.",
+  "page": "It's in the manual.|Page six.", "hold": "So he tries|a tenth time.|It holds.", "good": "Now he thinks|he's good at this."
+ },
+ "sounds": [["hook", 0.0, "quest"], ["hook", 1.13, "stop"], ["hook", 1.55, "thud"], ["again", 0.25, "till"], ["again", 0.5, "spin"], ["again", 1.76, "stop"], ["again", 2.0, "thud"], ["nine", 0.07, "pops", 2], ["nine", 0.31, "pops", 2], ["nine", 0.55, "pops", 2], ["nine", 0.79, "pops", 2], ["nine", 1.04, "pops", 2], ["nine", 1.28, "pops", 2], ["nine", 1.52, "pops", 2], ["nine", 1.75, "thud"], ["blame", 0.0, "squeak"], ["blame", 1.1, "knock"], ["open", 0.0, "clang"], ["open", 0.6, "ticks", 7], ["fine", 0.15, "squeak"], ["set", 0.15, "till"], ["set", 0.5, "stop"], ["set", 1.3, "clang"], ["set", 2.15, "flop"], ["set", 3.2, "thud"], ["ten", 0.16, "pops", 1], ["ten", 0.34, "pops", 1], ["ten", 0.52, "pops", 1], ["ten", 0.71, "pops", 1], ["ten", 0.89, "pops", 1], ["ten", 1.07, "pops", 1], ["ten", 1.25, "pops", 1], ["ten", 1.43, "pops", 1], ["ten", 1.62, "pops", 1], ["ten", 1.9, "quest"], ["page", 0.0, "rip"], ["page", 1.27, "knock"], ["hold", 0.0, "spin"], ["hold", 0.42, "clang"], ["hold", 1.27, "reward"], ["good", 0.1, "bell"], ["good", 0.4, "pops", 10], ["pay", 0.3, "till"], ["pay", 0.55, "spin"], ["pay", 1.44, "stop"], ["pay", 1.72, "thud"]]
+}

@@ -1,0 +1,47 @@
+{
+ "duration": 28.7,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "A joke coin just landed on a big crypto exchange. Everyone's shouting about it. Too late to buy?",
+   "start": 0.25,
+   "end": 6.001
+  },
+  {
+   "id": "test",
+   "text": "We checked twenty-three of them. Buy one day after the listing. Wait three months.",
+   "start": 6.401,
+   "end": 10.593
+  },
+  {
+   "id": "lost",
+   "text": "Fifteen lost money. Ten of those lost more than half.",
+   "start": 11.043,
+   "end": 14.012
+  },
+  {
+   "id": "won",
+   "text": "And two doubled! Those are the two you hear about.",
+   "start": 14.512,
+   "end": 16.889
+  },
+  {
+   "id": "mid",
+   "text": "The coin in the middle was down forty-four percent.",
+   "start": 17.339,
+   "end": 19.938
+  },
+  {
+   "id": "btc",
+   "text": "And seventeen of the twenty-three did worse than plain Bitcoin.",
+   "start": 20.338,
+   "end": 23.669
+  },
+  {
+   "id": "ask",
+   "text": "So when everyone is shouting about a coin, ask: who bought it before me?",
+   "start": 24.069,
+   "end": 27.503
+  }
+ ]
+}

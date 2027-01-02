@@ -1,0 +1,692 @@
+[
+  {
+    "text": "This",
+    "start": 0.25,
+    "end": 0.31,
+    "id": "w0"
+  },
+  {
+    "text": "machine",
+    "start": 0.31,
+    "end": 0.82,
+    "id": "w1"
+  },
+  {
+    "text": "pays",
+    "start": 0.86,
+    "end": 1.16,
+    "id": "w2"
+  },
+  {
+    "text": "you",
+    "start": 1.16,
+    "end": 1.39,
+    "id": "w3"
+  },
+  {
+    "text": "coins",
+    "start": 1.39,
+    "end": 1.78,
+    "id": "w4"
+  },
+  {
+    "text": "all",
+    "start": 1.78,
+    "end": 2.01,
+    "id": "w5"
+  },
+  {
+    "text": "day,",
+    "start": 2.01,
+    "end": 2.3,
+    "id": "w6"
+  },
+  {
+    "text": "and",
+    "start": 2.3,
+    "end": 2.54,
+    "id": "w7"
+  },
+  {
+    "text": "it",
+    "start": 2.54,
+    "end": 2.6,
+    "id": "w8"
+  },
+  {
+    "text": "can",
+    "start": 2.6,
+    "end": 2.78,
+    "id": "w9"
+  },
+  {
+    "text": "quietly",
+    "start": 2.78,
+    "end": 3.21,
+    "id": "w10"
+  },
+  {
+    "text": "eat",
+    "start": 3.24,
+    "end": 3.33,
+    "id": "w11"
+  },
+  {
+    "text": "your",
+    "start": 3.4,
+    "end": 3.65,
+    "id": "w12"
+  },
+  {
+    "text": "money.",
+    "start": 3.65,
+    "end": 4.14,
+    "id": "w13"
+  },
+  {
+    "text": "It's",
+    "start": 4.29,
+    "end": 4.44,
+    "id": "w14"
+  },
+  {
+    "text": "called",
+    "start": 4.44,
+    "end": 4.89,
+    "id": "w15"
+  },
+  {
+    "text": "a",
+    "start": 4.89,
+    "end": 4.96,
+    "id": "w16"
+  },
+  {
+    "text": "grid",
+    "start": 4.96,
+    "end": 5.26,
+    "id": "w17"
+  },
+  {
+    "text": "bot.",
+    "start": 5.26,
+    "end": 5.74,
+    "id": "w18"
+  },
+  {
+    "text": "It",
+    "start": 5.74,
+    "end": 6.01,
+    "id": "w19"
+  },
+  {
+    "text": "buys",
+    "start": 6.01,
+    "end": 6.2,
+    "id": "w20"
+  },
+  {
+    "text": "every",
+    "start": 6.2,
+    "end": 6.56,
+    "id": "w21"
+  },
+  {
+    "text": "small",
+    "start": 6.6,
+    "end": 6.98,
+    "id": "w22"
+  },
+  {
+    "text": "dip,",
+    "start": 6.98,
+    "end": 7.37,
+    "id": "w23"
+  },
+  {
+    "text": "sells",
+    "start": 7.44,
+    "end": 7.76,
+    "id": "w24"
+  },
+  {
+    "text": "every",
+    "start": 7.76,
+    "end": 7.9,
+    "id": "w25"
+  },
+  {
+    "text": "small",
+    "start": 8.28,
+    "end": 8.51,
+    "id": "w26"
+  },
+  {
+    "text": "bounce,",
+    "start": 8.51,
+    "end": 9.03,
+    "id": "w27"
+  },
+  {
+    "text": "and",
+    "start": 9.03,
+    "end": 9.07,
+    "id": "w28"
+  },
+  {
+    "text": "keeps",
+    "start": 9.14,
+    "end": 9.37,
+    "id": "w29"
+  },
+  {
+    "text": "a",
+    "start": 9.37,
+    "end": 9.41,
+    "id": "w30"
+  },
+  {
+    "text": "little",
+    "start": 9.41,
+    "end": 9.65,
+    "id": "w31"
+  },
+  {
+    "text": "profit",
+    "start": 9.65,
+    "end": 10.09,
+    "id": "w32"
+  },
+  {
+    "text": "each",
+    "start": 10.09,
+    "end": 10.32,
+    "id": "w33"
+  },
+  {
+    "text": "time.",
+    "start": 10.35,
+    "end": 10.85,
+    "id": "w34"
+  },
+  {
+    "text": "We",
+    "start": 10.85,
+    "end": 11.15,
+    "id": "w35"
+  },
+  {
+    "text": "simulated",
+    "start": 11.15,
+    "end": 11.89,
+    "id": "w36"
+  },
+  {
+    "text": "one,",
+    "start": 11.89,
+    "end": 12.36,
+    "id": "w37"
+  },
+  {
+    "text": "a",
+    "start": 12.36,
+    "end": 12.43,
+    "id": "w38"
+  },
+  {
+    "text": "hundred",
+    "start": 12.43,
+    "end": 12.95,
+    "id": "w39"
+  },
+  {
+    "text": "euros",
+    "start": 12.96,
+    "end": 13.04,
+    "id": "w40"
+  },
+  {
+    "text": "of",
+    "start": 13.42,
+    "end": 13.51,
+    "id": "w41"
+  },
+  {
+    "text": "Bitcoin,",
+    "start": 13.51,
+    "end": 14.2,
+    "id": "w42"
+  },
+  {
+    "text": "with",
+    "start": 14.2,
+    "end": 14.45,
+    "id": "w43"
+  },
+  {
+    "text": "the",
+    "start": 14.45,
+    "end": 14.63,
+    "id": "w44"
+  },
+  {
+    "text": "past",
+    "start": 14.63,
+    "end": 14.81,
+    "id": "w45"
+  },
+  {
+    "text": "year's",
+    "start": 15.13,
+    "end": 15.25,
+    "id": "w46"
+  },
+  {
+    "text": "real",
+    "start": 15.25,
+    "end": 15.5,
+    "id": "w47"
+  },
+  {
+    "text": "prices.",
+    "start": 15.5,
+    "end": 16.08,
+    "id": "w48"
+  },
+  {
+    "text": "The",
+    "start": 16.08,
+    "end": 16.35,
+    "id": "w49"
+  },
+  {
+    "text": "app",
+    "start": 16.35,
+    "end": 16.52,
+    "id": "w50"
+  },
+  {
+    "text": "would",
+    "start": 16.52,
+    "end": 16.9,
+    "id": "w51"
+  },
+  {
+    "text": "say,",
+    "start": 16.9,
+    "end": 17.25,
+    "id": "w52"
+  },
+  {
+    "text": "up",
+    "start": 17.31,
+    "end": 17.42,
+    "id": "w53"
+  },
+  {
+    "text": "seven",
+    "start": 17.42,
+    "end": 17.8,
+    "id": "w54"
+  },
+  {
+    "text": "euros.",
+    "start": 17.8,
+    "end": 18.24,
+    "id": "w55"
+  },
+  {
+    "text": "The",
+    "start": 18.69,
+    "end": 18.7,
+    "id": "w56"
+  },
+  {
+    "text": "account",
+    "start": 18.71,
+    "end": 19.3,
+    "id": "w57"
+  },
+  {
+    "text": "down",
+    "start": 19.36,
+    "end": 19.61,
+    "id": "w58"
+  },
+  {
+    "text": "33.",
+    "start": 19.67,
+    "end": 20.47,
+    "id": "w59"
+  },
+  {
+    "text": "How?",
+    "start": 20.74,
+    "end": 21.12,
+    "id": "w60"
+  },
+  {
+    "text": "The",
+    "start": 21.12,
+    "end": 21.3,
+    "id": "w61"
+  },
+  {
+    "text": "app",
+    "start": 21.3,
+    "end": 21.48,
+    "id": "w62"
+  },
+  {
+    "text": "only",
+    "start": 21.48,
+    "end": 21.72,
+    "id": "w63"
+  },
+  {
+    "text": "counts",
+    "start": 21.72,
+    "end": 22.08,
+    "id": "w64"
+  },
+  {
+    "text": "the",
+    "start": 22.1,
+    "end": 22.27,
+    "id": "w65"
+  },
+  {
+    "text": "trades",
+    "start": 22.27,
+    "end": 22.62,
+    "id": "w66"
+  },
+  {
+    "text": "that",
+    "start": 22.62,
+    "end": 22.65,
+    "id": "w67"
+  },
+  {
+    "text": "won.",
+    "start": 23.02,
+    "end": 23.28,
+    "id": "w68"
+  },
+  {
+    "text": "The",
+    "start": 23.28,
+    "end": 23.55,
+    "id": "w69"
+  },
+  {
+    "text": "coins",
+    "start": 23.55,
+    "end": 23.79,
+    "id": "w70"
+  },
+  {
+    "text": "that",
+    "start": 23.79,
+    "end": 24.05,
+    "id": "w71"
+  },
+  {
+    "text": "sank",
+    "start": 24.05,
+    "end": 24.31,
+    "id": "w72"
+  },
+  {
+    "text": "are",
+    "start": 24.31,
+    "end": 24.45,
+    "id": "w73"
+  },
+  {
+    "text": "still",
+    "start": 24.51,
+    "end": 24.82,
+    "id": "w74"
+  },
+  {
+    "text": "in",
+    "start": 24.82,
+    "end": 24.91,
+    "id": "w75"
+  },
+  {
+    "text": "the",
+    "start": 24.98,
+    "end": 25.14,
+    "id": "w76"
+  },
+  {
+    "text": "tank.",
+    "start": 25.14,
+    "end": 25.44,
+    "id": "w77"
+  },
+  {
+    "text": "That",
+    "start": 25.89,
+    "end": 25.93,
+    "id": "w78"
+  },
+  {
+    "text": "year,",
+    "start": 25.93,
+    "end": 26.36,
+    "id": "w79"
+  },
+  {
+    "text": "just",
+    "start": 26.36,
+    "end": 26.65,
+    "id": "w80"
+  },
+  {
+    "text": "holding",
+    "start": 26.65,
+    "end": 27.17,
+    "id": "w81"
+  },
+  {
+    "text": "lost",
+    "start": 27.17,
+    "end": 27.46,
+    "id": "w82"
+  },
+  {
+    "text": "even",
+    "start": 27.46,
+    "end": 27.73,
+    "id": "w83"
+  },
+  {
+    "text": "more.",
+    "start": 27.74,
+    "end": 28.29,
+    "id": "w84"
+  },
+  {
+    "text": "But",
+    "start": 28.57,
+    "end": 28.6,
+    "id": "w85"
+  },
+  {
+    "text": "over",
+    "start": 28.6,
+    "end": 28.97,
+    "id": "w86"
+  },
+  {
+    "text": "122",
+    "start": 28.97,
+    "end": 29.81,
+    "id": "w87"
+  },
+  {
+    "text": "start",
+    "start": 29.81,
+    "end": 30.28,
+    "id": "w88"
+  },
+  {
+    "text": "dates,",
+    "start": 30.28,
+    "end": 30.96,
+    "id": "w89"
+  },
+  {
+    "text": "the",
+    "start": 30.96,
+    "end": 31.14,
+    "id": "w90"
+  },
+  {
+    "text": "bot",
+    "start": 31.29,
+    "end": 31.53,
+    "id": "w91"
+  },
+  {
+    "text": "made",
+    "start": 31.56,
+    "end": 31.92,
+    "id": "w92"
+  },
+  {
+    "text": "23",
+    "start": 31.92,
+    "end": 32.25,
+    "id": "w93"
+  },
+  {
+    "text": "euros",
+    "start": 32.67,
+    "end": 32.98,
+    "id": "w94"
+  },
+  {
+    "text": "on",
+    "start": 32.98,
+    "end": 33.17,
+    "id": "w95"
+  },
+  {
+    "text": "average.",
+    "start": 33.17,
+    "end": 34.16,
+    "id": "w96"
+  },
+  {
+    "text": "Just",
+    "start": 34.43,
+    "end": 34.5,
+    "id": "w97"
+  },
+  {
+    "text": "holding",
+    "start": 34.53,
+    "end": 35.18,
+    "id": "w98"
+  },
+  {
+    "text": "made",
+    "start": 35.18,
+    "end": 35.55,
+    "id": "w99"
+  },
+  {
+    "text": "135.",
+    "start": 35.55,
+    "end": 36.68,
+    "id": "w100"
+  },
+  {
+    "text": "So",
+    "start": 36.68,
+    "end": 36.95,
+    "id": "w101"
+  },
+  {
+    "text": "when",
+    "start": 36.95,
+    "end": 37.07,
+    "id": "w102"
+  },
+  {
+    "text": "a",
+    "start": 37.1,
+    "end": 37.17,
+    "id": "w103"
+  },
+  {
+    "text": "bot",
+    "start": 37.17,
+    "end": 37.38,
+    "id": "w104"
+  },
+  {
+    "text": "shows",
+    "start": 37.38,
+    "end": 37.73,
+    "id": "w105"
+  },
+  {
+    "text": "you",
+    "start": 37.73,
+    "end": 37.92,
+    "id": "w106"
+  },
+  {
+    "text": "a",
+    "start": 37.95,
+    "end": 38.01,
+    "id": "w107"
+  },
+  {
+    "text": "profit,",
+    "start": 38.01,
+    "end": 38.43,
+    "id": "w108"
+  },
+  {
+    "text": "ask,",
+    "start": 38.43,
+    "end": 38.8,
+    "id": "w109"
+  },
+  {
+    "text": "what's",
+    "start": 38.8,
+    "end": 38.99,
+    "id": "w110"
+  },
+  {
+    "text": "still",
+    "start": 38.99,
+    "end": 39.105,
+    "id": "w111"
+  },
+  {
+    "text": "in",
+    "start": 39.105,
+    "end": 39.22,
+    "id": "w112"
+  },
+  {
+    "text": "the",
+    "start": 39.22,
+    "end": 39.32,
+    "id": "w113"
+  },
+  {
+    "text": "tank?",
+    "start": 39.32,
+    "end": 39.5,
+    "id": "w114"
+  }
+]

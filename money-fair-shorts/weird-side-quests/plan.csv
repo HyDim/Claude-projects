@@ -1,0 +1,31 @@
+date,film,title,format,truth,source or idea,state
+2027-01-15,puddings,"He bought 12,150 puddings",Side quest,true,"UC Davis, 2000 https://www.ucdavis.edu/news/engineer-finds-sweet-travel-deal-cups-pudding",done
+2027-01-16,stop-the-train,How many villagers stop a train?,Boss fight,own simulation,Own simulation (films/stop-the-train/sim.py),done
+2027-01-17,guard,The guard counts everyone who leaves,Side quest,made up,They take the building with them,done
+2027-01-18,claw,The claw let go nine times,Rigged quest,real source,"Full grip on 1 play in 10 by default, manual https://arcade-museum.com/manuals-arcade/F/Fun-Zone-User-Manual-REV-1_00004.pdf",done
+2027-01-19,emperor,He made himself emperor. Nobody stopped him,Side quest,true,"San Francisco, 1859, Emperor Norton https://en.wikipedia.org/wiki/Emperor_Norton",to make
+2027-01-20,hundred-boxes,"If one villager fails, all 100 lose",Boss fight,own simulation,"31% with one rule, almost never without it. Own calculation",to make
+2027-01-21,toll,The toll is charged by weight,Side quest,made up,"A hundred balloons, and one gust of wind",to make
+2027-01-22,practice-throw,Why your practice throw goes in,Rigged quest,real source,"A ball left in the tub deadens the bounce, AARP https://www.aarp.org/money/scams-fraud/rigged-carnival-games/",to make
+2027-01-23,one-stone,He picked up one stone. Then he couldn't stop,Side quest,true,"A postman spent 33 years building a palace, Ferdinand Cheval https://en.wikipedia.org/wiki/Ferdinand_Cheval",to make
+2027-01-24,domino,One tiny domino against the big wheel,Boss fight,own simulation,"Own simulation, each domino bigger than the last",to make
+2027-01-25,no-front,The queue with no front,Side quest,made up,Everyone is behind someone,to make
+2027-01-26,heavy-bottle,The bottle that wouldn't fall,Rigged quest,real source,"7.5 pounds, filled with lead, Atlas Obscura https://www.atlasobscura.com/articles/are-carnival-games-rigged",to make
+2027-01-27,london-door,Everyone in London is at her door,Side quest,true,"1810, one bet and at least a thousand letters, Berners Street hoax https://en.wikipedia.org/wiki/Berners_Street_hoax",to make
+2027-01-28,piano,A hundred villagers against one piano,Boss fight,own simulation,A seesaw. Own simulation,to make
+2027-01-29,window-seats,The bus with 100 window seats,Side quest,made up,"One seat wide, a street long, and it has to turn left",to make
+2027-01-30,small-hoop,Look closely at the hoop,Rigged quest,real source,"One observer saw 1 shot in 40 go in, Freakonomics https://freakonomics.com/podcast/carnival-games/",to make
+2027-01-31,coal,He sent coal to the coal town,Side quest,as told,"A joke at his expense that made him richer, Timothy Dexter https://en.wikipedia.org/wiki/Timothy_Dexter. Say ""the story goes""",to make
+2027-02-01,straight-slide,The straight slide loses,Boss fight,own simulation,A curved slide is faster. Own simulation,to make
+2027-02-02,sunrise,He moved the sunrise,Side quest,made up,The neighbour's rooster wakes the street at four,to make
+2027-02-03,no-cup,It isn't under any cup,Rigged quest,real source,"The ball leaves the table, Berlin's official site https://www.berlin.de/en/tourism/travel-information/2771003-2862820-avoiding-street-scammers.en.html",to make
+2027-02-04,light-bulb,"The bulb lasted too long, so they paid a fine",Side quest,true,"A 1920s cartel of bulb makers, IEEE Spectrum https://spectrum.ieee.org/the-great-lightbulb-conspiracy",to make
+2027-02-05,square-wheels,"Square wheels, smooth ride",Boss fight,own simulation,It works on the right road. Own simulation,to make
+2027-02-06,tallest,"In this town, the tallest one pays",Side quest,made up,So everyone gets shorter,to make
+2027-02-07,hundred-throws,A hundred people throw. Nobody wins,Rigged quest,real source,"About 1 in 700 for one observer, Freakonomics https://freakonomics.com/podcast/carnival-games/",to make
+2027-02-08,spite-house,The house built to annoy one alley,Side quest,as told,"About 2.3 metres wide, 1830, Hollensbury https://en.wikipedia.org/wiki/Hollensbury_Spite_House. Say ""the story goes""",to make
+2027-02-09,spinning-floor,Last one on the spinning floor,Boss fight,own simulation,Own simulation,to make
+2027-02-10,everyone-wins,The game where everyone wins,Rigged quest,real source,"Prizes worth under 20% of a turn for one observer, Freakonomics https://freakonomics.com/podcast/carnival-games/",to make
+2027-02-11,shadow,He rented out his shadow,Side quest,made up,"Good business, until noon",to make
+2027-02-12,circle-73,Only one of 100 survives the circle,Boss fight,own simulation,Number 73. Own calculation,to make
+2027-02-13,coin-toss,A coin toss isn't fair,Rigged quest,real source,"50.8% land the way they started, 350,757 flips https://arxiv.org/pdf/2310.04153",to make

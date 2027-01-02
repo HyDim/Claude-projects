@@ -1,0 +1,65 @@
+{
+ "duration": 31.77,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This man needs twelve thousand puddings.",
+   "start": 0.12,
+   "end": 2.073
+  },
+  {
+   "id": "shops",
+   "text": "He empties one shop. Then the next. Then the next.",
+   "start": 2.293,
+   "end": 5.098
+  },
+  {
+   "id": "ask",
+   "text": "People ask why. He says he's preparing for disaster.",
+   "start": 5.348,
+   "end": 8.366
+  },
+  {
+   "id": "truth",
+   "text": "He isn't. He only wants the labels.",
+   "start": 8.666,
+   "end": 10.556
+  },
+  {
+   "id": "peel",
+   "text": "So he peels. His wife peels. She gets blisters.",
+   "start": 10.906,
+   "end": 13.749
+  },
+  {
+   "id": "late",
+   "text": "The deadline is coming, and there are thousands left.",
+   "start": 13.999,
+   "end": 16.608
+  },
+  {
+   "id": "give",
+   "text": "So he gives the rest to charity, if the volunteers peel them.",
+   "start": 16.858,
+   "end": 20.087
+  },
+  {
+   "id": "deal",
+   "text": "Because ten labels get you a thousand air miles. And a pudding costs a quarter.",
+   "start": 20.487,
+   "end": 24.764
+  },
+  {
+   "id": "win",
+   "text": "One and a quarter million miles. For about three thousand dollars.",
+   "start": 25.114,
+   "end": 28.723
+  },
+  {
+   "id": "end",
+   "text": "And his kids? Sick of pudding.",
+   "start": 29.073,
+   "end": 30.667
+  }
+ ]
+}

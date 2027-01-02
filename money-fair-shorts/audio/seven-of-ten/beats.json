@@ -1,0 +1,47 @@
+{
+ "duration": 32.63,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This trader is right seven times out of ten. And still loses money.",
+   "start": 0.25,
+   "end": 3.968
+  },
+  {
+   "id": "rule",
+   "text": "The rule is popular. Buy the dip, sell the bounce. We tested it with a hundred euros, on twelve years of real prices.",
+   "start": 4.418,
+   "end": 11.397
+  },
+  {
+   "id": "hits",
+   "text": "Seven in ten trades made money. Nice shooting.",
+   "start": 11.797,
+   "end": 14.408
+  },
+  {
+   "id": "fee",
+   "text": "But every buy costs one euro. And every sell costs one more. That's about seventeen euros a year.",
+   "start": 14.808,
+   "end": 20.545
+  },
+  {
+   "id": "result",
+   "text": "So the trader loses fourteen euros a year.",
+   "start": 20.995,
+   "end": 23.228
+  },
+  {
+   "id": "free",
+   "text": "With no fee at all? Up two. And just holding the fund, doing nothing? Up fifteen.",
+   "start": 23.728,
+   "end": 28.294
+  },
+  {
+   "id": "ask",
+   "text": "So before you trade, ask: what does one click cost?",
+   "start": 28.794,
+   "end": 31.43
+  }
+ ]
+}

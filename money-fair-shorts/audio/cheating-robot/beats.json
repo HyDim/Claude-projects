@@ -1,0 +1,59 @@
+{
+ "duration": 31.05,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This robot made seventy-seven thousand euros. By cheating.",
+   "start": 0.25,
+   "end": 3.712
+  },
+  {
+   "id": "how",
+   "text": "With just a hundred, it bought Bitcoin at every bottom. And sold at every top.",
+   "start": 4.112,
+   "end": 8.536
+  },
+  {
+   "id": "but",
+   "text": "But look what it's reading. Next week's newspaper!",
+   "start": 8.936,
+   "end": 11.38
+  },
+  {
+   "id": "truth",
+   "text": "In real life, you only know it was the bottom days later.",
+   "start": 11.83,
+   "end": 14.711
+  },
+  {
+   "id": "test",
+   "text": "So we took the paper away. Same robot, same five years.",
+   "start": 15.111,
+   "end": 18.473
+  },
+  {
+   "id": "result",
+   "text": "Now its hundred euros became... eighty.",
+   "start": 18.923,
+   "end": 21.262
+  },
+  {
+   "id": "hold",
+   "text": "Doing nothing? A hundred and five.",
+   "start": 21.762,
+   "end": 23.523
+  },
+  {
+   "id": "chart",
+   "text": "Perfect arrows on a chart are easy. They can be drawn afterwards.",
+   "start": 23.973,
+   "end": 27.61
+  },
+  {
+   "id": "ask",
+   "text": "Would you have spotted the trick? Yes or no?",
+   "start": 28.01,
+   "end": 29.948
+  }
+ ]
+}

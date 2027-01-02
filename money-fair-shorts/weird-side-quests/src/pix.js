@@ -1,0 +1,21 @@
+import {THREE,rng} from './lib.js';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
+const V=(...a)=>new THREE.Vector3(...a);
+// ---- renderer: average soft light at 270 x 480, then snap to a hand-picked palette with ordered dither and drawn outlines
+const PAL='05090f 0b1a22 12303a 1d4a50 2f6b69 55978c 8fc4ae cdeed6 f6fff0 131a38 22326b 3c5aa8 7f9fdc 2a120f 54211b 8a2f24 b8402f dd6b45 3b2418 6b4028 96603a c58a55 e0a27c f2c9a0 fff0cf 7a4a12 b8741e e3a336 f5cf6a 40434a 8a8d88 c98058 a3603f'.split(' ').map(c=>new THREE.Color('#'+c).convertLinearToSRGB());
+let W,H,r,one,sum,idt,acc,fin;const vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
+export function init(w,h){W=w;H=h;const c=document.querySelector('canvas');c.width=W;c.height=H;c.style.imageRendering='pixelated';r=new THREE.WebGLRenderer({canvas:c,preserveDrawingBuffer:true});r.setSize(W,H,false);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;const f={type:THREE.FloatType,minFilter:1003,magFilter:1003};one=new THREE.WebGLRenderTarget(W,H,f);sum=new THREE.WebGLRenderTarget(W,H,{...f,depthBuffer:false});idt=new THREE.WebGLRenderTarget(W,H,f);
+acc=new FullScreenQuad(new THREE.ShaderMaterial({uniforms:{t:{value:one.texture},k:{value:1}},vertexShader:vs,fragmentShader:'varying vec2 v;uniform sampler2D t;uniform float k;void main(){gl_FragColor=vec4(min(texture2D(t,v).rgb,vec3(4.))*k,1.);}',blending:5,blendSrc:201,blendDst:201,depthTest:false,depthWrite:false}));
+fin=new FullScreenQuad(new THREE.ShaderMaterial({uniforms:{t:{value:sum.texture},d:{value:idt.texture},pal:{value:PAL.map(c=>V(c.r,c.g,c.b))}},vertexShader:vs,fragmentShader:`varying vec2 v;uniform sampler2D t,d;uniform vec3 pal[${PAL.length}];
+float by(vec2 p){ivec2 q=ivec2(mod(p,4.));int i=q.x+q.y*4;float m[16];m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;return (m[i]+.5)/16.-.5;}
+void main(){vec2 p=1./vec2(${W}.,${H}.);vec3 c=texture2D(t,v).rgb;c=pow(clamp(c*1.12/(1.+c*.3),0.,1.),vec3(1./2.2));vec4 a=texture2D(d,v);float o=0.;for(int k=0;k<4;k++){vec2 q=k==0?vec2(1.,0.):k==1?vec2(-1.,0.):k==2?vec2(0.,1.):vec2(0.,-1.);vec4 b=texture2D(d,v+q*p);if(distance(a.rgb,b.rgb)>.004&&a.a>b.a-.0005)o=1.;}
+c+=by(gl_FragCoord.xy)*.055;vec3 z=pal[0];float bd=9.;for(int i=0;i<${PAL.length};i++){vec3 e=(c-pal[i])*vec3(.9,1.2,.8);float m=dot(e,e);if(m<bd){bd=m;z=pal[i];}}
+if(o>.5){vec3 g=c*.36;bd=9.;for(int i=0;i<${PAL.length};i++){vec3 e=(g-pal[i])*vec3(.9,1.2,.8);float m=dot(e,e);if(m<bd){bd=m;z=pal[i];}}}gl_FragColor=vec4(z,1.);}`}))}
+const idv='varying float z;varying vec3 q;void main(){vec4 w=vec4(position,1.);q=vec3(0.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;q=fract(instanceMatrix[3].xyz*vec3(3.17,5.31,7.77));\n#endif\nvec4 e=modelViewMatrix*w;z=-e.z;gl_Position=projectionMatrix*e;}',idm={};
+const idMat=(m)=>idm[m.uuid]||=new THREE.ShaderMaterial({uniforms:{i:{value:V(m.userData.id/97%1,m.userData.id/31%1,(m.userData.many||0)/3)},s:{value:m.userData.solid?0:1}},vertexShader:idv,fragmentShader:'varying float z;varying vec3 q;uniform vec3 i;uniform float s;void main(){gl_FragColor=vec4(fract(i+q*s),1.-z/60.);}',side:2});
+// LS: [light, position, target, softness]; dome: sky light aimed at `aim`
+export function shoot(scene,cam,p,l,LS,dome,seed,n,aim=V(0,1.2,0)){
+ const Q=rng(seed);r.setRenderTarget(sum);r.setClearColor(0,1);r.clear();acc.material.uniforms.k.value=1/n;
+ for(let i=0;i<n;i++){for(const[L0,p0,,q0]of LS){L0.position.copy(p0).add(V((Q()-.5)*2*q0,(Q()-.5)*2*q0,(Q()-.5)*2*q0))}const an=(i+Q())/n*6.283,y=.2+.8*Q(),h=Math.sqrt(1-y*y);dome.position.set(aim.x+Math.cos(an)*h*12,aim.y+y*12,aim.z+Math.sin(an)*h*12);cam.position.copy(p);cam.lookAt(l);cam.setViewOffset(W,H,(Q()-.5)*.5,(Q()-.5)*.5,W,H);r.autoClear=true;r.setRenderTarget(one);r.render(scene,cam);r.autoClear=false;r.setRenderTarget(sum);acc.render(r);r.autoClear=true}
+ cam.clearViewOffset();const keep=[];scene.traverse(m=>{if(m.isMesh){keep.push([m,m.material]);m.material=idMat(m)}});const sb=scene.background;scene.background=null;r.setClearColor(0,0);r.shadowMap.autoUpdate=false;r.setRenderTarget(idt);r.clear();r.render(scene,cam);r.shadowMap.autoUpdate=true;scene.background=sb;keep.forEach(([m,x])=>m.material=x);
+ r.setRenderTarget(null);fin.render(r);}

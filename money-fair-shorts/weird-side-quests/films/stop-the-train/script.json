@@ -1,0 +1,25 @@
+{
+ "quest": "Stop the runaway train", "kind": "Real physics", "goal": 30, "unit": " km/h", "reward": "1 dry train",
+ "voice": "af_heart", "speed": 1.08,
+ "cover": {"t": 0.6, "top": "This train<br>won't stop.", "bottom": "How many?", "size": 200, "topY": 350},
+ "music": {"key": 55, "bpm": 138, "seed": 7, "drop": ["stop", "end"]},
+ "lines": [
+  ["hook", "This village has to stop a train.", 0.2],
+  ["brake", "The driver forgot the brake.", 0.2],
+  ["lake", "And the track ends in a lake.", 0.35],
+  ["one", "One villager grabs the rope. The train arrives a tenth of a second late.", 0.4],
+  ["ten", "Ten villagers. It's still speeding up.", 0.35],
+  ["thirty", "Thirty. It stops getting faster. It doesn't get slower.", 0.35],
+  ["all", "So everyone comes. The baker. The bride. The driver.", 0.25],
+  ["sixty", "Sixty people. Heels down.", 0.5],
+  ["stop", "And it stops. Nine meters from the water.", 0.55],
+  ["end", "Great. Everyone is holding the rope.", 0.3],
+  ["who", "So who's going to pull the brake?", 1.1]
+ ],
+ "captions": {
+  "hook": "This village has|to stop a train.", "brake": "The driver forgot|the brake.", "lake": "And the track|ends in a lake.",
+  "one": "One villager|grabs the rope.|The train arrives|0.1 seconds late.", "ten": "Ten villagers.|It's still speeding up.", "thirty": "Thirty.|It stops getting faster.|It doesn't get slower.",
+  "all": "So everyone comes.|The baker.|The bride.|The driver.", "sixty": "Sixty people.|Heels down.", "stop": "And it stops.|9 meters|from the water.", "end": "Great.|Everyone is|holding the rope.", "who": "So who's going to|pull the brake?"
+ },
+ "sounds": [["hook",0.0,"whistle"],["hook",0.5,"chug",8],["brake",0.1,"clang"],["lake",0.9,"quack"],["one",0.0,"chug",8],["one",-1.2,"whoosh"],["one",-0.75,"splash"],["one",-0.1,"quack"],["ten",0.0,"pops",10],["ten",0.9,"chug",9],["thirty",0.0,"pops",14],["thirty",1.0,"screech"],["all",0.1,"whistle"],["all",1.1,"knock"],["all",1.8,"knock"],["all",2.5,"knock"],["sixty",0.0,"pops",18],["sixty",0.9,"thud"],["stop",-2.6,"screech"],["stop",0.55,"thud"],["stop",0.75,"reward"],["end",0.1,"quack"],["who",0.0,"stop"],["who",-0.5,"quest"]]
+}

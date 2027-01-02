@@ -1,0 +1,53 @@
+{
+ "duration": 30.27,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "You owe money on three cards. Which do you pay first?",
+   "start": 0.25,
+   "end": 3.087
+  },
+  {
+   "id": "race",
+   "text": "The owl attacks the highest interest. The mouse attacks the smallest.",
+   "start": 3.486,
+   "end": 7.368
+  },
+  {
+   "id": "lead",
+   "text": "But look! The mouse has already finished two.",
+   "start": 7.768,
+   "end": 9.711
+  },
+  {
+   "id": "math",
+   "text": "On paper, the owl still wins. In our example, it saves about two hundred and seventy dollars.",
+   "start": 10.111,
+   "end": 15.474
+  },
+  {
+   "id": "study",
+   "text": "Then a study checked almost six thousand people in a real debt program.",
+   "start": 15.924,
+   "end": 19.627
+  },
+  {
+   "id": "result",
+   "text": "In its model, smallest first raised the chance to finish by about fourteen points over a random order.",
+   "start": 20.027,
+   "end": 25.785
+  },
+  {
+   "id": "why",
+   "text": "Maybe small wins keep you going.",
+   "start": 26.235,
+   "end": 27.804
+  },
+  {
+   "id": "loop",
+   "text": "So, the big one, or the small one?",
+   "start": 28.204,
+   "end": 29.916
+  }
+ ]
+}

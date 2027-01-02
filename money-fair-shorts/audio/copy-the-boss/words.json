@@ -1,0 +1,554 @@
+[
+  {
+    "text": "A",
+    "start": 0,
+    "end": 0.06,
+    "id": "w0"
+  },
+  {
+    "text": "boss",
+    "start": 0.26,
+    "end": 0.31,
+    "id": "w1"
+  },
+  {
+    "text": "just",
+    "start": 0.31,
+    "end": 0.55,
+    "id": "w2"
+  },
+  {
+    "text": "bought",
+    "start": 0.61,
+    "end": 0.94,
+    "id": "w3"
+  },
+  {
+    "text": "shares",
+    "start": 0.94,
+    "end": 1.32,
+    "id": "w4"
+  },
+  {
+    "text": "in",
+    "start": 1.32,
+    "end": 1.44,
+    "id": "w5"
+  },
+  {
+    "text": "their",
+    "start": 1.44,
+    "end": 1.76,
+    "id": "w6"
+  },
+  {
+    "text": "own",
+    "start": 1.76,
+    "end": 1.95,
+    "id": "w7"
+  },
+  {
+    "text": "company.",
+    "start": 1.95,
+    "end": 2.64,
+    "id": "w8"
+  },
+  {
+    "text": "Should",
+    "start": 2.9,
+    "end": 3.03,
+    "id": "w9"
+  },
+  {
+    "text": "you",
+    "start": 3.03,
+    "end": 3.19,
+    "id": "w10"
+  },
+  {
+    "text": "copy",
+    "start": 3.25,
+    "end": 3.45,
+    "id": "w11"
+  },
+  {
+    "text": "them?",
+    "start": 3.54,
+    "end": 3.96,
+    "id": "w12"
+  },
+  {
+    "text": "Let's",
+    "start": 4.19,
+    "end": 4.34,
+    "id": "w13"
+  },
+  {
+    "text": "race",
+    "start": 4.34,
+    "end": 4.58,
+    "id": "w14"
+  },
+  {
+    "text": "it.",
+    "start": 4.63,
+    "end": 5.01,
+    "id": "w15"
+  },
+  {
+    "text": "The",
+    "start": 5.01,
+    "end": 5.3,
+    "id": "w16"
+  },
+  {
+    "text": "gold",
+    "start": 5.3,
+    "end": 5.51,
+    "id": "w17"
+  },
+  {
+    "text": "horse",
+    "start": 5.51,
+    "end": 5.81,
+    "id": "w18"
+  },
+  {
+    "text": "is",
+    "start": 5.84,
+    "end": 5.97,
+    "id": "w19"
+  },
+  {
+    "text": "stocks",
+    "start": 5.97,
+    "end": 6.4,
+    "id": "w20"
+  },
+  {
+    "text": "that",
+    "start": 6.4,
+    "end": 6.68,
+    "id": "w21"
+  },
+  {
+    "text": "bosses",
+    "start": 6.68,
+    "end": 7.11,
+    "id": "w22"
+  },
+  {
+    "text": "and",
+    "start": 7.12,
+    "end": 7.19,
+    "id": "w23"
+  },
+  {
+    "text": "directors",
+    "start": 7.19,
+    "end": 7.74,
+    "id": "w24"
+  },
+  {
+    "text": "bought.",
+    "start": 7.74,
+    "end": 8.48,
+    "id": "w25"
+  },
+  {
+    "text": "Nearly",
+    "start": 8.74,
+    "end": 8.91,
+    "id": "w26"
+  },
+  {
+    "text": "1,400",
+    "start": 8.91,
+    "end": 9.91,
+    "id": "w27"
+  },
+  {
+    "text": "cases",
+    "start": 9.91,
+    "end": 10.27,
+    "id": "w28"
+  },
+  {
+    "text": "since",
+    "start": 10.27,
+    "end": 10.63,
+    "id": "w29"
+  },
+  {
+    "text": "2025.",
+    "start": 10.63,
+    "end": 11.76,
+    "id": "w30"
+  },
+  {
+    "text": "The",
+    "start": 11.76,
+    "end": 12.02,
+    "id": "w31"
+  },
+  {
+    "text": "blue",
+    "start": 12.02,
+    "end": 12.18,
+    "id": "w32"
+  },
+  {
+    "text": "horse",
+    "start": 12.18,
+    "end": 12.48,
+    "id": "w33"
+  },
+  {
+    "text": "is",
+    "start": 12.48,
+    "end": 12.57,
+    "id": "w34"
+  },
+  {
+    "text": "similar",
+    "start": 12.66,
+    "end": 13.02,
+    "id": "w35"
+  },
+  {
+    "text": "stocks",
+    "start": 13.02,
+    "end": 13.4,
+    "id": "w36"
+  },
+  {
+    "text": "on",
+    "start": 13.4,
+    "end": 13.54,
+    "id": "w37"
+  },
+  {
+    "text": "the",
+    "start": 13.54,
+    "end": 13.76,
+    "id": "w38"
+  },
+  {
+    "text": "same",
+    "start": 13.76,
+    "end": 14.05,
+    "id": "w39"
+  },
+  {
+    "text": "day.",
+    "start": 14.05,
+    "end": 14.5,
+    "id": "w40"
+  },
+  {
+    "text": "No",
+    "start": 14.5,
+    "end": 14.76,
+    "id": "w41"
+  },
+  {
+    "text": "boss",
+    "start": 14.76,
+    "end": 15.04,
+    "id": "w42"
+  },
+  {
+    "text": "needed.",
+    "start": 15.04,
+    "end": 15.88,
+    "id": "w43"
+  },
+  {
+    "text": "Six",
+    "start": 16.14,
+    "end": 16.22,
+    "id": "w44"
+  },
+  {
+    "text": "months",
+    "start": 16.25,
+    "end": 16.91,
+    "id": "w45"
+  },
+  {
+    "text": "later.",
+    "start": 16.91,
+    "end": 17.86,
+    "id": "w46"
+  },
+  {
+    "text": "Gold",
+    "start": 18.12,
+    "end": 18.25,
+    "id": "w47"
+  },
+  {
+    "text": "is",
+    "start": 18.25,
+    "end": 18.41,
+    "id": "w48"
+  },
+  {
+    "text": "up",
+    "start": 18.46,
+    "end": 18.63,
+    "id": "w49"
+  },
+  {
+    "text": "12.8%,",
+    "start": 18.63,
+    "end": 19.88,
+    "id": "w50"
+  },
+  {
+    "text": "and",
+    "start": 19.92,
+    "end": 20.15,
+    "id": "w51"
+  },
+  {
+    "text": "blue",
+    "start": 20.53,
+    "end": 20.69,
+    "id": "w52"
+  },
+  {
+    "text": "is",
+    "start": 20.69,
+    "end": 20.91,
+    "id": "w53"
+  },
+  {
+    "text": "up",
+    "start": 20.91,
+    "end": 21.13,
+    "id": "w54"
+  },
+  {
+    "text": "12.8%.",
+    "start": 21.13,
+    "end": 22.94,
+    "id": "w55"
+  },
+  {
+    "text": "About",
+    "start": 23.2,
+    "end": 23.36,
+    "id": "w56"
+  },
+  {
+    "text": "six",
+    "start": 23.36,
+    "end": 23.56,
+    "id": "w57"
+  },
+  {
+    "text": "in",
+    "start": 23.61,
+    "end": 23.75,
+    "id": "w58"
+  },
+  {
+    "text": "a",
+    "start": 23.84,
+    "end": 23.86,
+    "id": "w59"
+  },
+  {
+    "text": "hundred",
+    "start": 23.86,
+    "end": 24.44,
+    "id": "w60"
+  },
+  {
+    "text": "doubled",
+    "start": 24.48,
+    "end": 25.04,
+    "id": "w61"
+  },
+  {
+    "text": "on",
+    "start": 25.04,
+    "end": 25.21,
+    "id": "w62"
+  },
+  {
+    "text": "both",
+    "start": 25.21,
+    "end": 25.24,
+    "id": "w63"
+  },
+  {
+    "text": "sides.",
+    "start": 25.61,
+    "end": 26.02,
+    "id": "w64"
+  },
+  {
+    "text": "Copying",
+    "start": 26.22,
+    "end": 26.49,
+    "id": "w65"
+  },
+  {
+    "text": "the",
+    "start": 26.49,
+    "end": 26.64,
+    "id": "w66"
+  },
+  {
+    "text": "boss",
+    "start": 26.7,
+    "end": 26.96,
+    "id": "w67"
+  },
+  {
+    "text": "looked",
+    "start": 26.96,
+    "end": 27.37,
+    "id": "w68"
+  },
+  {
+    "text": "smart",
+    "start": 27.37,
+    "end": 27.76,
+    "id": "w69"
+  },
+  {
+    "text": "because",
+    "start": 27.76,
+    "end": 28.23,
+    "id": "w70"
+  },
+  {
+    "text": "the",
+    "start": 28.23,
+    "end": 28.32,
+    "id": "w71"
+  },
+  {
+    "text": "stocks",
+    "start": 28.69,
+    "end": 28.86,
+    "id": "w72"
+  },
+  {
+    "text": "went",
+    "start": 28.86,
+    "end": 29.14,
+    "id": "w73"
+  },
+  {
+    "text": "up.",
+    "start": 29.14,
+    "end": 29.3,
+    "id": "w74"
+  },
+  {
+    "text": "But",
+    "start": 29.3,
+    "end": 29.56,
+    "id": "w75"
+  },
+  {
+    "text": "so",
+    "start": 29.56,
+    "end": 29.63,
+    "id": "w76"
+  },
+  {
+    "text": "did",
+    "start": 29.63,
+    "end": 29.83,
+    "id": "w77"
+  },
+  {
+    "text": "the",
+    "start": 29.83,
+    "end": 30.03,
+    "id": "w78"
+  },
+  {
+    "text": "ones",
+    "start": 30.03,
+    "end": 30.29,
+    "id": "w79"
+  },
+  {
+    "text": "just",
+    "start": 30.29,
+    "end": 30.55,
+    "id": "w80"
+  },
+  {
+    "text": "like",
+    "start": 30.55,
+    "end": 30.78,
+    "id": "w81"
+  },
+  {
+    "text": "them.",
+    "start": 30.84,
+    "end": 31.32,
+    "id": "w82"
+  },
+  {
+    "text": "So",
+    "start": 31.32,
+    "end": 31.43,
+    "id": "w83"
+  },
+  {
+    "text": "before",
+    "start": 31.58,
+    "end": 31.77,
+    "id": "w84"
+  },
+  {
+    "text": "you",
+    "start": 31.77,
+    "end": 31.87,
+    "id": "w85"
+  },
+  {
+    "text": "copy",
+    "start": 31.94,
+    "end": 32.13,
+    "id": "w86"
+  },
+  {
+    "text": "anyone,",
+    "start": 32.22,
+    "end": 32.64,
+    "id": "w87"
+  },
+  {
+    "text": "ask,",
+    "start": 32.64,
+    "end": 33.2,
+    "id": "w88"
+  },
+  {
+    "text": "compared",
+    "start": 33.48,
+    "end": 33.69,
+    "id": "w89"
+  },
+  {
+    "text": "to",
+    "start": 33.69,
+    "end": 33.77,
+    "id": "w90"
+  },
+  {
+    "text": "what?",
+    "start": 33.82,
+    "end": 34.22,
+    "id": "w91"
+  }
+]

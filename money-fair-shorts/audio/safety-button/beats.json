@@ -1,0 +1,59 @@
+{
+ "duration": 28.71,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This button protects your money. It also ate most of it.",
+   "start": 0.25,
+   "end": 3.258
+  },
+  {
+   "id": "how",
+   "text": "Stocks fall five percent? Press it, and you're out. Safe!",
+   "start": 3.658,
+   "end": 6.782
+  },
+  {
+   "id": "but",
+   "text": "But then you have to buy a ticket back in.",
+   "start": 7.132,
+   "end": 9.057
+  },
+  {
+   "id": "ticket",
+   "text": "Most of the time, that ticket cost more.",
+   "start": 9.407,
+   "end": 11.584
+  },
+  {
+   "id": "test",
+   "text": "We tried seventeen versions of the button, on real prices.",
+   "start": 12.034,
+   "end": 15.222
+  },
+  {
+   "id": "result",
+   "text": "The middle one turned a hundred dollars into two hundred and sixty-nine.",
+   "start": 15.622,
+   "end": 19.049
+  },
+  {
+   "id": "stay",
+   "text": "Staying on? Nine hundred and fifty-nine.",
+   "start": 19.399,
+   "end": 21.648
+  },
+  {
+   "id": "none",
+   "text": "Not one of them won. The falls did hurt a bit less.",
+   "start": 22.098,
+   "end": 24.911
+  },
+  {
+   "id": "twist",
+   "text": "And a bigger button? Basically a coin flip.",
+   "start": 25.311,
+   "end": 27.614
+  }
+ ]
+}

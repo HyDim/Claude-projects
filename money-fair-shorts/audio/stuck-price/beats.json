@@ -1,0 +1,41 @@
+{
+ "duration": 26.49,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "Two world wars couldn't move this price. Five cents.",
+   "start": 0.25,
+   "end": 3.066
+  },
+  {
+   "id": "stuck",
+   "text": "The soda machines were stuck, too. Most of them took just one coin, the nickel.",
+   "start": 3.466,
+   "end": 7.765
+  },
+  {
+   "id": "coin",
+   "text": "So the boss asked for a brand new coin. Seven and a half cents. The government didn't like it.",
+   "start": 8.165,
+   "end": 13.105
+  },
+  {
+   "id": "trick",
+   "text": "They had already tested a trick, in Canada. Same machine, same price. But one coin in nine bought you nothing.",
+   "start": 13.555,
+   "end": 19.62
+  },
+  {
+   "id": "why",
+   "text": "So on average, everyone paid a little more.",
+   "start": 20.02,
+   "end": 22.238
+  },
+  {
+   "id": "twist",
+   "text": "And that empty bottle even had a name. The official blank.",
+   "start": 22.688,
+   "end": 25.793
+  }
+ ]
+}

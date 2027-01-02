@@ -1,0 +1,35 @@
+{
+ "duration": 15.16,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This money sank in the sea. Its owners stayed rich.",
+   "start": 0.25,
+   "end": 2.999
+  },
+  {
+   "id": "what",
+   "text": "On the island of Yap, big money was a stone wheel. Some were twelve feet wide.",
+   "start": 3.399,
+   "end": 7.315
+  },
+  {
+   "id": "storm",
+   "text": "A storm took this one. Nobody ever saw it again.",
+   "start": 7.665,
+   "end": 10.461
+  },
+  {
+   "id": "agree",
+   "text": "But everyone still agreed whose it was.",
+   "start": 10.861,
+   "end": 12.74
+  },
+  {
+   "id": "loop",
+   "text": "So it was still good money, even though...",
+   "start": 13.09,
+   "end": 15.044
+  }
+ ]
+}

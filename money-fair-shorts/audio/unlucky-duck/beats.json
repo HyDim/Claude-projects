@@ -1,0 +1,59 @@
+{
+ "duration": 29.04,
+ "beats": [
+  {
+   "id": "hook",
+   "text": "This duck buys stocks on the worst day. Every single year.",
+   "start": 0.25,
+   "end": 3.346
+  },
+  {
+   "id": "never",
+   "text": "It always pays the highest price. But it never sells.",
+   "start": 3.746,
+   "end": 6.837
+  },
+  {
+   "id": "test",
+   "text": "A hundred dollars a year, for twenty-eight years.",
+   "start": 7.237,
+   "end": 9.601
+  },
+  {
+   "id": "crash",
+   "text": "Then came the big crash. Almost half its money was gone.",
+   "start": 10.001,
+   "end": 13.013
+  },
+  {
+   "id": "on",
+   "text": "The duck kept going.",
+   "start": 13.463,
+   "end": 14.557
+  },
+  {
+   "id": "result",
+   "text": "Today, its twenty-eight hundred dollars are worth fourteen thousand seven hundred.",
+   "start": 15.007,
+   "end": 19.096
+  },
+  {
+   "id": "luck",
+   "text": "A duck with perfect timing got only a third more.",
+   "start": 19.596,
+   "end": 22.365
+  },
+  {
+   "id": "fair",
+   "text": "That's one country's past. It isn't a promise.",
+   "start": 22.765,
+   "end": 25.258
+  },
+  {
+   "id": "rule",
+   "text": "Worry less about the day. More about staying.",
+   "start": 25.658,
+   "end": 27.942
+  }
+ ]
+}

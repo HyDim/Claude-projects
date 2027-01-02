@@ -1,0 +1,24 @@
+{
+ "quest": "Buy 12,150 puddings", "kind": "True story", "goal": 12150, "reward": "1.25 million miles",
+ "voice": "af_heart", "speed": 1.08,
+ "cover": {"t": 0.2, "top": "12,150<br>puddings.", "bottom": "Why?", "size": 200, "topY": 232},
+ "music": {"key": 57, "bpm": 126, "seed": 4, "drop": ["truth", "peel"]},
+ "lines": [
+  ["hook", "This man needs twelve thousand puddings.", 0.22],
+  ["shops", "He empties one shop. Then the next. Then the next.", 0.25],
+  ["ask", "People ask why. He says he's preparing for disaster.", 0.3],
+  ["truth", "He isn't. He only wants the labels.", 0.35],
+  ["peel", "So he peels. His wife peels. She gets blisters.", 0.25],
+  ["late", "The deadline is coming, and there are thousands left.", 0.25],
+  ["give", "So he gives the rest to charity, if the volunteers peel them.", 0.4],
+  ["deal", "Because ten labels get you a thousand air miles. And a pudding costs a quarter.", 0.35],
+  ["win", "One and a quarter million miles. For about three thousand dollars.", 0.35],
+  ["end", "And his kids? Sick of pudding.", 1.1]
+ ],
+ "captions": {
+  "hook": "This man needs|12,150 puddings.", "shops": "He empties one shop.|Then the next.|Then the next.", "ask": "People ask why.|He says he's preparing|for disaster.",
+  "truth": "He isn't.|He only wants the labels.", "peel": "So he peels.|His wife peels.|She gets blisters.", "late": "The deadline is coming,|and there are|thousands left.",
+  "give": "So he gives the rest|to charity, if the|volunteers peel them.", "deal": "Because ten labels|get you 1,000 air miles.|And a pudding|costs a quarter.", "win": "1.25 million miles.|For about $3,000.", "end": "And his kids?|Sick of pudding."
+ },
+ "sounds": [["hook",0.0,"quest"],["shops",0.0,"till"],["shops",0.25,"pops",9],["shops",1.35,"till"],["shops",1.5,"pops",9],["shops",2.3,"till"],["shops",2.4,"pops",12],["ask",0.0,"knock"],["ask",1.55,"clang"],["truth",0.0,"stop"],["truth",0.9,"spin"],["peel",0.1,"rip"],["peel",1.1,"rip"],["peel",1.95,"squeak"],["late",0.1,"ticks",9],["late",1.4,"thud"],["give",0.2,"pops",8],["give",1.2,"rips",14],["give",-0.1,"counterdone"],["deal",0.3,"ticks",10],["deal",1.6,"plane"],["deal",-0.7,"till"],["win",0.0,"reward"],["win",0.2,"plane"],["end",0.6,"quest"],["end",-0.1,"flop"]]
+}
